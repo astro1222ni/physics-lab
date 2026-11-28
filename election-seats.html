@@ -134,7 +134,8 @@
       :is(.es,.labdeck) .chart,:is(.es,.labdeck) .evidence{padding:8px}:is(.es,.labdeck) .notes{padding:10px}:is(.es,.labdeck) .bar-row{grid-template-columns:minmax(78px,1.07fr) minmax(54px,1.65fr) minmax(42px,.51fr);gap:5px}
       :is(.es,.labdeck) .reads strong{font-size:calc(17px * var(--fs,1))}:is(.es,.labdeck) .ticket-hint{margin:3px 8px 4px}:is(.es,.labdeck) .v3nav{left:4px;bottom:4px}:is(.es,.labdeck) .v3nav button{padding:0 5px}}
     @media(orientation:landscape) and (max-height:600px){.es{padding:2px 6px 16px}:is(.es,.labdeck) .top{padding-bottom:3px;margin-bottom:4px}
-      :is(.es,.labdeck) .top h1{font-size:calc(23px * var(--fs,1));margin:0}:is(.es,.labdeck) .top p{display:none}:is(.es,.labdeck) .crumbs{flex-wrap:nowrap;max-width:80%;overflow:auto;white-space:nowrap}
+      :is(.es,.labdeck) .top h1{font-size:calc(23px * var(--fs,1));margin:0}:is(.es,.labdeck) .top p{display:none}.es .top>.crumbs{flex-wrap:nowrap;gap:2px;max-width:calc(100% - var(--head-reserve,150px) - 4px);padding-right:0;overflow-x:auto;white-space:nowrap}
+      .es .crumbs>a{flex:none;padding-inline:0}
       :is(.es,.labdeck) .lab{grid-template-columns:minmax(0,1fr)}:is(.es,.labdeck) .es-head{padding:3px 8px}:is(.es,.labdeck) .scene{height:clamp(140px,44vh,218px)}
       .es .party-line{padding-inline-end:48px}}
     @media(min-width:881px){:is(.es,.labdeck) .ticket b{font-size:calc(18px * var(--fs,1))}}

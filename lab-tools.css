@@ -82,7 +82,7 @@ html.labside-active:not(.labside-study) .lp-dock-tab,html.labside-active:not(.la
 /* 側標籤蓋在畫面上（不留右邊空白）；頂端「›」收起，收起後右邊緣留一條把手，點或往左滑就拉出來（像三星手機的側螢幕）
    站長 11/16：「整個畫面要滿版，然後那個側板預設會蓋到畫面上來，然後有一個箭頭方向，可以提醒他們可以收起這個側板……從側面有一個可以拉出來的操作方式」 */
 .labside-rail{transition:transform .25s ease;touch-action:pan-y}
-.labside-rail>.labside-fold{writing-mode:horizontal-tb!important;height:34px!important;min-height:34px!important;padding:0!important;font-size:calc(22px * var(--fs,1));line-height:1;letter-spacing:0;border-color:var(--border)!important;color:var(--muted);box-shadow:none}
+.labside-rail>.labside-fold{writing-mode:horizontal-tb!important;height:44px!important;min-height:44px!important;padding:0!important;font-size:calc(22px * var(--fs,1));line-height:1;letter-spacing:0;border-color:var(--border)!important;color:var(--muted);box-shadow:none}
 html.labside-railed .labside-rail{transform:translateX(calc(100% + 8px));visibility:hidden;pointer-events:none}
 html.labside-railed.labside-pulling .labside-rail{visibility:visible;transition:none}
 .labside-edge{display:none;position:fixed;right:0;top:32%;z-index:1100;width:44px;height:44px;padding:0;border:0;background:transparent;touch-action:pan-y;cursor:pointer}
@@ -99,6 +99,29 @@ html.labside-railed .labside-edge{display:block}
 html.labside-pulling .labside-edge{opacity:0}
 .labside-rail>.labside-fold{border:2px solid var(--accent)!important;border-right:0!important;color:var(--accent);font-weight:800;background:var(--surface)}
 @media(orientation:landscape) and (max-height:600px){html.labside-active .labside-rail{top:62px}html.labside-active .labside-rail>button:not(.labside-fold),html.labside-active .labside-rail>.fb-tab{height:76px;min-height:76px}}
+/* 直排文字與圖示至少要有一整行的長度；英文字長差異大，各籤依內容決定高度。 */
+html.labside-active nav.labside-rail>button:not(.labside-fold) {
+  min-height: max-content;
+  white-space: nowrap;
+}
+html.labside-active:lang(en) nav.labside-rail>button:not(.labside-fold) {
+  height: max-content;
+  min-height: max-content;
+  letter-spacing: normal;
+}
+@media (orientation:landscape) and (max-height:600px) {
+  html.labside-active:lang(en) .labside-rail {
+    max-height: calc(100dvh - 62px);
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  html.labside-active:lang(en) .labside-rail>button {
+    padding-inline: 2px;
+  }
+  /* 矮視窗保留完整籤名，省下裝飾圖示的高度。 */
+  html:lang(en) #labside-tab-steps::before,
+  html:lang(en) #labside-tab-missions::before { content: none; }
+}
 /* 手指、閃光圈、捲動箭頭只屬於實驗步驟；側板開在任務或留言時不出現（站長 11/16：「只有實驗步驟才需要手指的那個指示跟捲動頁面的提示，任務就不用了」） */
 html[data-labside-tab=missions] .lab-stepguide,html[data-labside-tab=comments] .lab-stepguide{display:none!important}
 /* 指引按「指給我看」才出現，幾秒後淡出 */
