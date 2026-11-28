@@ -167,6 +167,7 @@
     const wasBal = ss.phase === 'free' && (ss.dyn.rest === 'level' || ss.dyn.rest === 'scale');
     fn();
     if (ss.phase === 'free') {
+      emit('seesawReset');
       const added = ss.items.length === old.items.length + 1 && !ss.dyn.rest && ss.dyn.omega !== 0;
       const oldI = added ? TC.sums(old, ss.dyn.grounded).I : 0;
       const oldOmega = ss.dyn.omega;
@@ -195,12 +196,18 @@
   }
   function removeItem(id) { edit(function () { ss.items = ss.items.filter(function (o) { return o.id !== id; }); }); }
 
-  function setHeld() {
+  function setHeld(manual) {
     ss.phase = 'held';
     ss.dyn = TC.seesawState();
     ss.lastLand = null;
     ss.supportFx = 0;
+    if (manual) emit('support', snapshot());
+    else emit('seesawReset');
     refreshSeesaw();
+  }
+  function boardSettingChanged() {
+    if (held()) emit('seesawReset');
+    else setHeld();
   }
   function release() {
     const cfg = cfgNow();
@@ -1547,7 +1554,7 @@
   $('release').addEventListener('click', function () {
     if (state.mode === 'seesaw') {
       if (held()) release();
-      else { setHeld(); setStatus(T('支架重新撐住木板。', 'The supports hold the board again.')); draw(); }
+      else { setHeld(true); setStatus(T('支架重新撐住木板。', 'The supports hold the board again.')); draw(); }
     } else {
       if (ldHeld()) ladderRelease('release');
       else { ladderReset(); setStatus(T('梯子扶起來了，底端有擋塊頂住。', 'The ladder is set up again with its foot against the stop.')); draw(); }
@@ -1584,8 +1591,8 @@
     $('masso').textContent = fmtSlider(val(elM), elM) + ' kg';
     $('pivoto').textContent = fmtSlider(val(elP), elP) + ' m';
   }
-  elM.addEventListener('input', function () { ss.M = val(elM); showSS(); if (!held()) setHeld(); refreshSeesaw(); draw(); });
-  elP.addEventListener('input', function () { ss.p = val(elP); showSS(); if (!held()) setHeld(); refreshSeesaw(); draw(); });
+  elM.addEventListener('input', function () { ss.M = val(elM); showSS(); boardSettingChanged(); refreshSeesaw(); draw(); });
+  elP.addEventListener('input', function () { ss.p = val(elP); showSS(); boardSettingChanged(); refreshSeesaw(); draw(); });
   elM.addEventListener('change', function () { setStatus(ss.M === 0 ? T('M = 0：輕桿（木板沒有重量）。', 'M = 0: a light rod (the board weighs nothing).') : T('木板質量 M = ', 'Board mass M = ') + num(ss.M, 2) + ' kg' + T('；支架重新撐住木板。', '; the supports hold the board again.')); });
   elP.addEventListener('change', function () { pivotChanged(true); });
 
@@ -1702,7 +1709,7 @@
           if (window.LabNum) window.LabNum.clear(elP);
           elP.value = x;
           showSS();
-          if (!held()) setHeld();
+          boardSettingChanged();
           refreshSeesaw();
         }
         draw();
@@ -2054,7 +2061,7 @@
     add: function (kind, x, hang) { return addItem(kind, x, !!hang); },
     scale: function (x) { placeScale(x); },
     release: function () { if (held()) release(); },
-    support: function () { setHeld(); },
+    support: function () { setHeld(true); },
     set: function (id, v) { const el = $(id); if (window.LabNum) window.LabNum.set(el, v); else { el.value = v; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); } },
     mode: function (m) { setMode(m); },
     state: function () { return { ss: { M: ss.M, p: ss.p, phase: ss.phase, dyn: ss.dyn, items: ss.items, scale: ss.scale }, ld: { phase: ld.phase, th: ld.th, d: ld.d, mu: ld.mu } }; }

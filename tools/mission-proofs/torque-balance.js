@@ -80,6 +80,7 @@ function runSeesaw(o, edits) {
       cfg = Object.assign({}, cfg, { items: cfg.items.concat([{ id: 'i' + (nextId++), kind: e.add[0], m: K[e.add[0]].m, x: e.add[1], hang: !!e.add[2] }]) });
       const oldOmega = st.omega, oldI = TC.sums(old, st.grounded).I;
       st = TC.seesawEdit(old, cfg, st);
+      evs.push({ type: 'seesawReset', data: {} });
       if (oldOmega !== 0) evs.push({ type: 'loadAdded', data: snap(cfg, st, { oldI, oldOmega }) });
       if (st.rest === 'level' || st.rest === 'scale') evs.push({ type: 'balance', data: snap(cfg, st) });
     }
@@ -152,7 +153,7 @@ let ok = true;
     ok = ok && pass;
     console.log((pass ? '✓ ' : '✗ ') + c[0] + ' → 完成 ' + (got.join('、') || '（無）'));
   });
-  console.log('  （沒有按「放開／放手／往上爬」就沒有任何事件；切換分頁、拖滑桿、放物體都不會回報）');
+  console.log('  （切換分頁、拖滑桿、放物體都不會單獨完成任務）');
 }
 
 // ---------- 1. 每個任務的解 ----------
@@ -170,14 +171,19 @@ const SOL = {
   'torque-balance-11': [['l', { th: 60, mu: 0.52, ml: 15, mp: 60, d: 4 }]],
   'torque-balance-12': [['lc', { th: 58, mu: 0.5, ml: 40, mp: 40, d: 0 }], ['lc', { th: 58, mu: 0.5, ml: 40, mp: 100, d: 0.5 }]],
   'torque-balance-h1': [['s', { M: 8, p: 1, scale: 2 }]],
-  'torque-balance-h2': [['s', { items: [['w1', 3]] }, [{ t: 3, add: ['w5', 0.5] }]]],
+  'torque-balance-h2': [['s', { items: [['w1', 3]] }], ['support', { items: [['w1', 3]] }], ['s', { items: [['w1', 3], ['w5', 0.5]] }]],
   'torque-balance-h3': [['l', { th: 15, mu: 0.4, ml: 15, mp: 60, d: 0 }]]
 };
 function run(step) {
+  if (step[0] === 'support') {
+    const cfg = seesaw(step[1]);
+    return [{ type: 'support', data: TC.seesawSnapshot(cfg, TC.seesawState(), true) }];
+  }
   if (step[0] === 's') return runSeesaw(step[1], step[2]);
   return runLadder(step[1], step[0] === 'lc');
 }
 function describe(step, evs) {
+  if (step[0] === 'support') return '按「重新撐住」，再調整配重';
   const o = step[1];
   let s;
   if (step[0] === 's') {
@@ -253,6 +259,16 @@ function verifyLegacy(events) {
   const hits = hiddenHits(events).filter(id => !/-h[123]$/.test(id));
   assert.deepEqual(hits, [], '預設／既有任務範例誤觸新題');
 }
+const h2 = 'torque-balance-h2';
+const unassisted = runSeesaw({items: [['w1', 3]]}, [{t: 3, add: ['w5', 0.5]}]);
+const impacts = unassisted.filter(ev => ev.type === 'land').map(ev => ev.data);
+assert.deepEqual(impacts.map(d => [d.prevSide, d.side, d.S]), [[null, 'R', 1], ['R', 'L', -6.5]]);
+verifyHidden('h2 反例：不撐回，直接加 5 kg；舊判定會因相鄰著地換邊而給星', unassisted, []);
+const [firstRun, support, secondRun] = SOL[h2].map(run);
+verifyHidden('h2 撐回、加砝碼、重新放開，僅完成此隱藏任務', [...firstRun, ...support, ...secondRun], [h2]);
+verifyHidden('h2 撐回後原樣放開', [...firstRun, ...support, ...firstRun], []);
+verifyHidden('h2 更改支點或木板條件後即使復原也不算',
+  [...firstRun, ...support, {type: 'seesawReset', data: {}}, ...secondRun], []);
 const legacy = [runSeesaw({}), runSeesaw({M:0}), runLadder({}), runLadder({}, true)];
 for (const steps of Object.values(SOL)) legacy.push(...steps.map(run));
 verifyLegacy(legacy.flat());

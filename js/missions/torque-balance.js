@@ -8,6 +8,8 @@
  *     N（支點的力 N；撐住時 NaN）, F（彈簧秤讀數 N）, Ng（地面對板端的力 N）, scale, scaleX, scaleArm,
  *     theta（度）, omega（rad/s）, rest（'held'｜'level'｜'scale'｜'L'｜'R'｜null）, byScale, level。
  *     'release'：按「放開」。
+ *     'support'：按鈕重新撐回水平，回報調整配重前的水平狀態。
+ *     'seesawReset'：改支點或板重、清除或還原擺設、或在放開後編輯，使兩次著地不能配對。
  *     'balance'：放開後木板停在水平（淨力矩為零，或由彈簧秤拉住）；之後在水平狀態下改擺設、仍然平衡也會再回報。
  *     'land'：木板一端碰地；另有 side（'L'｜'R'）, vEnd（板端速率 m/s）, omegaHit, tRun（從開始轉動到碰地的時間 s，
  *             是模擬時間，不受慢動作影響）, prevSide（放開後上一次著地的是哪一端；第一次為 null）。
@@ -198,7 +200,27 @@
     {
       id: 'torque-balance-h2', level: 5, hidden: true,
       riddle: { zh: '這一頭剛向大地低頭，下一回就換那一頭。', en: 'This end has just bowed to the ground; next time it is the other end’s turn.' },
-      check: function (ev) { return ev.type === 'land' && ev.data.prevSide != null && ev.data.prevSide !== ev.data.side; }
+      check: function (ev, mem) {
+        if (ev.type === 'seesawReset') { mem.phase = null; return false; }
+        if (ev.type !== 'support' && ev.type !== 'release' && ev.type !== 'land') return false;
+        const d = ev.data;
+        // S 向右為正；無彈簧秤時，重力造成的轉向由 S 決定。
+        const down = d.S > 1e-9 ? 'R' : d.S < -1e-9 ? 'L' : null;
+        if (d.scale || !down) { mem.phase = null; return false; }
+        if (ev.type === 'support') {
+          mem.phase = mem.phase === 'land' && down === mem.firstSide ? 'support' : null;
+          return false;
+        }
+        if (ev.type === 'release') {
+          mem.phase = mem.phase === 'support' && down !== mem.firstSide ? 'release' : null;
+          return false;
+        }
+        const hit = d.side === down;
+        const reversed = hit && mem.phase === 'release' && d.side !== mem.firstSide;
+        mem.phase = hit ? 'land' : null;
+        mem.firstSide = d.side;
+        return reversed;
+      }
     },
     {
       id: 'torque-balance-h3', level: 7, hidden: true,

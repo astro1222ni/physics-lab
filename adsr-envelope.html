@@ -225,10 +225,10 @@
           <div class="slider"><label for="sD" data-en-html="<i class=&quot;seg-dot&quot; style=&quot;background:var(--ad-d)&quot;></i>Decay D (s)"><i class="seg-dot" style="background:var(--ad-d)"></i>衰減 D（s）</label><output id="sDo"></output>
             <input id="sD" type="range" min="0" max="1000" step="1" value="613" data-decimals="4"></div>
           <div class="slider"><label for="sS" data-en-html="<i class=&quot;seg-dot&quot; style=&quot;background:var(--ad-s)&quot;></i>Sustain S"><i class="seg-dot" style="background:var(--ad-s)"></i>延持 S</label><output id="sSo"></output>
-            <input id="sS" type="range" min="0" max="1" step="0.01" value="0.6" data-decimals="2"></div>
-          <p class="hint" id="sNote"></p>
+            <input id="sS" type="range" min="0" max="1" step="0.01" value="0.6" data-decimals="2" aria-describedby="sNote"></div>
           <div class="slider"><label for="sR" data-en-html="<i class=&quot;seg-dot&quot; style=&quot;background:var(--ad-r)&quot;></i>Release R (s)"><i class="seg-dot" style="background:var(--ad-r)"></i>釋音 R（s）</label><output id="sRo"></output>
             <input id="sR" type="range" min="0" max="1000" step="1" value="656" data-decimals="4"></div>
+          <p class="hint" id="sNote"></p>
           <div class="hrow"><span class="lbl" data-en="Shape">形狀</span>
             <div class="seg" role="group" aria-label="曲線形狀" data-en-aria-label="Curve shape">
               <button type="button" id="shLin" aria-pressed="false" data-en="Linear">線性</button>
