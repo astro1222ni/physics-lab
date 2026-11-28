@@ -191,6 +191,7 @@
     "han-character-formation": "1c295078",
     "sexagenary-cycle": "c74c2397",
     "supply-demand": "9a5c81fc",
+    "election-seats": "565cdab4",
     "sir-epidemic": "49062e4c",
     "basketball-shot": "583fecc1",
     "perspective-drawing": "b63c5f0c",

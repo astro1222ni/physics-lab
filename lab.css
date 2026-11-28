@@ -1327,7 +1327,7 @@ html.lab-projector .related, html.lab-embed .related { display: none; }
   --d-info: #1d4ed8; --d-geog: #a16207; --d-music: #7e22ce;
   --d-civ: #854d0e; --d-health: #0f766e; --d-pe: #9a3412; --d-art: #9d174d; --d-chn: #654760; --d-hist: #585047;
   --d-def: #4d7c0f; --d-career: #b4472c;
-  --b-markets: var(--d-civ); --b-script: var(--d-chn); --b-chronology: var(--d-hist); --b-prevention: var(--d-health); --b-sport-skills: var(--d-pe); --b-visual-expression: var(--d-art);
+  --b-markets: var(--d-civ); --b-politics: var(--d-civ); --b-script: var(--d-chn); --b-chronology: var(--d-hist); --b-prevention: var(--d-health); --b-sport-skills: var(--d-pe); --b-visual-expression: var(--d-art);
   --b-protection: var(--d-def); --b-planning: var(--d-career);
   --b-data: #0369a1; --b-algo: #b45309; --b-prog: #15803d; --b-system: #4338ca; --b-network: #be123c; --b-ai: #7e22ce;
   --b-mapping: #1d4ed8; --b-gis: #6d28d9; --b-climate: #0e7490; --b-landform: #4d7c0f; --b-population: #be185d; --b-economy: #b45309;

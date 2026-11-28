@@ -1,6 +1,6 @@
 {
   "subject": "civ",
-  "updated": "11/20",
+  "updated": "11/29",
   "branches": [
     {
       "id": "markets", "zh": "市場與經濟生活", "en": "Markets and Economic Life",
@@ -8,6 +8,15 @@
         { "id": "ch-market-prices", "zh": "市場機能與價格管制", "en": "Market Prices and Price Controls",
           "modules": ["supply-demand"] },
         { "id": "ch-market-competition", "zh": "市場競爭", "en": "Market Competition",
+          "modules": [] }
+      ]
+    },
+    {
+      "id": "politics", "zh": "政治與選舉", "en": "Politics and Elections",
+      "chapters": [
+        { "id": "ch-elections", "zh": "選舉制度", "en": "Electoral Systems",
+          "modules": ["election-seats"] },
+        { "id": "ch-government", "zh": "政府體制", "en": "Systems of Government",
           "modules": [] }
       ]
     }

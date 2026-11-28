@@ -78,7 +78,7 @@
     data: 'info', algo: 'info', prog: 'info', system: 'info', network: 'info', ai: 'info',
     mapping: 'geog', gis: 'geog', climate: 'geog', landform: 'geog', population: 'geog', economy: 'geog',
     tone: 'music', tuning: 'music', harmony: 'music', instruments: 'music', rhythm: 'music', audio: 'music',
-    script: 'chn', chronology: 'hist', markets: 'civ', prevention: 'health', 'sport-skills': 'pe', 'visual-expression': 'art',
+    script: 'chn', chronology: 'hist', markets: 'civ', politics: 'civ', prevention: 'health', 'sport-skills': 'pe', 'visual-expression': 'art',
     protection: 'def', planning: 'career' };
 
   // ---------- 成就定義 ----------
@@ -431,6 +431,7 @@
     { id: 'branch-script', tier: 5, cat: 'branch', name: nm('許慎的《說文解字》', 'Xu Shen’s Shuowen Jiezi'), desc: nm('完成「文字」分支所有實驗的所有任務。', 'Complete every mission in Script.'), check: function (c) { return c.branchDone['script']; } },
     { id: 'branch-chronology', tier: 5, cat: 'branch', name: nm('司馬遷的〈十二諸侯年表〉', 'Sima Qian’s Chronological Table of the Twelve Feudal Lords'), desc: nm('完成「時間與曆法」分支所有實驗的所有任務。', 'Complete every mission in Chronology.'), check: function (c) { return c.branchDone['chronology']; } },
     { id: 'branch-markets', tier: 5, cat: 'branch', name: nm('馬歇爾的剪刀', "Marshall's scissors"), desc: nm('完成「市場與經濟生活」分支所有實驗的所有任務。', 'Complete every mission in Markets and Economic Life.'), check: function (c) { return c.branchDone['markets']; } },
+    { id: 'branch-politics', tier: 5, cat: 'branch', name: nm('頓特的除數表', "D'Hondt's table of divisors"), desc: nm('完成「政治與選舉」分支所有實驗的所有任務。', 'Complete every mission in Politics and Elections.'), check: function (c) { return c.branchDone['politics']; } },
     { id: 'branch-prevention', tier: 5, cat: 'branch', name: nm('南丁格爾的提燈', "Nightingale's lamp"), desc: nm('完成「健康促進與疾病預防」分支所有實驗的所有任務。', 'Complete every mission in Health Promotion and Disease Prevention.'), check: function (c) { return c.branchDone['prevention']; } },
     { id: 'branch-sport-skills', tier: 5, cat: 'branch', name: nm('奈史密斯的桃籃', "Naismith's peach basket"), desc: nm('完成「運動技能與原理」分支所有實驗的所有任務。', 'Complete every mission in Sports Skills and Principles.'), check: function (c) { return c.branchDone['sport-skills']; } },
     { id: 'branch-visual-expression', tier: 5, cat: 'branch', name: nm('杜勒的透視框', "Dürer's perspective frame"), desc: nm('完成「造形與視覺表現」分支所有實驗的所有任務。', 'Complete every mission in Form and Visual Expression.'), check: function (c) { return c.branchDone['visual-expression']; } },

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <script src="js/settings.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title data-en="From votes to seats | Astro Ni Lab">選票怎麼變成席次？｜讓倪動手</title>
+  <!-- SEO-BEGIN（tools/seo.cjs 自動產生，請勿手改） -->
+  <meta name="description" content="把同一批選票交給單一選區、最大餘數、頓特、聖拉古四種制度分席，比較誰最接近得票，看四成票能不能拿到過半席次。">
+  <link rel="alternate" hreflang="zh-Hant" href="https://lab.astroni.org/election-seats.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://lab.astroni.org/election-seats.html?lang=zh-Hans">
+  <link rel="alternate" hreflang="en" href="https://lab.astroni.org/election-seats.html?lang=en">
+  <link rel="alternate" hreflang="x-default" href="https://lab.astroni.org/election-seats.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="讓倪動手⚡高中全科模擬實驗室">
+  <meta property="og:title" content="選票怎麼變成席次｜讓倪動手⚡高中全科模擬實驗室">
+  <meta property="og:description" content="把同一批選票交給單一選區、最大餘數、頓特、聖拉古四種制度分席，比較誰最接近得票，看四成票能不能拿到過半席次。">
+  <meta property="og:url" content="https://lab.astroni.org/election-seats.html">
+  <meta property="og:image" content="https://lab.astroni.org/img/og/election-seats.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="選票怎麼變成席次的模擬畫面">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"選票怎麼變成席次","alternateName":"From Votes to Seats","description":"把同一批選票交給單一選區、最大餘數、頓特、聖拉古四種制度分席，比較誰最接近得票，看四成票能不能拿到過半席次。","url":"https://lab.astroni.org/election-seats.html","image":"https://lab.astroni.org/img/og/election-seats.jpg","inLanguage":["zh-Hant","zh-Hans","en"],"learningResourceType":["Simulation","Interactive resource"],"educationalLevel":"High school","audience":{"@type":"EducationalAudience","educationalRole":["student","teacher"]},"about":["政治與選舉（Politics and Elections）","選舉制度（Electoral Systems）"],"isAccessibleForFree":true,"interactivityType":"active","isPartOf":{"@type":"CollectionPage","name":"公民與社會","url":"https://lab.astroni.org/civics.html"},"author":{"@type":"Person","name":"Astro Ni"},"license":"https://creativecommons.org/licenses/by-nc/4.0/"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首頁","item":"https://lab.astroni.org/"},{"@type":"ListItem","position":2,"name":"全科模擬實驗室","item":"https://lab.astroni.org/labs.html"},{"@type":"ListItem","position":3,"name":"公民與社會","item":"https://lab.astroni.org/civics.html"},{"@type":"ListItem","position":4,"name":"政治與選舉","item":"https://lab.astroni.org/civics.html#politics"},{"@type":"ListItem","position":5,"name":"選舉制度","item":"https://lab.astroni.org/civics.html#ch-elections"},{"@type":"ListItem","position":6,"name":"選票怎麼變成席次","item":"https://lab.astroni.org/election-seats.html"}]}</script>
+  <!-- SEO-END -->
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <style>
+    body.election-page {--ink-a:#6b566c;--ink-b:#575355;--ink-c:#957e70;--ink-d:#8e8791;--ink-e:#726b60;
+      --mark:#eee7df;--es-ink:var(--text);--es-rule:color-mix(in srgb,var(--text) 23%,var(--surface));
+      --es-tint:color-mix(in srgb,var(--ink-a) 9%,var(--surface));--es-focus:color-mix(in srgb,var(--text) 74%,var(--ink-a))}
+    .es {
+      max-width:none;padding:clamp(10px,2.2vw,34px) clamp(10px,3vw,52px) 36px;color:var(--text);font-variant-numeric:tabular-nums}
+    .es {display:flex;flex-direction:column}
+    .es>.lab{order:1}.es>.lab-tools,.es>.ms-wrap{order:2}.es>.notes{order:3}.es>.comments,.es>.related{order:4}.es>footer{order:5}
+    :is(.es,.labdeck) * {box-sizing:border-box}
+    :is(.es,.labdeck) [hidden]{display:none!important}
+    :is(.es,.labdeck) .top{border-bottom:1px solid var(--es-rule);padding-bottom:14px;margin:0 0 16px}
+    :is(.es,.labdeck) .crumbs{font-size:calc(13px * var(--fs,1));display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+    :is(.es,.labdeck) .crumbs a{color:var(--muted);display:inline-flex;align-items:center;min-height:44px}
+    :is(.es,.labdeck) .top h1{font-size:calc(clamp(29px,3.5vw,49px) * var(--fs,1));line-height:1.16;margin:0 0 8px}
+    :is(.es,.labdeck) .top p{font-size:calc(16px * var(--fs,1));line-height:1.55}
+    :is(.es,.labdeck) .lab{grid-template-columns:minmax(0,1fr) minmax(310px,30%);gap:clamp(10px,1.6vw,24px)}
+    :is(.es,.labdeck) .stage{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none;min-width:0}
+    :is(.es,.labdeck) .panel,body.election-page .labdeck{min-width:0}
+    :is(.es,.labdeck) .card,body.election-page .labdeck,:is(.es,.labdeck) .folio,:is(.es,.labdeck) .notes{border:1px solid var(--es-rule);background:var(--surface);border-radius:14px;color:var(--text)}
+    :is(.es,.labdeck) .folio{overflow:hidden}
+    :is(.es,.labdeck) .card{padding:15px;box-shadow:none}
+    :is(.es,.labdeck) .card h2,:is(.es,.labdeck) .stage h2,:is(.es,.labdeck) .notes h2{font-size:calc(21px * var(--fs,1));margin:0}
+    :is(.es,.labdeck) .card p,:is(.es,.labdeck) .helper,:is(.es,.labdeck) .footnote{font-size:calc(14px * var(--fs,1));line-height:1.5;color:var(--muted);margin:8px 0}
+    :is(.es,.labdeck) button,:is(.es,.labdeck) select,:is(.es,.labdeck) summary,:is(.es,.labdeck) .slider output{font-size:calc(15px * var(--fs,1));min-height:44px;cursor:pointer}
+    :is(.es,.labdeck) button,:is(.es,.labdeck) select{font-family:inherit;touch-action:manipulation;border:1px solid var(--es-rule);border-radius:8px;background:var(--surface);color:var(--text);font-weight:650;padding:5px 11px;line-height:1.28}
+    :is(.es,.labdeck) button:focus-visible,:is(.es,.labdeck) summary:focus-visible,:is(.es,.labdeck) input:focus-visible,:is(.es,.labdeck) select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+    :is(.es,.labdeck) button:hover{border-color:var(--es-focus)}
+    :is(.es,.labdeck) .es-head,:is(.es,.labdeck) .subhead,:is(.es,.labdeck) .chart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+    :is(.es,.labdeck) .es-head{padding:12px 16px 8px}:is(.es,.labdeck) .subhead{padding:4px 0}
+    :is(.es,.labdeck) .seg{display:inline-flex;border:1px solid var(--es-rule);border-radius:9px;overflow:hidden}
+    :is(.es,.labdeck) .seg button{border:0;border-radius:0;min-width:48px}
+    :is(.es,.labdeck) .seg [aria-pressed=true],:is(.es,.labdeck) .primary{background:var(--es-focus);color:var(--surface)}
+    :is(.es,.labdeck) .scene{position:relative;width:100%;height:clamp(214px,22vw,268px);isolation:isolate}
+    :is(.es,.labdeck) .scene canvas,:is(.es,.labdeck) #volume{display:block;width:100%;height:100%;border:0;border-radius:0;padding:0;touch-action:none}
+    :is(.es,.labdeck) #volume{position:absolute;inset:0}:is(.es,.labdeck) #volume canvas{position:absolute;inset:0}
+    :is(.es,.labdeck) #cameraHome{position:absolute;top:6px;right:8px;z-index:2}
+    :is(.es,.labdeck) #volumeMsg{position:absolute;inset:35% 10% auto;text-align:center;color:var(--text);background:var(--surface);padding:6px}
+    :is(.es,.labdeck) .v3nav-hint{display:none}:is(.es,.labdeck) .v3nav button{font-size:calc(15px * var(--fs,1))}
+    :is(.es,.labdeck) .party-line{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:9px 12px 3px}
+    :is(.es,.labdeck) .ticket{position:relative;display:grid;justify-items:center;gap:2px;min-height:56px;padding:5px 1px;border-radius:8px;touch-action:none;user-select:none}
+    :is(.es,.labdeck) .ticket[aria-pressed=true]{border:2px solid var(--es-focus);background:var(--es-tint);padding:4px 0}
+    :is(.es,.labdeck) .ticket.drop{outline:3px dashed var(--es-focus)}:is(.es,.labdeck) .ticket.grab{opacity:.62}
+    :is(.es,.labdeck) .ticket-top{display:flex;align-items:center;gap:4px;white-space:nowrap}
+    :is(.es,.labdeck) .ticket b{font-size:calc(17px * var(--fs,1));line-height:1.15}
+    :is(.es,.labdeck) .swatch{width:13px;height:13px;border-radius:3px;flex:none;box-shadow:inset 0 0 0 1px #302a3259}
+    :is(.es,.labdeck) .party-a{background-color:var(--ink-a);background-image:repeating-linear-gradient(135deg,transparent 0 4px,#eee7df99 4px 5px)}
+    :is(.es,.labdeck) .party-b{background-color:var(--ink-b);background-image:radial-gradient(#eee7dfaa 1.3px,transparent 1.5px);background-size:6px 6px}
+    :is(.es,.labdeck) .party-c{background-color:var(--ink-c);background-image:linear-gradient(#39313677 1px,transparent 1px),linear-gradient(90deg,#39313677 1px,transparent 1px);background-size:6px 6px}
+    :is(.es,.labdeck) .party-d{background-color:var(--ink-d);background-image:repeating-linear-gradient(0deg,transparent 0 4px,#352c3699 4px 5px)}
+    :is(.es,.labdeck) .party-e{background-color:var(--ink-e);background-image:repeating-linear-gradient(90deg,transparent 0 4px,#eee7dfa6 4px 5px)}
+    :is(.es,.labdeck) .ticket-hint{margin:6px 12px 10px}
+    :is(.es,.labdeck) .chart{margin-top:12px;padding:13px 15px}
+    :is(.es,.labdeck) .chart-head{align-items:baseline;margin-bottom:6px}:is(.es,.labdeck) .chart-head small{font-size:calc(14px * var(--fs,1));color:var(--muted)}
+    :is(.es,.labdeck) .bar-row{width:100%;display:grid;grid-template-columns:minmax(90px,1.1fr) minmax(70px,3fr) minmax(45px,.5fr);gap:9px;align-items:center;text-align:start;margin:2px 0;border:1px solid transparent;border-radius:6px;padding-inline:6px}
+    :is(.es,.labdeck) .bar-row[aria-pressed=true]{background:var(--es-tint);border-color:var(--es-rule)}
+    :is(.es,.labdeck) .bar-row[aria-pressed=true] .bar-name{font-weight:850}
+    :is(.es,.labdeck) .bar-name,:is(.es,.labdeck) .bar-value{font-size:calc(15px * var(--fs,1))}:is(.es,.labdeck) .bar-value{text-align:end}
+    :is(.es,.labdeck) .bar-ref{min-height:27px;color:var(--muted);font-weight:600}
+    :is(.es,.labdeck) .stack{display:flex;height:18px;overflow:hidden;border-radius:3px;background:var(--es-tint)}
+    :is(.es,.labdeck) .stack i{height:100%;display:block;box-shadow:inset -1px 0 0 #29232b59}
+    :is(.es,.labdeck) .bar-ref .stack{height:8px}:is(.es,.labdeck) .table-link{display:inline-flex;align-items:center;min-height:44px}
+    :is(.es,.labdeck) .chart h3{font-size:calc(15px * var(--fs,1));margin:12px 0 3px}
+    :is(.es,.labdeck) .field,:is(.es,.labdeck) .slider label{display:block;font-size:calc(15px * var(--fs,1));font-weight:650}
+    :is(.es,.labdeck) select{width:100%;min-width:0;margin:4px 0 8px;font-weight:500}
+    :is(.es,.labdeck) .slider{align-items:center;margin:5px 0;gap:0 5px}
+    :is(.es,.labdeck) .slider output{display:inline-flex;min-width:44px;align-items:center;justify-content:center;font-weight:750}
+    :is(.es,.labdeck) .slider input{height:44px;min-width:0;margin:0;accent-color:var(--es-focus)}
+    :is(.es,.labdeck) .group{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}:is(.es,.labdeck) .group>*{flex:1 1 auto}
+    :is(.es,.labdeck) .reads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0}
+    :is(.es,.labdeck) .reads div{padding:7px 3px;background:var(--es-tint);border-radius:5px;text-align:center}
+    :is(.es,.labdeck) .reads span{display:block;font-size:calc(13px * var(--fs,1));color:var(--muted)}
+    :is(.es,.labdeck) .reads strong{display:block;font-size:calc(19px * var(--fs,1));line-height:1.35}
+    :is(.es,.labdeck) .summary{padding:9px 12px;border-inline-start:3px solid var(--es-focus);background:var(--es-tint);font-size:calc(15px * var(--fs,1));line-height:1.55;margin:6px 0}
+    :is(.es,.labdeck) .evidence{margin-top:12px;padding:12px 15px}
+    :is(.es,.labdeck) summary{display:flex;gap:8px;align-items:center;font-weight:700}:is(.es,.labdeck) summary::before{content:'▸'}
+    :is(.es,.labdeck) details[open]>summary::before{content:'▾'}
+    :is(.es,.labdeck) table{border-collapse:collapse;width:100%;font-size:calc(15px * var(--fs,1));margin:6px 0}
+    :is(.es,.labdeck) th,:is(.es,.labdeck) td{text-align:end;padding:6px 4px;border-bottom:1px solid var(--es-rule);overflow-wrap:anywhere}
+    :is(.es,.labdeck) th:first-child,:is(.es,.labdeck) td:first-child{text-align:start}:is(.es,.labdeck) .opt-row{background:var(--es-tint)}
+    :is(.es,.labdeck) .notes{margin-top:16px;padding:17px 20px;line-height:1.6}
+    :is(.es,.labdeck) .notes p{margin:7px 0}:is(.es,.labdeck) .notes a{overflow-wrap:anywhere}
+    :is(.es,.labdeck) .notes details{border-top:1px solid var(--es-rule);padding:3px 0}
+    :is(.es,.labdeck) .notes .formula{overflow-x:auto;max-width:100%}
+    :is(.es,.labdeck) footer{margin:16px 0 0}body.election-page .labdeck-tabs button{min-height:44px}
+    body.election-page .labdeck .card{border:0}body.election-page .labdeck-tabs{flex-wrap:wrap}
+    body.election-page .labdeck .slider{display:grid;grid-template-columns:minmax(82px,1.2fr) auto minmax(60px,1fr);gap:4px;align-items:center}
+    body.election-page .labdeck .slider label{grid-column:1;grid-row:1}
+    body.election-page .labdeck .slider output,body.election-page .labdeck .slider .lab-num-edit{grid-column:2;grid-row:1;min-height:44px!important}
+    body.election-page .labdeck .slider input[type=range]{grid-column:3;grid-row:1;height:44px!important;min-height:44px}
+    body.election-page .labdeck .slider .lab-num-edit input{width:68px;min-height:44px}
+    html.labside-active .labside-edge{width:44px}
+    body.election-page .labside-rail>.labside-fold{min-width:44px;min-height:44px}
+    @media(max-width:880px){:is(.es,.labdeck) .lab{grid-template-columns:minmax(0,1fr)}:is(.es,.labdeck) .scene{height:clamp(195px,52vw,280px)}}
+    @media(max-width:520px){.es{padding:6px 8px 24px}:is(.es,.labdeck) .top{padding-bottom:8px;margin-bottom:8px}:is(.es,.labdeck) .top h1{font-size:calc(28px * var(--fs,1));margin-top:12px}
+      .es .crumbs{display:flex;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;max-width:calc(100% - 116px);padding-right:0;scrollbar-width:none}
+      .es .crumbs>*{flex:none}
+      :is(.es,.labdeck) .top p{font-size:calc(15px * var(--fs,1))}:is(.es,.labdeck) .es-head{padding:6px 9px}
+      .es .party-line{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px 48px 0 6px}
+      .es .ticket{min-width:0;min-height:44px;align-content:center;gap:0;line-height:1.15;padding:2px}
+      .es .ticket[aria-pressed=true]{padding:1px}
+      .es .chart{margin-top:6px}
+      :is(.es,.labdeck) .chart,:is(.es,.labdeck) .evidence{padding:8px}:is(.es,.labdeck) .notes{padding:10px}:is(.es,.labdeck) .bar-row{grid-template-columns:minmax(78px,1.07fr) minmax(54px,1.65fr) minmax(42px,.51fr);gap:5px}
+      :is(.es,.labdeck) .reads strong{font-size:calc(17px * var(--fs,1))}:is(.es,.labdeck) .ticket-hint{margin:3px 8px 4px}:is(.es,.labdeck) .v3nav{left:4px;bottom:4px}:is(.es,.labdeck) .v3nav button{padding:0 5px}}
+    @media(orientation:landscape) and (max-height:600px){.es{padding:2px 6px 16px}:is(.es,.labdeck) .top{padding-bottom:3px;margin-bottom:4px}
+      :is(.es,.labdeck) .top h1{font-size:calc(23px * var(--fs,1));margin:0}:is(.es,.labdeck) .top p{display:none}:is(.es,.labdeck) .crumbs{flex-wrap:nowrap;max-width:80%;overflow:auto;white-space:nowrap}
+      :is(.es,.labdeck) .lab{grid-template-columns:minmax(0,1fr)}:is(.es,.labdeck) .es-head{padding:3px 8px}:is(.es,.labdeck) .scene{height:clamp(140px,44vh,218px)}
+      .es .party-line{padding-inline-end:48px}}
+    @media(min-width:881px){:is(.es,.labdeck) .ticket b{font-size:calc(18px * var(--fs,1))}}
+    @media(max-width:520px),(orientation:landscape) and (max-height:600px){.es .es-head{justify-content:flex-start;column-gap:12px}}
+    html.labside-active[lang=en] .labside-rail>button:not(.labside-fold),html.labside-active[lang=en] .labside-rail>.fb-tab{height:108px;letter-spacing:0}
+  </style>
+</head>
+<body class="election-page" data-en-ready>
+<main class="wrap es">
+  <header class="top">
+    <nav class="crumbs" data-en-html="&lt;a href=&quot;index.html&quot;&gt;Home&lt;/a&gt; / &lt;a href=&quot;labs.html&quot;&gt;Simulation Lab&lt;/a&gt; / &lt;a href=&quot;civics.html&quot;&gt;Civics and Society&lt;/a&gt; / &lt;a href=&quot;civics.html#politics&quot;&gt;Politics and Elections&lt;/a&gt; / &lt;a href=&quot;civics.html#ch-elections&quot;&gt;Electoral Systems&lt;/a&gt;"><a href="index.html">首頁</a> / <a href="labs.html">全科模擬實驗室</a> / <a href="civics.html">公民與社會</a> / <a href="civics.html#politics">政治與選舉</a> / <a href="civics.html#ch-elections">選舉制度</a></nav>
+    <h1 data-en="From votes to seats">選票怎麼變成席次？</h1>
+    <p data-en="Can a party win a majority of seats with 40% of the vote? Give the same ballots to four electoral systems.">一個黨只拿四成選票，能贏得過半席次嗎？把同一批選票交給四種制度分席。</p>
+  </header>
+  <div class="lab" data-share-skip>
+    <section class="stage">
+      <div class="folio" id="chamber">
+        <div class="es-head"><h2 id="seatTitle"></h2>
+          <div class="seg"><button type="button" id="planBtn" aria-pressed="true" data-en="2D plan">2D 平面</button><button type="button" id="volumeBtn" aria-pressed="false" data-en="3D chamber">3D 議場</button></div>
+        </div>
+        <div class="scene" id="scene"><canvas id="cv" role="img" aria-label="議場席次平面圖" data-en-aria-label="Seating plan of the chamber"></canvas>
+          <div id="volume" hidden><button id="cameraHome" type="button" data-en="Reset view">重設視角</button><span id="volumeMsg" role="status"></span></div>
+        </div>
+        <div class="party-line" id="tickets" role="group" aria-label="全國選票與觀察政黨" data-en-aria-label="National votes and party selection"></div>
+        <p class="helper ticket-hint" data-en="Ballots show national vote shares. Tap to inspect a party, or drag to another party to transfer up to 1 percentage point.">票卡顯示全國得票率。點選一黨查看，或拖到另一黨移票，每次最多 1 個百分點。</p>
+      </div>
+      <!-- 手機直放：操作台緊接在這裡（站長 11/21 自查準則：畫布底到操作台 ≤ 80 px）；寬螢幕時 labdeck 會把它搬到右欄頂端 -->
+      <div data-deck-anchor></div>
+      <section class="folio chart" id="comparison">
+        <div class="chart-head"><h2 data-en="Four ways to count">同一批票，四種分法</h2><small data-en="Gallagher index ↓">不比例性指數 ↓</small></div>
+        <div id="bars"></div>
+        <p class="helper" data-en="Each strip totals 100%. Tap a rule to seat the chamber. A lower index means a closer match to the votes.">每條合計 100%。點一列重排議場。指數愈小，整體席次比愈接近得票比。</p>
+        <details><summary data-en="Seats and gaps by party">各黨席數與票席差</summary>
+          <h3 data-en="Seats won">當選席數</h3><table id="matrix"></table>
+          <h3 data-en="Seat share minus vote share (percentage points)">席次比減得票比（百分點）</h3><table id="gapMatrix"></table>
+        </details>
+      </section>
+    </section>
+    <aside class="panel">
+      <section class="card" data-deck="選票|Ballots" data-deck-order="0">
+        <h2 data-en="Move the votes">移動選票</h2>
+        <label class="field" for="party" data-en="Party to inspect and adjust">觀察與調整的政黨</label><select id="party"></select>
+        <label class="field" for="partner" data-en="Transfer votes with">與哪一黨移票</label><select id="partner"></select>
+        <div class="slider"><label for="share" data-en="Selected vote share">所選黨得票率</label><output for="share"></output><input id="share" type="range" min="0" max="100" step="0.1" data-decimals="1"></div>
+        <p class="helper" data-en="Tap a number to type. Only the two chosen parties exchange votes.">點數字可直接輸入。只有這兩黨互相移票。</p>
+        <div id="reads" class="reads"><div><span data-en="Votes">得票率</span><strong id="vRead"></strong></div><div><span data-en="Seats">席次</span><strong id="sRead"></strong></div><div><span data-en="Gap (pp)">差距（百分點）</span><strong id="gRead"></strong></div></div>
+        <button type="button" class="primary" id="inspect" data-en="Check seat gap">核對票席差</button>
+        <div id="gapNote" class="summary" role="status" hidden></div>
+      </section>
+      <section class="card" data-deck="規則|Rules" data-deck-order="1">
+        <h2 data-en="Set the rules">設定選舉規則</h2>
+        <label class="field" for="example" data-en="Ballot set">選票情境</label>
+        <select id="example"><option value="start" data-en="Starting election">起始選舉</option><option value="edge" data-en="Near the threshold">門檻附近</option><option value="small" data-en="Small chamber">小議會</option><option value="close" data-en="A close contest">多黨競逐</option><option value="custom" disabled data-en="Your election">自行調整</option></select>
+        <div class="slider"><label for="house" data-en="Seats / single-member districts">總席數／單一選區數</label><output for="house"></output><input id="house" type="range" min="1" max="80" step="1" data-decimals="0"></div>
+        <div class="slider"><label for="threshold" data-en="List threshold">比例代表門檻</label><output for="threshold"></output><input id="threshold" type="range" min="0" max="10" step="0.1" data-decimals="1"></div>
+        <div class="slider"><label for="spread" data-en="Regional variation">地域差異強度</label><output for="spread"></output><input id="spread" type="range" min="0" max="100" step="1" data-decimals="0"></div>
+        <p class="helper" data-en="Each district elects one member. Variation changes local preferences while keeping national vote shares fixed. The threshold applies only to the three list rules.">每區選一人。地域差異改變各區偏好並維持全國票比。門檻只用於三種比例代表制。</p>
+        <div class="group"><button id="soundBtn" type="button" aria-pressed="false"></button><button type="button" id="reset" data-en="Reset election">重設選舉</button></div>
+      </section>
+      <section class="card" data-deck="驗算|Audit" data-deck-order="2">
+        <h2 data-en="Audit the allocation">驗算席次</h2>
+        <label class="field" for="method" data-en="Electoral rule">分席制度</label><select id="method"></select>
+        <div class="slider" id="roundField"><label for="round" id="roundLabel"></label><output for="round"></output><input type="range" id="round" min="1" max="34" step="1" data-decimals="0"></div>
+        <div class="group"><button type="button" class="primary" id="verify" data-en="Check allocation">核對分席</button><button type="button" id="expand" data-en="Try one more seat">多一席試算</button></div>
+        <div id="auditNote" class="summary" role="status" hidden></div>
+        <div id="ledgerNote" class="summary"></div><table id="ledger"></table>
+      </section>
+    </aside>
+  </div>
+  <section class="notes">
+    <h2 data-en="What does Taiwan count?">臺灣立委的票怎麼算？</h2>
+    <p data-en="The 113 seats include 73 territorial seats, three lowland and three highland Indigenous seats, and 34 national at-large and overseas seats. Each territorial district elects its top vote-getter. Party ballots separately determine the 34 list seats.">立法院 113 席中，區域立委 73 席，各選區由得票最高者當選；平地及山地原住民各 3 席。另有全國不分區及僑居國外國民 34 席，由政黨票分配。</p>
+    <p data-en="Under Article 67, lists with at least 5% of the party vote qualify. Recalculate their shares using only qualifying votes, allocate whole quotas, then give the remaining seats to the largest remainders. At least half of each party’s elected list members must be women. This model omits that guarantee.">依《公職人員選舉罷免法》第 67 條，政黨票達 5% 即可參與分配。用合格政黨的票數重算比例，先給整數席，再按餘數由大到小補席。各黨不分區當選人中，婦女至少占二分之一。婦女保障名額本模型省略。</p>
+    <p><a href="https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=D0020010&amp;flno=67" target="_blank" rel="noopener noreferrer" data-en="Civil Servants Election and Recall Act, Art. 67">《公職人員選舉罷免法》第 67 條</a> · <a href="https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=A0000002&amp;flno=4" target="_blank" rel="noopener noreferrer" data-en="Additional Articles of the Constitution, Art. 4">《中華民國憲法增修條文》第 4 條</a></p>
+    <details><summary data-en="How the four rules work">四種制度怎麼算</summary>
+      <p data-en="District plurality gives one seat to the leading party in each district. A win does not require half the vote.">單一選區相對多數制由每區得票最高者取得該區一席。即使得票不到半數，也可能當選。</p>
+      <p data-en="Hare–Niemeyer multiplies the house size by each qualifying party’s share of qualifying votes. Assign the whole numbers, then give one extra seat to each of the largest remainders until the house is full.">最大餘數法（Hare–Niemeyer）以合格票為分母，算出各黨的理想席數。先給整數部分，剩餘席次按小數部分由大到小各補一席。</p>
+      <p data-en="For D’Hondt, divide each qualifying party’s votes by 1, 2, 3, … as it wins seats. Standard Sainte-Laguë uses 1, 3, 5, … instead. Each round gives one seat to the largest current quotient.">頓特法把各合格黨票數依已得席數除以 1、2、3……；標準聖拉古法的除數則為 1、3、5……。每一輪由當輪商數最大的黨拿一席。</p>
+      <p class="formula">\(\displaystyle G=\sqrt{\tfrac{1}{2}\sum_i(s_i-v_i)^2}\)</p>
+      <p data-en="The Gallagher least-squares index uses seat and national vote shares in percent, including ineligible parties. Zero means an exact match. An individual gap is seat share minus national vote share, in percentage points.">Gallagher 最小平方指數使用各黨席次百分比與全國得票百分比，未過門檻的黨也納入。指數為零代表完全相符。各黨的票席差為席次比減得票比，單位是百分點。</p>
+      <p data-en="With votes held fixed, a larger house changes the quotas and can reorder the remainders. When this costs a party a seat under Hare, it is called the Alabama paradox. Compare the two house sizes in Audit.">固定選票時，增加總席數會改變理想席數，餘數的排序也可能改變。如果某黨因此在最大餘數法下反而少了一席，就稱為阿拉巴馬悖論。可在「驗算」比較增席前後的名單。</p>
+      <p><a href="https://www.europarl.europa.eu/thinktank/en/academic/EPRS_BRI%282024%29762352" target="_blank" rel="noopener noreferrer" data-en="European Parliament on D’Hondt">歐洲議會的頓特法算例</a> · <a href="https://elections.nz/assets/OIA-requests/2023/2023-44-Document-1-released.pdf" target="_blank" rel="noopener noreferrer" data-en="Elections NZ on Sainte-Laguë">紐西蘭選委會的聖拉古法算例</a> · <a href="https://www.tcd.ie/Political_Science/about/people/michael_gallagher/ElectoralStudies1991.pdf" target="_blank" rel="noopener noreferrer" data-en="Gallagher’s paper">Gallagher 原論文</a> · <a href="https://www.census.gov/topics/public-sector/congressional-apportionment/about/historical-perspective.html" target="_blank" rel="noopener noreferrer" data-en="US Census Bureau on the Alabama paradox">美國人口普查局的悖論說明</a></p>
+    </details>
+    <details><summary data-en="Model assumptions and ties">模型假設與平手處理</summary>
+      <p data-en="Five fictional parties share 1,000 ballot units. Each district has equal turnout. Party preferences rise and fall around an imaginary ring. The district averages reproduce the national shares. Increasing variation strengthens those regional differences.">五個虛構政黨共分 1,000 份票。選區投票規模相同，各黨支持度沿環形選區起伏，各區平均正好回到全國得票。調高地域差異會放大起伏。</p>
+      <p data-en="The four rows are alternative elections for the same house size. The model compares exact remainders and quotients and breaks ties in A–E order. Taiwanese law draws lots for tied candidates or remainders and specifies four-decimal rounding. Indigenous constituencies, candidate lists and list vacancies are outside this simulation.">四列是同一席數下的四場對照選舉。模型用完整精度比較餘數、商數，平手按甲至戊排序。臺灣法律對同票或同餘數規定抽籤，並訂有小數第四位的取位規則。本模型另省略原住民選區、候選人名單與名單不足的缺額。</p>
+    </details>
+  </section>
+  <footer class="site"><a href="index.html" data-en="Astro Ni Lab">讓倪動手⚡高中全科模擬實驗室</a></footer>
+</main>
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/katex/contrib/auto-render.min.js"></script>
+<script src="js/math.js"></script>
+<script src="js/election-seats-core.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/numinput.js"></script>
+<script src="js/labdeck.js"></script>
+<script src="js/drawkit.js"></script>
+<script src="js/view3d-nav.js"></script>
+<script src="js/stepguide.js"></script>
+<script src="js/labside.js"></script>
+<script src="js/election-seats-3d.js"></script>
+<script src="js/election-seats.js"></script>
+<script src="js/missions.js" data-module="election-seats"></script>
+<script src="js/missions/election-seats.js"></script>
+<script src="js/stats.js" data-module="election-seats"></script>
+<script src="js/comments.js"></script>
+</body>
+</html>

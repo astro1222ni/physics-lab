@@ -137,6 +137,7 @@ window.LAB_CHAPTERS = [
 {"id":"ch-character-formation","zh":"漢字構造","en":"Chinese Character Formation","b":"script","m":["han-character-formation"]},
 {"id":"ch-calendar-cycles","zh":"紀年與週期","en":"Calendar Cycles","b":"chronology","m":["sexagenary-cycle"]},
 {"id":"ch-market-prices","zh":"市場機能與價格管制","en":"Market Prices and Price Controls","b":"markets","m":["supply-demand"]},
+{"id":"ch-elections","zh":"選舉制度","en":"Electoral Systems","b":"politics","m":["election-seats"]},
 {"id":"ch-communicable-disease","zh":"傳染病防治","en":"Preventing Infectious Diseases","b":"prevention","m":["sir-epidemic"]},
 {"id":"ch-shooting-throwing","zh":"投籃與投擲動作","en":"Shooting and Throwing Techniques","b":"sport-skills","m":["basketball-shot"]},
 {"id":"ch-spatial-perspective","zh":"空間與透視","en":"Space and Perspective","b":"visual-expression","m":["perspective-drawing"]},

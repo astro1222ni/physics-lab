@@ -23,7 +23,7 @@
  "photoelectric": "969322aa69",
  "hydrogen-spectrum": "78c71393a9",
  "radioactive-decay": "cfc00472ec",
- "index": "c65b8b5e67",
+ "index": "ea689c5d00",
  "free-fall": "9d2605e21b",
  "ripple-tank": "93838f4dbf",
  "resonance-tube": "13db9bbcd1",
@@ -192,7 +192,7 @@
  "information-technology": "f0113fc21d",
  "geography": "8b594c199f",
  "music": "9218c2e00f",
- "civics": "777ee1e257",
+ "civics": "264dff2c54",
  "visual-arts": "eed99999a4",
  "supply-demand": "b8efae70af",
  "perspective-drawing": "b80fbd66b6",
@@ -207,5 +207,6 @@
  "defense-education": "52893deafb",
  "career-planning": "3a5d8dbee5",
  "school-earthquake-evacuation": "2b0f05faa3",
- "career-decision-balance": "25951bdda0"
+ "career-decision-balance": "25951bdda0",
+ "election-seats": "62ae809fbc"
 }
