@@ -70,9 +70,14 @@ expect('2', [play(cls, 'clap', false), play(cfgOf('hall'), 'clap', true)], false
   expect('3', [play(b, 'clap', false, 'bathroom')], false, '拍手不算');
 }
 {
+  const hall = cfgOf('hall');
   const c = cfgOf('hall', { lis: { u: 0.97, v: 0.5 } });
-  expect('4', [room(c)], true, '音樂廳聽者拖到 u 0.97：直達聲 ' + A(c).t0.toFixed(3) + ' s');
-  expect('4', [room(cfgOf('hall'))], false, '音樂廳預設位置 ' + (A(cfgOf('hall')).t0 * 1000).toFixed(0) + ' ms');
+  const drag = (from, to) => room(to, { via: 'drag', listenerFromMs: A(from).t0 * 1000 });
+  expect('4', [room(hall, { via: 'preset' }), drag(hall, c)], true, '音樂廳聽者拖到 u 0.97：直達聲 ' + A(c).t0.toFixed(3) + ' s');
+  missions.filter(m => m.hidden).forEach(m => expect(m.id.slice('reverb-room-'.length), found['4'], false, '任務 4 的完整操作不連帶完成隱藏任務'));
+  expect('4', [room(hall, { via: 'preset' }), play(hall, 'clap')], false, '只選音樂廳、拍手');
+  expect('4', [room(c, { via: 'slider' }), room(c, { via: 'drag' })], false, '滑桿或拖聲源即使達到 100 ms 也不算');
+  expect('4', [drag(cfgOf('hall', { lis: { u: 0.96, v: 0.5 } }), c)], false, '已超過 100 ms，再往後拖一點沒有跨過門檻');
 }
 {
   const c35 = cfgOf('classroom', { people: 35 });

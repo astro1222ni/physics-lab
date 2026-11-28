@@ -41,8 +41,8 @@
     {
       id: 'circle-of-fifths-4', level: 3,
       title: { zh: '降記號的順序', en: 'The order of flats' },
-      desc: { zh: '往「◀ 下屬調」的方向轉，找一個有 4 個降記號的調（大調或小調都可以），看降記號是依什麼順序加上去的。', en: 'Turn towards “◀ Subdominant” and find a key with 4 flats (major or minor), then see in which order the flats are added.' },
-      check: function (ev) { const d = ev.data; return ev.type === 'key' && d.j === -4; }
+      desc: { zh: '從沒有升降記號的調出發，往「◀ 下屬調」連轉 4 格，觀察降記號依什麼順序加上去（大調、小調都可以）。', en: 'Start from a key with no sharps or flats and take 4 consecutive steps towards “◀ Subdominant”. Watch the order in which flats appear (major or minor).' },
+      check: function (ev) { const d = ev.data; return ev.type === 'key' && d.src === 'turn' && d.runDir === -1 && d.run >= 4 && d.j === -4; }
     },
     {
       id: 'circle-of-fifths-5', level: 3,

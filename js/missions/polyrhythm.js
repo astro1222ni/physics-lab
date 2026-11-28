@@ -12,6 +12,7 @@
  *       union（合成節奏）, hits（每一格哪些聲部敲）, together（全部一起落拍的格子）, gaps（一起落拍之間相隔幾格）, nTogether,
  *       overlap（兩個以上一起敲的格數）, pairs（兩兩一起落拍的次數，例如 { '12': 3 }）, torus { w: [wA, wB] } }
  *     再加上 view（'2d' | '3d'）、playing、src、changed。
+ *     聲部滑桿送 control（'n'、'k'、'rotation'），manualNK 表示兩個數值都由學生調過。
  */
 (function () {
   'use strict';
@@ -44,8 +45,13 @@
     {
       id: 'polyrhythm-2', level: 2,
       title: { zh: '自己做出 tresillo', en: 'Build the tresillo yourself' },
-      desc: { zh: '不按節奏型按鈕，用一個聲部的「總拍數 n」和「重音數 k」滑桿做出 x..x..x.（E(3,8)，從第 0 格開始）。', en: 'Without the rhythm buttons, use a voice’s “Beats n” and “Accents k” sliders to make x..x..x. (E(3,8), starting on box 0).' },
-      check: function (ev) { return ev.type === 'rhythm' && act(ev.data).some(function (v) { return v.pattern === TRESILLO && own(v); }); }
+      desc: { zh: '用同一個聲部的「總拍數 n」和「重音數 k」滑桿，親手把兩個數值分別調到 8 和 3，做出從第 0 格開始的 x..x..x.。', en: 'Use the “Beats n” and “Accents k” sliders for the same voice. Set them yourself to 8 and 3, respectively, to make x..x..x. starting on box 0.' },
+      check: function (ev) {
+        const d = ev.data;
+        const v = d.voices && d.voices[d.changed];
+        return ev.type === 'rhythm' && d.src === 'slider' && d.manualNK && v && v.active && !v.custom &&
+          v.n === 8 && v.k === 3 && v.rot === 0 && v.pattern === TRESILLO;
+      }
     },
     {
       id: 'polyrhythm-3', level: 3,

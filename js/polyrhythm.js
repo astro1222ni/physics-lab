@@ -134,14 +134,15 @@
   }
 
   /** 聲部的設定改了：重算、更新畫面；final 為 true 時送任務事件並播報 */
-  function voiceChanged(i, src, final) {
+  function voiceChanged(i, src, final, control) {
     dirty();
     state.preset = null;
     syncSliders(i);
     renderAll();
     retime();
     if (final) {
-      emit('rhythm', { src: src, changed: i });
+      const voice = state.voices[i];
+      emit('rhythm', { src: src, changed: i, control: control, manualNK: !!(voice.manualN && voice.manualK) });
       const a = analysis(), v = a.voices[i];
       say(voiceName(i) + T('：', ': ') + voiceSummary(v) + T('。', '.') + (tradName(v) ? T('這是' + tradName(v) + '。', ' This is the ' + tradName(v) + '.') : ''));
     }
@@ -149,12 +150,15 @@
   [0, 1, 2].forEach(function (i) {
     function readN() {
       const v = state.voices[i], n = clamp(Math.round(val(elN[i])), Core.N_MIN, Core.N_MAX);
+      if (n !== v.n) v.manualN = !(window.LabShare && window.LabShare.restoring);
+      if (v.k > n) v.manualK = false;
       if (n !== v.n || v.custom) { v.n = n; v.custom = false; v.base = null; v.k = Math.min(v.k, n); v.rot = Math.min(v.rot, n - 1); }
       v.src = 'slider';
       state.sel[i] = Math.min(state.sel[i], n - 1);
     }
     function readK() {
       const v = state.voices[i], k = clamp(Math.round(val(elK[i])), 0, v.n);
+      if (k !== v.k) v.manualK = !(window.LabShare && window.LabShare.restoring);
       if (k !== v.k || v.custom) { v.k = k; v.custom = false; v.base = null; }
       v.src = 'slider';
     }
@@ -163,9 +167,9 @@
       v.rot = clamp(Math.round(val(elR[i])), 0, v.n - 1);
       v.src = 'slider';
     }
-    [[elN[i], readN], [elK[i], readK], [elR[i], readR]].forEach(function (pair) {
+    [[elN[i], readN, 'n'], [elK[i], readK, 'k'], [elR[i], readR, 'rotation']].forEach(function (pair) {
       pair[0].addEventListener('input', function () { if (quiet) return; pair[1](); voiceChanged(i, 'slider', false); });
-      pair[0].addEventListener('change', function () { if (quiet) return; pair[1](); voiceChanged(i, 'slider', true); });
+      pair[0].addEventListener('change', function () { if (quiet) return; pair[1](); voiceChanged(i, 'slider', true, pair[2]); });
     });
     if (elOn[i]) elOn[i].addEventListener('change', function () {
       state.voices[i].on = elOn[i].checked;
@@ -246,6 +250,7 @@
     if (id.euclid) { v.custom = false; v.base = null; v.k = id.k; v.rot = id.rot; }
     else v.k = Core.count(p);
     v.src = 'cell';
+    v.manualN = v.manualK = false;
     state.sel[i] = j;
     voiceChanged(i, 'cell', true);
   }
@@ -970,6 +975,7 @@
         if (id.euclid) { v.custom = false; v.base = null; v.k = id.k; v.rot = id.rot; }
         else { v.custom = true; v.base = base; v.k = Core.count(base); }
         v.src = 'share';
+        v.manualN = v.manualK = false;
       });
       dirty(); syncAll(); renderAll();
     }

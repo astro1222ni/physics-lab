@@ -95,6 +95,12 @@ console.log('\n公開任務');
   expect(2, [tune(S(Object.assign({ coarse: 2 }, T))), listen(S(Object.assign({ coarse: 2 }, T)))], true, '同度，粗調 +2.0（440 對 442 Hz）→ 按播放，每秒 2 拍');
   expect(2, [listen(S(Object.assign({ coarse: -2, fine: 0.01 }, T)))], true, '粗調 −2.0、細調 +0.01 → 1.99 拍也算（誤差 0.02 以內）');
   expect(3, [tune(S(Object.assign({ coarse: 0 }, T)))], true, '同度，粗調拉到 0 → 拍頻 0');
+  for (const fine of [-0.05, 0.05]) {
+    const edge = [tune(S({ fRef: 220, coarse: 0, fine, touched: true }))];
+    expect(3, edge, true, '同度，220 Hz，細調 ' + fine + ' Hz（含 0.05 的邊界）');
+    missions.filter(m => m.hidden).forEach(m => expect(m.id.slice('beats-tuning-'.length), edge, false, '任務 3 的邊界操作不連帶完成隱藏任務'));
+  }
+  expect(3, [tune(S({ fRef: 220, coarse: 0, fine: 0.06, touched: true }))], false, '細調 0.06 Hz，超出容許偏差');
   expect(3, [tune(S(Object.assign({ coarse: 0.1 }, T)))], false, '每秒 0.1 拍不算');
   {
     const st = S(Object.assign({}, T));

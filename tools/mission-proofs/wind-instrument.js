@@ -112,6 +112,10 @@ console.log('一、每個任務都做得到（模擬頁面的操作與事件）'
   s = Sim().blow().type('closed');
   const e3 = s.ev;
   prove('3', s, '：預設開管 0.645 m 吹 ' + f2(e3[0].data.f) + ' Hz，吹氣中換閉管 → ' + f2(e3[1].data.f) + ' Hz，低 ' + f2(cents(e3[0].data.f / e3[1].data.f)) + ' 音分');
+  missions.filter(m => m.hidden).forEach(m => expectNot(m.id.slice('wind-instrument-'.length), s, '任務 3 的完整操作不連帶完成隱藏任務'));
+  prove('3', Sim().blow().stop().type('closed').blow(), '：開管吹完停氣，再換閉管吹，也符合先後順序');
+  expectNot('3', Sim().type('closed').blow().type('open'), '先吹閉管再吹開管');
+  expectNot('3', Sim().blow().stop().type('closed').set('L', 0.7).blow(), '先開後閉，但管長不同');
   // 4. 閉管十二度
   s = Sim().type('closed').blow().mode(2);
   prove('4', s, '：閉管第 1 模式 ' + f2(s.ev[0].data.f) + ' Hz → 第 2 模式 ' + f2(s.ev[1].data.f) + ' Hz（' + f2(cents(s.ev[1].data.f / s.ev[0].data.f)) + ' 音分）');

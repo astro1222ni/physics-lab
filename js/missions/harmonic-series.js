@@ -68,7 +68,11 @@
       title: { zh: '方波的平頂靠相位', en: 'A square’s flat top is all phase' },
       desc: { zh: '選「方波」和「隨機相位」，按「換一組」找一組相位，讓峰值因數變成同相時的 1.5 倍以上（泛音數至少 5）——長條一根都沒動，聽起來也幾乎一樣。',
         en: 'Pick “Square wave” and “Random phases”, then press “New set” until the crest factor is at least 1.5 times its in-phase value (at least 5 harmonics) — not one bar has moved, and it sounds almost the same.' },
-      check: function (ev) { const d = ev.data; return tone(ev) && d.mode === 'random' && d.N >= 5 && d.err.squareMag <= 0.02 && d.crest >= 1.5 * d.crestSine; }
+      check: function (ev) {
+        const d = ev.data;
+        return tone(ev) && Number.isFinite(d.previousRandomPeak) && Math.abs(d.peak - d.previousRandomPeak) > 1e-9 &&
+          d.mode === 'random' && d.N >= 5 && d.err.squareMag <= 0.02 && d.crest >= 1.5 * d.crestSine;
+      }
     },
     {
       id: 'harmonic-series-7', level: 4,

@@ -741,8 +741,8 @@
   // =====================================================================
   function restoring() { return !!(window.LabShare && window.LabShare.restoring); }
   function emit(type, data) { if (window.LabMission && !restoring()) window.LabMission.emit(type, data); }
-  function emitTone() {
-    emit('tone', HC.missionData({ a: state.a, f0: state.f0, N: state.N, mode: state.mode, seed: state.seed, preset: state.base, edited: state.edited }));
+  function emitTone(extra) {
+    emit('tone', Object.assign(HC.missionData({ a: state.a, f0: state.f0, N: state.N, mode: state.mode, seed: state.seed, preset: state.base, edited: state.edited }), extra));
   }
 
   // =====================================================================
@@ -830,11 +830,12 @@
   $('phSine').addEventListener('click', function () { setMode('sine'); emitTone(); say(T('同相。', 'In phase. ') + summary()); });
   $('phRand').addEventListener('click', function () { setMode('random'); emitTone(); say(T('隨機相位第 ' + state.seed + ' 組。', 'Random phases, set ' + state.seed + '. ') + summary()); });
   $('reseed').addEventListener('click', function () {
+    const previousRandomPeak = state.mode === 'random' ? R.peak : undefined;
     state.seed = state.seed >= 9999 ? 1 : state.seed + 1;
     state.mode = 'random';
     compute();
     afterChange(false);
-    emitTone();
+    emitTone({ previousRandomPeak: previousRandomPeak });
     say(T('隨機相位第 ' + state.seed + ' 組。', 'Random phases, set ' + state.seed + '. ') + summary());
   });
   $('showComp').addEventListener('change', function () { state.showComp = $('showComp').checked; requestDraw(); });

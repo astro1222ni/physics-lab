@@ -111,7 +111,13 @@ expect('2', S(s => { s.turn(1); s.turn(1); s.turn(1); s.play('triad'); }), true,
 expect('2', S(s => { s.turn(1); s.turn(1); s.turn(1); s.setMode('minor'); s.play(); }), false, 'f♯ 小調也是 3 個升記號，但不是大調');
 expect('3', S(s => { s.turn(1); s.turn(1); s.setMode('minor'); }), true, 'D 大調 → 按「小調」：' + lbl(2, 'minor'));
 expect('3', S(s => { s.tap(2, 'minor'); }), false, '直接點 b 小調不算（要從 D 大調切換）');
-expect('4', S(s => { for (let i = 0; i < 4; i++) s.turn(-1); }), true, '「◀ 下屬調」四次：' + lbl(-4) + '，降記號 ' + F.signature(-4).marks.map(m => m.name).join(' '));
+const flats = S(s => { for (let i = 0; i < 4; i++) s.turn(-1); });
+expect('4', flats, true, '「◀ 下屬調」四次：' + lbl(-4) + '，降記號 ' + F.signature(-4).marks.map(m => m.name).join(' '));
+missions.filter(m => m.hidden).forEach(m => expect(m.id.slice('circle-of-fifths-'.length), flats, false, '任務 4 的完整操作不連帶完成隱藏任務'));
+expect('4', S(s => { s.setMode('minor'); for (let i = 0; i < 4; i++) s.turn(-1); }), true, '從 a 小調往下屬方向連轉四格');
+expect('4', S(s => s.tap(-4)), false, '直接點四個降記號的調');
+expect('4', S(s => { for (let i = 0; i < 8; i++) s.turn(1); }), false, '從升記號方向轉到同一個調');
+expect('4', S(s => { s.turn(-1); s.turn(-1); s.turn(1); s.turn(-1); s.turn(-1); s.turn(-1); }), false, '中途反轉，最後只有三格連續往下屬方向');
 expect('5', S(s => s.setTarget({ j: 0, mode: 'minor' })), true, 'C 大調比較 a 小調：共同音 7 個');
 expect('5', S(s => { s.goJ(6); s.setTarget({ j: -6, mode: 'major' }); }), false, 'F♯ 大調比較 G♭ 大調（同一個調的兩種寫法）不算');
 expect('6', S(s => { for (let i = 0; i < 12; i++) s.turn(1); }), true, '往升記號方向連轉 12 格，回到 C 大調');

@@ -36,8 +36,9 @@
     {
       id: 'beats-tuning-3', level: 2,
       title: { zh: '把拍調掉', en: 'Tune the beats away' },
-      desc: { zh: '在「同度」轉調音旋鈕，把拍頻調到每秒 0.05 拍以下（20 秒以上才起伏一次）：兩個音一樣高了。', en: 'With “Unison”, turn the tuning knob until the beat rate is below 0.05 per second (one swell every 20 seconds or more): the two notes now match.' },
-      check: function (ev) { const d = ev.data; return ev.type === 'tune' && d.touched && d.iv === 'unison' && has(d) && d.beat < 0.05; }
+      desc: { zh: '在「同度」轉調音旋鈕，把拍頻調到每秒 0.05 拍以內（含 0.05），就落在本任務的調音容許偏差內。', en: 'With “Unison”, turn the tuning knob to bring the beat rate to 0.05 per second or less. This is within the tuning tolerance for this task.' },
+      // 頻率相減的浮點誤差可能讓 0.05 Hz 略大於 0.05。
+      check: function (ev) { const d = ev.data; return ev.type === 'tune' && d.touched && d.iv === 'unison' && has(d) && d.beat <= 0.05 + 1e-10; }
     },
     {
       id: 'beats-tuning-4', level: 3,

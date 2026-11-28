@@ -2,6 +2,7 @@
  * 事件（js/reverb-room.js 發出，都在使用者操作之後；頁面載入與分享連結還原時不發）：
  *   'room'：改了房間（預設、滑桿放開、材料、人數、公式、拖曳聲源或聽者放開、鍵盤移動）。
  *   'play'：按「▶ 拍手」或「▶ 小星星」。
+ *   聽者確實移動並放開時，room 另附 listenerFromMs（拖前直達聲延遲，ms）。
  *   兩種事件的資料都是 ReverbCore.payload(分析, { via, preset, kind, dry })：
  *     { L, W, H, V, S, A, Asurf, Apeople, people, peopleMax, abar, ts（賽賓 s）, te（艾林 s）, T, diff, formula, mats{面: 材料}, room, surf, open（開窗面數）,
  *       su, sv, lu, lv, r0（m）, t0（直達聲 ms）, itdg（第一個反射比直達聲晚的 ms）, itdgUp（不經地板的第一個反射）, firstWall, firstOrder,
@@ -46,8 +47,11 @@
     {
       id: 'reverb-room-4', level: 3,
       title: { zh: '坐到最後面', en: 'The back row' },
-      desc: { zh: '在平面圖上把聽者拖到離聲源很遠的地方，讓直達聲要 0.1 秒以上才傳到（聲音每秒只走 343 公尺）。', en: 'Drag the listener on the floor plan far from the source, so the direct sound takes at least 0.1 s to arrive (sound covers only 343 m per second).' },
-      check: function (ev) { return ev.data.t0 >= 100; }
+      desc: { zh: '在平面圖上，把聽者從直達聲不到 0.1 秒就能到達的位置拖遠，讓直達聲至少要 0.1 秒才到達（聲速為每秒 343 公尺）。', en: 'On the floor plan, drag the listener from a spot where direct sound arrives in under 0.1 s to one where it takes at least 0.1 s (sound travels at 343 m per second).' },
+      check: function (ev) {
+        const d = ev.data;
+        return ev.type === 'room' && d.via === 'drag' && d.listenerFromMs < 100 && d.t0 >= 100;
+      }
     },
     {
       id: 'reverb-room-5', level: 3,

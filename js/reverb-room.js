@@ -921,7 +921,7 @@
     if (!which) return;
     ev.preventDefault();
     cv.setPointerCapture(ev.pointerId);
-    state.drag = { id: ev.pointerId, which: which };
+    state.drag = { id: ev.pointerId, which: which, before: an };
     cv.style.cursor = 'grabbing';
     if (state.play) { MA.stopAll(0.06); state.play = null; updateStopBtn(); }
   });
@@ -934,11 +934,16 @@
   });
   function endDrag(ev) {
     if (!state.drag || state.drag.id !== ev.pointerId) return;
-    const w = state.drag.which;
+    const { which: w, before } = state.drag;
     state.drag = null;
     cv.style.cursor = 'grab';
     say((w === 'src' ? T('聲源', 'Source') : T('聽者', 'Listener')) + T('：距離 ', ': distance ') + num(an.r0, 2) + T(' m，直達聲 ', ' m, direct sound ') + num(an.t0 * 1000, 1) + ' ms' + (an.first ? T('，第一個反射 +', ', first reflection +') + num(an.itdg, 1) + ' ms' : '') + T('。', '.'));
-    emitRoom('drag');
+    const start = before.cfg, end = an.cfg;
+    const listenerMoved = ev.type === 'pointerup' && w === 'lis' &&
+      (start.lis.u !== end.lis.u || start.lis.v !== end.lis.v) &&
+      start.L === end.L && start.W === end.W &&
+      start.src.u === end.src.u && start.src.v === end.src.v;
+    emitRoom('drag', listenerMoved ? { listenerFromMs: before.t0 * 1000 } : undefined);
   }
   cv.addEventListener('pointerup', endDrag);
   cv.addEventListener('pointercancel', endDrag);
@@ -986,7 +991,7 @@
   });
   window.addEventListener('lab:settingschange', function (ev) { if (ev.detail && ev.detail.name === 'sound') updateSoundButton(); });
   function emit(type, data) { if (window.LabMission) window.LabMission.emit(type, data); }
-  function emitRoom(via) { emit('room', C.payload(an, { via: via, preset: state.preset })); }
+  function emitRoom(via, extra) { emit('room', C.payload(an, Object.assign({ via: via, preset: state.preset }, extra))); }
   function emitPlay(kind) { emit('play', C.payload(an, { via: 'button', preset: state.preset, kind: kind, dry: state.dry })); }
 
   // =====================================================================

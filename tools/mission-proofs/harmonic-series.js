@@ -28,7 +28,7 @@ function editSt(id, changes, o) {
   Object.keys(changes).forEach(k => { a[k - 1] = changes[k]; });
   return st(Object.assign({ a: a, preset: id, edited: true }, o));
 }
-const toneEv = s => ({ type: 'tone', data: H.missionData(s) });
+const toneEv = (s, extra) => ({ type: 'tone', data: Object.assign(H.missionData(s), extra) });
 
 let fail = 0;
 function check(id, ev) { const m = byId(id); m.mem = {}; return !!m.check(ev, m.mem); }
@@ -84,10 +84,18 @@ expect('5', toneEv(presetSt('square')), false, '直接按「方波」（沒有�
 expect('5', toneEv(editSt('square', { 3: 0.5 })), false, '「方波」本來就只有奇次：改一根長條也不算（要從「單簧管」開始，自動試玩抓到的情況）');
 {
   let seed = 0, ratio = 0;
-  for (let s = 1; s <= 30 && !seed; s++) { const d = H.missionData(presetSt('square', { mode: 'random', seed: s })); if (d.crest >= 1.5 * d.crestSine) { seed = s; ratio = d.crest / d.crestSine; } }
-  const d1 = H.missionData(presetSt('square', { mode: 'random', seed: 1 }));
-  expect('6', toneEv(presetSt('square', { mode: 'random', seed: seed })), true, '方波、隨機相位第 ' + seed + ' 組：峰值因數是同相的 ' + ratio.toFixed(2) + ' 倍');
-  expect('6', toneEv(presetSt('square', { mode: 'random', seed: 1 })), false, '第 1 組只有 ' + (d1.crest / d1.crestSine).toFixed(2) + ' 倍（要按「換一組」）');
+  for (let s = 2; s <= 30 && !seed; s++) { const d = H.missionData(presetSt('square', { mode: 'random', seed: s })); if (d.crest >= 1.5 * d.crestSine) { seed = s; ratio = d.crest / d.crestSine; } }
+  const previousRandomPeak = H.missionData(presetSt('square', { mode: 'random', seed: seed - 1 })).peak;
+  const current = presetSt('square', { mode: 'random', seed });
+  const reseed = toneEv(current, { previousRandomPeak });
+  expect('6', reseed, true, '按「換一組」到第 ' + seed + ' 組：峰值因數是同相的 ' + ratio.toFixed(2) + ' 倍');
+  expect('6', toneEv(current), false, '只切到同一組隨機相位，沒有重抽');
+  expect('6', toneEv(current, { previousRandomPeak: reseed.data.peak }), false, '峰值沒有改變');
+  const hiddenHits = missions.filter(m => m.hidden && m.check(reseed, {}));
+  if (hiddenHits.length) {
+    fail++;
+    console.log('  ✗ 換一組連帶完成：' + hiddenHits.map(m => m.id).join('、'));
+  } else console.log('  ✓ 任務 6 的重抽不會連帶完成隱藏任務');
   let n = 0; for (let s = 1; s <= 40; s++) { const d = H.missionData(presetSt('square', { mode: 'random', seed: s })); if (d.crest >= 1.5 * d.crestSine) n++; }
   console.log('      （前 40 組裡有 ' + n + ' 組做得到）');
 }

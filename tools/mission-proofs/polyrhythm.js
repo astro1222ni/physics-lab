@@ -30,22 +30,29 @@ class Page {
     const a = Core.analyze({ mode: this.align, bpm: this.bpm, voices: this.voices });
     return { type: type, data: Object.assign({}, a, { view: this.view, playing: false }, extra || {}) };
   }
+  slider(i, control) {
+    const v = this.voices[i];
+    return this.ev('rhythm', { src: 'slider', changed: i, control, manualNK: !!(v.manualN && v.manualK) });
+  }
   setN(i, n) {
     const v = this.voices[i]; n = Math.max(Core.N_MIN, Math.min(Core.N_MAX, n));
+    if (n !== v.n) v.manualN = true;
+    if (v.k > n) v.manualK = false;
     if (n !== v.n || v.custom) { v.n = n; v.custom = false; v.base = null; v.k = Math.min(v.k, n); v.rot = Math.min(v.rot, n - 1); }
     v.src = 'slider';
-    return this.ev('rhythm', { src: 'slider', changed: i });
+    return this.slider(i, 'n');
   }
   setK(i, k) {
     const v = this.voices[i]; k = Math.max(0, Math.min(v.n, k));
+    if (k !== v.k) v.manualK = true;
     if (k !== v.k || v.custom) { v.k = k; v.custom = false; v.base = null; }
     v.src = 'slider';
-    return this.ev('rhythm', { src: 'slider', changed: i });
+    return this.slider(i, 'k');
   }
   setR(i, r) {
     const v = this.voices[i];
     v.rot = Math.max(0, Math.min(v.n - 1, r)); v.src = 'slider';
-    return this.ev('rhythm', { src: 'slider', changed: i });
+    return this.slider(i, 'rotation');
   }
   toggle(i, j) {
     const v = this.voices[i];
@@ -57,6 +64,7 @@ class Page {
     const p = Core.rotate(v.base, v.rot), id = Core.identify(p);
     if (id.euclid) { v.custom = false; v.base = null; v.k = id.k; v.rot = id.rot; } else v.k = Core.count(p);
     v.src = 'cell';
+    v.manualN = v.manualK = false;
     return this.ev('rhythm', { src: 'cell', changed: i });
   }
   /** 點珠子直到這個聲部變成 target（逐格切換不同的格子），傳回途中的每個事件 */
@@ -139,9 +147,15 @@ console.log('\n公開任務');
 expect('1', [pg => pg.preset('tresillo'), pg => pg.play()], true, '按「古巴 tresillo」，再按「▶ 播放」');
 expect('1', [pg => pg.preset('tresillo')], false, '只按節奏型、沒播放');
 {
-  const r = expect('2', [pg => pg.setN(0, 8), pg => pg.setK(0, 3)], true, '聲部 1：n 拉到 8（變成 E(7,8)），k 拉到 3');
+  const steps = [pg => pg.setN(0, 8), pg => pg.setK(0, 3)];
+  const r = expect('2', steps, true, '聲部 1：n 拉到 8（變成 E(7,8)），k 拉到 3');
+  missions.filter(m => m.hidden).forEach(m => expect(m.id.slice('polyrhythm-'.length), steps, false, '任務 2 的完整操作不連帶完成隱藏任務'));
   console.log('      → ' + pat(r.pg, 0));
   expect('2', [pg => pg.preset('tresillo')], false, '按節奏型按鈕不算');
+  expect('2', [pg => pg.preset('tresillo'), pg => pg.setR(0, 1), pg => pg.setR(0, 0)], false, '按預設再轉出、轉回不算');
+  expect('2', [pg => pg.preset('tresillo'), pg => pg.setK(0, 4), pg => pg.setK(0, 3)], false, '只重調 k，n 仍是預設帶入');
+  expect('2', [pg => pg.setN(0, 8), pg => pg.paint(0, 'x..x..x.'), pg => pg.setR(0, 0)], false, '用珠子排出目標，再調旋轉也不算');
+  expect('2', [pg => pg.setK(0, 6), pg => pg.setN(0, 3), pg => pg.setN(0, 8)], false, '縮短 n 導致 k 自動變 3，沒有親手設定 k');
   expect('2', [pg => pg.setN(0, 8), pg => pg.setK(0, 3), pg => pg.setR(0, 1)], true, '（途中做到就算；再轉一格是 ' + Core.toStr(Core.euclid(3, 8, 1)) + '）');
 }
 expect('3', [pg => pg.setN(0, 3), pg => pg.setK(0, 3), pg => pg.setN(1, 2), pg => pg.play()], true, '聲部 1 n = 3、k = 3；聲部 2 n = 2（k 自動變 2）；播放');

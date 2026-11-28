@@ -48,11 +48,10 @@
       desc: { zh: '同一根管子，先用「開管」吹第 1 模式，再換成「閉管」吹（管長、內徑、溫度都不變）：閉管的音低了將近一個八度。', en: 'With one tube, blow mode 1 as an “Open pipe”, then switch to “Closed pipe” (same length, bore and temperature): the closed pipe sounds almost an octave lower.' },
       check: function (ev) {
         const d = ev.data;
-        if (!notes(ev) || !isTube(d) || d.m !== 1) return false;
+        if (!notes(ev) || !isTube(d) || d.type !== 'closed' || d.m !== 1) return false;
         return anyBefore(d, function (h) {
-          if (!isTube(h) || h.m !== 1 || h.type === d.type || !same(h, d, ['L', 'd', 'T', 'corr'])) return false;
-          const op = d.type === 'open' ? d : h, cl = d.type === 'open' ? h : d;
-          return cents(op.f / cl.f) >= 1100;
+          return isTube(h) && h.type === 'open' && h.m === 1 && same(h, d, ['L', 'd', 'T', 'corr']) &&
+            cents(h.f / d.f) >= 1100;
         });
       }
     },
