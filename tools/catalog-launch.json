@@ -7,6 +7,10 @@
       "subject": "chn",
       "path": "han-character-formation.html"
     },
+    "english-word-formation": {
+      "subject": "eng",
+      "path": "english-word-formation.html"
+    },
     "sexagenary-cycle": {
       "subject": "hist",
       "path": "sexagenary-cycle.html"

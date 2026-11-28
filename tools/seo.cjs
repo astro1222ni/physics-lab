@@ -168,7 +168,7 @@ if (NO_OG) process.exit(0);
   const vers = fs.existsSync(verFile) ? JSON.parse(fs.readFileSync(verFile, 'utf8')) : {};
   const thumb = slug => path.join(ROOT, 'img/thumbs', slug + '-hant-light.webp');
   const dataUrl = f => 'data:image/webp;base64,' + fs.readFileSync(f).toString('base64');
-  const TOKENS = { script: '#654760', chronology: '#585047', mech: '#c2410c', thermo: '#b91c1c', wave: '#0e7490', optics: '#7c3aed', em: '#1d4ed8', modern: '#0f766e',
+  const TOKENS = { script: '#654760', morph: '#544879', phonetics: '#65566f', chronology: '#585047', mech: '#c2410c', thermo: '#b91c1c', wave: '#0e7490', optics: '#7c3aed', em: '#1d4ed8', modern: '#0f766e',
     cell: '#7e22ce', genetics: '#3f6212', physiology: '#be123c', ecology: '#047857', evolution: '#854d0e', // 生物五個分支（與 lab.css 的 --b-* 淺色值相同）
     // 化學（lab.css 化學段）
     matter: '#7e22ce', reaction: '#b45309', equilibrium: '#047857', acidbase: '#be185d', organic: '#4d7c0f',
@@ -209,7 +209,11 @@ if (NO_OG) process.exit(0);
     .grid{position:absolute;right:48px;top:48px;display:grid;grid-template-columns:repeat(3,212px);gap:14px;transform:rotate(-4deg)}
     .grid img{width:212px;height:119px;border-radius:12px;box-shadow:0 10px 26px rgba(20,40,40,.22);object-fit:cover}`;
   const browser = await launch();
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 630 } });
+  await ctx.route(/^https?:/, r => r.abort());
+  await ctx.addInitScript({ path: path.join(ROOT, 'tools/mock-backend.js') });
+  await ctx.addInitScript(() => { try { localStorage.setItem('lab-welcome-v1', 'skip'); } catch {} });
+  const page = await ctx.newPage();
   // 部分 Intel 驅動在 setContent 後第一幀尚未提交時會拒絕擷取；等待兩幀再拍。
   const shot = async options => {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

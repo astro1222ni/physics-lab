@@ -1,0 +1,38 @@
+{
+  "subject": "eng",
+  "updated": "11/29",
+  "branches": [
+    {
+      "id": "morph",
+      "zh": "構詞",
+      "en": "Morphology",
+      "showChapterHeading": true,
+      "chapters": [
+        {
+          "id": "ch-word-formation",
+          "zh": "字首、字根、字尾",
+          "en": "Prefixes, Roots and Suffixes",
+          "modules": [
+            "english-word-formation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phonetics",
+      "zh": "語音",
+      "en": "Phonetics",
+      "showChapterHeading": true,
+      "chapters": [
+        {
+          "id": "ch-vowels",
+          "zh": "母音",
+          "en": "Vowels",
+          "modules": [
+            "vowel-formants"
+          ]
+        }
+      ]
+    }
+  ]
+}

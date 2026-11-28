@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <script src="js/settings.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-en="Word Formation | Astro Ni Lab">字首字根字尾組字｜讓倪動手</title>
+  <!-- SEO-BEGIN（tools/seo.cjs 自動產生，請勿手改） -->
+  <meta name="description" content="把 un、break 和 able 放上積木台，先猜字義，再查詞性與 KK。比較 writer、runner 和 happiness 的拼字，找出 uncle 為什麼不能同樣拆解。">
+  <link rel="alternate" hreflang="zh-Hant" href="https://lab.astroni.org/english-word-formation.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://lab.astroni.org/english-word-formation.html?lang=zh-Hans">
+  <link rel="alternate" hreflang="en" href="https://lab.astroni.org/english-word-formation.html?lang=en">
+  <link rel="alternate" hreflang="x-default" href="https://lab.astroni.org/english-word-formation.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="讓倪動手⚡高中全科模擬實驗室">
+  <meta property="og:title" content="字首字根字尾組字｜讓倪動手⚡高中全科模擬實驗室">
+  <meta property="og:description" content="把 un、break 和 able 放上積木台，先猜字義，再查詞性與 KK。比較 writer、runner 和 happiness 的拼字，找出 uncle 為什麼不能同樣拆解。">
+  <meta property="og:url" content="https://lab.astroni.org/english-word-formation.html">
+  <meta property="og:image" content="https://lab.astroni.org/img/og/english-word-formation.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="字首字根字尾組字的模擬畫面">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"LearningResource","name":"字首字根字尾組字","alternateName":"Word Formation","description":"把 un、break 和 able 放上積木台，先猜字義，再查詞性與 KK。比較 writer、runner 和 happiness 的拼字，找出 uncle 為什麼不能同樣拆解。","url":"https://lab.astroni.org/english-word-formation.html","image":"https://lab.astroni.org/img/og/english-word-formation.jpg","inLanguage":["zh-Hant","zh-Hans","en"],"learningResourceType":["Simulation","Interactive resource"],"educationalLevel":"High school","audience":{"@type":"EducationalAudience","educationalRole":["student","teacher"]},"about":["構詞（Morphology）","字首、字根、字尾（Prefixes, Roots and Suffixes）"],"isAccessibleForFree":true,"interactivityType":"active","isPartOf":{"@type":"CollectionPage","name":"英文","url":"https://lab.astroni.org/english.html"},"author":{"@type":"Person","name":"Astro Ni"},"license":"https://creativecommons.org/licenses/by-nc/4.0/"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首頁","item":"https://lab.astroni.org/"},{"@type":"ListItem","position":2,"name":"全科模擬實驗室","item":"https://lab.astroni.org/labs.html"},{"@type":"ListItem","position":3,"name":"英文","item":"https://lab.astroni.org/english.html"},{"@type":"ListItem","position":4,"name":"構詞","item":"https://lab.astroni.org/english.html#morph"},{"@type":"ListItem","position":5,"name":"字首、字根、字尾","item":"https://lab.astroni.org/english.html#ch-word-formation"},{"@type":"ListItem","position":6,"name":"字首字根字尾組字","item":"https://lab.astroni.org/english-word-formation.html"}]}</script>
+  <!-- SEO-END -->
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <style>
+    .wf-wrap {max-width:none;padding-inline:clamp(10px,2.5vw,40px)}
+    .wf-wrap,.wf-card,.wf-ghost {--p:color-mix(in srgb,var(--equi) 82%,var(--text));--r:color-mix(in srgb,var(--accent) 78%,var(--text));--s:color-mix(in srgb,var(--neg) 75%,var(--text))}
+    html.labside-active.labside-docked .wf-wrap {margin-right:0}
+    html.labside-active .labside-fold {min-height:44px!important;height:44px!important}
+    html.labside-active .labside-edge {width:44px}
+    .wf-wrap [hidden],.wf-card [hidden] {display:none!important}
+    .wf-wrap .top {margin-bottom:16px}
+    .wf-wrap .top h1 {font-size:calc(clamp(25px,3.1vw,40px) * var(--fs,1));letter-spacing:-.025em}
+    .wf-lab {grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr);gap:18px}
+    .wf-stage {padding:0;min-width:0;overflow:visible;border:0;background:transparent;box-shadow:none}
+    .wf-stage>*,.wf-notes {box-sizing:border-box}
+    .wf-press,.wf-read,.wf-tree {border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+    .wf-press {position:relative;isolation:isolate;overflow:hidden;padding:16px clamp(12px,2vw,28px) 18px;container-type:inline-size}
+    .wf-stage canvas {display:block;width:100%;height:100%;border:0;border-radius:0;background:transparent}
+    #cv,#branches {position:absolute;inset:0;pointer-events:none;z-index:-1}
+    .wf-head,.wf-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .wf-head h2,.wf-tree h2,.wf-read h2 {margin:0;font-size:calc(17px * var(--fs,1));font-weight:750}
+    .wf-status {font-size:calc(14px * var(--fs,1));color:var(--muted)}
+    .wf-face {position:relative;display:flex;align-items:center;justify-content:center;min-height:clamp(110px,19cqw,164px);text-align:center;white-space:nowrap;font:600 calc(clamp(24px,var(--type-size,10cqw),86px) * var(--fs,1))/1.15 Georgia,'Times New Roman',serif;letter-spacing:-.045em}
+    .wf-ink-prefix,[data-role="prefix"] {--ink:var(--p)}
+    .wf-ink-root,[data-role="root"] {--ink:var(--r)}
+    .wf-ink-suffix,[data-role="suffix"] {--ink:var(--s)}
+    .wf-face span {color:var(--ink,var(--text))}
+    .wf-wordline {display:inline-block;flex:none;font-size:calc(1em * var(--fit,1))}
+    .wf-face small {color:var(--muted);font:500 .36em/1 system-ui;padding:0 .12em}
+    .wf-face mark,.wf-face ins {color:var(--text);background:color-mix(in srgb,var(--probe) 29%,var(--surface));text-decoration:underline;text-underline-offset:.12em}
+    .wf-face del {color:var(--muted);text-decoration-thickness:.08em}
+    .wf-slots {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1.2vw,14px)}
+    .wf-wrap button,.wf-card button,.wf-card select,.wf-wrap select,.wf-wrap summary,html.labdeck-on .labdeck-tabs button {font-size:calc(15px * var(--fs,1));min-height:44px}
+    .wf-wrap button,.wf-card button,.wf-card select {cursor:pointer}
+    .wf-stage button,.wf-card button,.wf-card select,.wf-tree button {border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);padding:6px 10px;line-height:1.25}
+    .wf-wrap :focus-visible,.wf-card :focus-visible {outline:3px solid var(--accent);outline-offset:2px}
+    button.wf-slot {background:linear-gradient(165deg,color-mix(in srgb,var(--ink) 7%,var(--surface)),var(--surface));border:1px solid color-mix(in srgb,var(--ink) 40%,var(--border));border-top:3px solid var(--ink);text-align:left;padding:9px 12px;display:grid;gap:2px;align-content:start;overflow-wrap:anywhere;box-shadow:0 2px 0 color-mix(in srgb,var(--ink) 24%,var(--border))}
+    .wf-slot small {font-size:calc(14px * var(--fs,1));font-weight:600;color:var(--muted)}
+    .wf-slot b,.wf-tile b {font:700 calc(24px * var(--fs,1))/1.15 Georgia,serif;color:var(--ink)}
+    .wf-slot em {font:normal calc(14px * var(--fs,1))/1.35 system-ui,sans-serif}
+    .wf-slot.wf-hover {outline:3px dashed var(--ink);outline-offset:2px}
+    .wf-read {margin-top:8px;padding:12px 16px}
+    .wf-read-actions,.wf-choices,.wf-tools,.wf-quick,.wf-switch,.wf-pager,.wf-links {display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .wf-tools {justify-content:space-between;margin:6px 1px}
+    .wf-tools>div {display:flex;flex-wrap:wrap;gap:6px}
+    .wf-views {display:none}
+    .wf-stage .wf-primary,.wf-card .wf-primary {background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
+    .wf-chip {font-size:calc(13px * var(--fs,1));font-weight:700;color:var(--accent);letter-spacing:.025em}
+    .wf-read p,.wf-card p,.wf-tree p {margin:5px 0 8px;font-size:calc(15px * var(--fs,1));line-height:1.45}
+    #meaning {font-size:calc(19px * var(--fs,1));font-weight:750}
+    #kk {font:600 calc(19px * var(--fs,1))/1.5 'Segoe UI',sans-serif}
+    #scopeLevel {color:var(--muted)}
+    .wf-card {min-width:0}
+    .wf-card p.wf-label,.wf-label {font-size:calc(14px * var(--fs,1));font-weight:700}
+    .wf-switch {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+    .wf-switch button[aria-pressed=true] {color:var(--ink,var(--accent));border-color:currentColor;background:color-mix(in srgb,var(--ink,var(--accent)) 9%,var(--surface));font-weight:700}
+    .wf-card select {width:100%;min-width:0;padding-inline:8px;box-sizing:border-box}
+    .wf-tiles {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    .wf-tile {display:grid;align-content:center;gap:2px;text-align:left;touch-action:none;user-select:none;min-width:0}
+    .wf-tile b {font-size:calc(18px * var(--fs,1))}
+    .wf-tile span {font-size:calc(13px * var(--fs,1));overflow-wrap:anywhere}
+    .wf-card .wf-tile {cursor:grab;border-left:3px solid var(--ink);background:linear-gradient(110deg,color-mix(in srgb,var(--ink) 7%,var(--surface)),var(--surface))}
+    .wf-tile:hover {border-color:var(--ink)}
+    .wf-ghost {position:fixed;pointer-events:none;z-index:9999;transform:translate(-50%,-50%) rotate(-4deg);padding:8px 16px;font:700 23px Georgia,serif;background:var(--surface);border:2px solid var(--ink);color:var(--ink);border-radius:8px;box-shadow:0 6px 18px #0004}
+    .wf-pager {justify-content:space-between;margin-top:5px}
+    .wf-pager button {min-width:44px}
+    .wf-choices {align-items:stretch;flex-direction:column}
+    .wf-choices button {text-align:left}
+    .wf-choices button.wf-answer {border-color:var(--accent);box-shadow:inset 4px 0 var(--accent)}
+    .wf-choices button:disabled {opacity:.85;cursor:default}
+    .wf-card hr {border:0;border-top:1px solid var(--border);margin:12px 0}
+    .wf-tape {display:grid;grid-template-columns:1fr auto;gap:2px 6px;align-items:center}
+    #traceLine {font:600 calc(18px * var(--fs,1))/1.5 Georgia,serif;overflow-wrap:anywhere}
+    #traceLine mark {color:var(--text);background:color-mix(in srgb,var(--probe) 30%,var(--surface));padding:0 2px;border-bottom:2px solid var(--probe)}
+    #traceNote {grid-column:1/-1}
+    .wf-tree {padding:14px 16px;margin-top:8px}
+    .wf-tree-body {position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px clamp(14px,3vw,48px);margin-top:10px}
+    .wf-leaves {display:contents}
+    .wf-leaves button {display:flex;gap:4px;flex-wrap:wrap;align-items:center;justify-content:space-between;min-width:0;overflow-wrap:anywhere;text-align:left;border-left:3px solid var(--accent);font-weight:650}
+    .wf-leaves small {font-size:calc(14px * var(--fs,1));font-weight:450;color:var(--muted)}
+    .wf-leaves button[aria-current=true] {border-color:var(--accent);color:var(--accent)}
+    #treeRoot {grid-column:2;grid-row:1 / span var(--rows,1);text-align:center;color:var(--r);background:var(--surface);border:1px solid currentColor;border-radius:100px;padding:6px 10px;font:700 calc(20px * var(--fs,1))/1.25 Georgia,serif}
+    .wf-leaves button {grid-column:var(--col);grid-row:var(--row)}
+    .wf-links a,.wf-notes a {display:inline-flex;min-height:44px;align-items:center;overflow-wrap:anywhere}
+    .wf-notes {margin-top:16px}
+    .wf-notes summary {font-weight:700;cursor:pointer;align-content:center}
+    .wf-notes p {margin:6px 0 10px}
+    .wf-notes .wf-links {column-gap:14px}
+    .wf-probe-word {font:700 calc(34px * var(--fs,1))/1.25 Georgia,serif;letter-spacing:-.025em;margin:10px 0}
+    .wf-probe-word strong {color:var(--p);border-bottom:3px dotted currentColor}
+    .wf-score {font-variant-numeric:tabular-nums;font-size:calc(18px * var(--fs,1));font-weight:750}
+    @media(max-width:880px) {
+      .wf-lab {grid-template-columns:minmax(0,1fr);gap:0}
+      .wf-wrap {padding:10px 10px 32px}
+      .wf-wrap .top {margin-bottom:10px}
+      .wf-slot b {font-size:calc(20px * var(--fs,1))}
+      .wf-slot small,.wf-leaves small {font-size:calc(13px * var(--fs,1))}
+      .wf-face {min-height:100px}
+      .wf-press,.wf-read,.wf-tree {padding:10px}
+      .wf-tree-body {grid-template-columns:minmax(65px,.55fr) minmax(0,1.6fr);gap:4px 24px}
+      #treeRoot {grid-column:1;grid-row:1 / span var(--count,1)}
+      .wf-leaves button {grid-column:2;grid-row:var(--single)}
+      html:not(.labside-railed) :is(.wf-press,.wf-tree) {padding-right:36px}
+      .wf-leaves button {min-height:44px}
+      .wf-stage {display:contents}
+      .wf-stage .wf-tools {margin:5px 0}
+      .wf-views {display:flex;gap:4px;grid-row:1;margin-bottom:4px}
+      .wf-views button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent);border-color:var(--accent);font-weight:700}
+      .wf-lab .wf-press,.wf-lab .wf-tree {grid-row:2}
+      .wf-lab .wf-tools {grid-row:3}
+      /* 操作台緊接在按鍵列下面，詞條讀數排在操作台後面（站長 11/21 自查準則：畫布底到操作台 ≤ 80 px） */
+      .wf-lab .labdeck {grid-row:4}
+      .wf-lab .wf-read {grid-row:5}
+      .wf-lab>.panel {grid-row:6}
+      .wf-stage:not(.show-tree) .wf-tree,.wf-stage.show-tree .wf-press,.wf-stage.show-tree .wf-read {display:none}
+      #probeCard:has(#historyBtn[aria-expanded=true]) .wf-detective {display:none}
+      button.wf-slot {padding:6px;gap:1px}
+      .wf-wrap .wf-score {font-size:calc(17px * var(--fs,1))}
+    }
+    @media(orientation:landscape) and (max-height:600px) {
+      .wf-wrap {padding-top:4px}
+      .wf-wrap .top {margin-bottom:5px}
+      .wf-wrap .top h1 {font-size:calc(21px * var(--fs,1));margin:0}
+      .wf-wrap .top p {display:none}
+      .wf-press {padding:7px 10px}
+      .wf-face {min-height:70px}
+      .wf-stage {display:flex;flex-direction:column}
+      .wf-stage .wf-views {order:1;margin:4px 0 0}
+      .wf-stage .wf-tools {order:2}
+      .wf-stage .wf-read {order:3}
+      .wf-press .wf-head h2 {font-size:calc(15px * var(--fs,1))}
+      .wf-tools {margin:2px 0}
+      .wf-read {margin-top:4px}
+    }
+    @media(prefers-reduced-motion:no-preference) {
+      .wf-leaves button {animation:wf-grow .22s ease-out}
+      @keyframes wf-grow {from {opacity:.5;transform:translateX(-6px)} to {opacity:1;transform:translateX(0)}}
+      .wf-face .wf-edited {animation:wf-set .3s ease-out}
+      @keyframes wf-set {from {transform:translateY(-.16em);opacity:.4} to {transform:translateY(0);opacity:1}}
+    }
+  </style>
+</head>
+<body data-en-ready>
+<main class="wrap wf-wrap">
+  <header class="top">
+    <nav class="crumbs" data-en-html="&lt;a href=&quot;index.html&quot;&gt;Home&lt;/a&gt; / &lt;a href=&quot;labs.html&quot;&gt;Simulation Lab&lt;/a&gt; / &lt;a href=&quot;english.html&quot;&gt;English&lt;/a&gt; / &lt;a href=&quot;english.html#morph&quot;&gt;Morphology&lt;/a&gt; / &lt;a href=&quot;english.html#ch-word-formation&quot;&gt;Prefixes, Roots and Suffixes&lt;/a&gt;"><a href="index.html">首頁</a> / <a href="labs.html">全科模擬實驗室</a> / <a href="english.html">英文</a> / <a href="english.html#morph">構詞</a> / <a href="english.html#ch-word-formation">字首、字根、字尾</a></nav>
+    <h1 data-en="Word Formation">字首字根字尾組字</h1>
+    <p data-en="What can a piece of a word tell you? Build a word, predict its meaning, then check the dictionary.">一塊詞素能告訴你多少？先組字、猜意思，再用字典核對。</p>
+  </header>
+  <div class="lab wf-lab" data-no-spill>
+    <section class="stage wf-stage">
+      <div class="wf-views" role="group" aria-label="觀察畫面" data-en-aria-label="Observation view"><button id="boardView" aria-pressed="true" aria-controls="workbench" data-en="Workbench">積木台</button><button id="familyView" aria-pressed="false" aria-controls="familyCard" data-en="Word family">家族樹</button></div>
+      <div class="wf-press" id="workbench">
+        <canvas id="cv" aria-hidden="true"></canvas>
+        <div class="wf-head"><h2 data-en="Word workbench">詞素積木台</h2><span class="wf-status" id="validity" role="status"></span></div>
+        <div id="wordFace" class="wf-face" lang="en" aria-live="off"></div>
+        <div class="wf-slots" id="slots"></div>
+      </div>
+      <div class="wf-tools"><div><button id="predictBtn" class="wf-primary" data-en="Make a guess">我來猜</button><button id="lookupBtn" data-en="Look it up">查字典</button></div><div><button id="soundBtn" aria-pressed="false"></button><button id="resetBtn" data-en="Clear all">全部清除</button></div></div>
+      <!-- 手機直放：操作台緊接在這裡（站長 11/21 自查準則：畫布底到操作台 ≤ 80 px）；寬螢幕時 labdeck 會把它搬到右欄頂端 -->
+      <div data-deck-anchor></div>
+      <section class="wf-read" aria-live="polite">
+        <div class="wf-head"><h2 data-en="Dictionary entry">詞條讀數</h2><span id="seenCount" class="wf-score"></span></div>
+        <p id="meaning"></p><p id="classPath"></p>
+        <div class="wf-read-actions"><span id="kk"></span><button id="voiceBtn" hidden data-en="Hear US English">聽美式發音</button><span id="voiceStatus" role="status"></span></div>
+        <p id="scopeLevel"></p><div id="wordLinks" class="wf-links"></div>
+        <div class="wf-tape"><span id="traceLine" aria-live="off"></span><button id="replayBtn" data-en="Replay spelling">重播拼字</button><p id="traceNote"></p></div>
+      </section>
+      <section class="wf-tree" id="familyCard">
+        <div class="wf-head"><h2 data-en="Word family">字的家族樹</h2><span id="familyCount" class="wf-score"></span></div>
+        <p data-en="Follow a branch to put that word on the workbench.">點樹枝上的字，把它放上積木台。</p>
+        <div class="wf-tree-body" id="treeBody"><canvas id="branches" aria-hidden="true"></canvas><span id="treeRoot" lang="en"></span><div id="leaves" class="wf-leaves"></div></div>
+        <div class="wf-pager" id="treePager" hidden><button id="treePrev" aria-label="上一頁字族" data-en-aria-label="Previous family members">‹</button><span id="treePage"></span><button id="treeNext" aria-label="下一頁字族" data-en-aria-label="More family members">›</button></div>
+      </section>
+    </section>
+    <aside class="panel" aria-label="操作台" data-en-aria-label="Workbench controls">
+      <section class="card wf-card" id="bankCard" data-deck="詞素庫|Tile bank" data-deck-order="1">
+        <h2 data-en="Tile bank">詞素庫</h2>
+        <p data-en="Tap a tile or drag it to the matching slot.">點詞素，或用手指拖到同類的格子。</p>
+        <div class="wf-switch" id="bankTabs"></div>
+        <p class="wf-label"><label for="catalogSelect" data-en="Browse all tiles">選取庫中的詞素</label></p><select id="catalogSelect"></select>
+        <p id="originInfo"></p><div class="wf-tiles" id="tiles"></div>
+        <div class="wf-pager"><button id="prevTiles" aria-label="上一頁詞素" data-en-aria-label="Previous tiles">‹</button><span id="tilePage"></span><button id="nextTiles" aria-label="下一頁詞素" data-en-aria-label="Next tiles">›</button></div>
+        <div id="partLink" class="wf-links"></div>
+      </section>
+      <section class="card wf-card" id="guessCard" data-deck="猜詞義|Meaning" data-deck-order="2">
+        <h2 data-en="Predict meaning">猜詞義</h2>
+        <p id="guessPrompt"></p><p id="clueLine"></p>
+        <div class="wf-choices" id="guessChoices"></div><p id="guessFeedback" aria-live="polite"></p>
+      </section>
+      <section class="card wf-card" id="probeCard" data-deck="字首辨認|Prefixes" data-deck-order="3">
+        <h2 data-en="Prefix detective">字首辨認</h2>
+        <div class="wf-detective">
+        <label for="probeSelect" class="wf-label" data-en="Which beginning will you investigate?">要調查哪個字的開頭？</label><select id="probeSelect"></select>
+        <div class="wf-probe-word" id="probeWord" lang="en"></div><p data-en="Does the marked beginning contribute the meaning of a prefix?">標記的開頭有這個字首的意思嗎？</p>
+        <div class="wf-quick"><button id="realBtn" data-en="Genuine prefix">是真字首</button><button id="lookalikeBtn" data-en="Lookalike">只是同形</button></div>
+        <p id="probeFeedback" aria-live="polite"></p><div id="probeLinks" class="wf-links"></div>
+        <hr></div><button id="historyBtn" aria-expanded="false" aria-controls="historyEntry" data-en="How did nice change?">nice 以前也是稱讚嗎？</button><div id="historyEntry" hidden></div>
+      </section>
+    </aside>
+  </div>
+  <details class="notes wf-notes"><summary data-en="How to read the tiles and sources">怎麼讀積木與出處</summary>
+    <p data-en="The middle slot accepts free bases such as break, the Latin stem port, or a Greek final element such as -scope. The outer slots are optional. These are teaching analyses of related forms. Some whole words entered English as loans.">中格可以放能獨立使用的基底（break）、拉丁詞幹（port），也能放希臘語的後接組合形式（-scope）。左右兩格都能留白。這裡比較相關詞形的構造；有些詞是整個借入英語的。</p>
+    <p data-en="The ending -tion often points to a noun. In action the split is act + -ion; in formation it is form + -ation. Compare helpful (adjective) and legalize (verb). Each entry highlights one modern sense and its part of speech.">看見 -tion 結尾可以先猜名詞。細拆 action 是 act 加 -ion，formation 是 form 加 -ation。可對照形容詞 helpful 的 -ful 和動詞 legalize 的 -ize。每筆詞條選一個現代常用義與相對應的詞性。</p>
+    <p>\(\mathrm{act}+\mathrm{ion}\longrightarrow\mathrm{action}\)</p>
+    <p data-en="Compare writer with player, and usable with agreeable. Replay shows the letter at the join. A spelling pattern depends on the base, suffix and sometimes the stress. The notebook counts distinct words during this visit.">比較 writer 和 player，再比較 usable 和 agreeable。「重播拼字」會標出接縫的字母。適用哪條規則取決於基底、字尾，有時也和重音有關。觀察記錄會在這次使用期間累計不同的字。</p>
+    <p data-en="CEEC levels refer to the alphabetical index in the list used from academic year 111. Parenthesized derivatives count as listed. Extension means the exact form has no entry there. Its editorial rules omit many regular derivatives.">級別以大考中心 111 學年度起適用詞彙表的字母索引為準，括號合列的衍生字也算表列。「超出表列」表示這個完整詞形沒有獨立或合列詞條，編輯原則會省略許多規則衍生字。</p>
+    <p data-en="KK represents one American pronunciation. Primary stress is ˈ, secondary stress is ˌ. Where a weak syllable ends in l, this lab may write əl. The sound button plays feedback tones. The pronunciation button plays a word on request.">KK 音標列一種美式讀法。ˈ 是主重音，ˌ 是次重音；音節尾的弱讀 l 可寫成 əl。「音效」控制操作提示音，「聽美式發音」可單獨點播。</p>
+    <p data-en="Glosses and teaching analyses adapted from English Wiktionary contributors are shared under CC BY-SA 4.0. Each entry links to its source revision. KK readings were checked against Dr.eye. Where US sources differ, the lab may use the US variant in Wiktionary. CEEC supplies the headword levels.">詞義和構詞說明依英文維基詞典貢獻者的條目改寫，採 CC BY-SA 4.0，各筆均附來源版本。KK 音標以 Dr.eye 核對；遇到美式讀音差異，部分詞條採維基詞典所列的美式讀法。級別依大考中心詞表。</p>
+    <p data-en="All 110 pronunciations play offline. Dvortygirl recorded break and released it into the public domain. The other 109 examples were synthesized for this lab with Piper and the US LJSpeech voice, using the selected sense and pronunciation.">110 個發音都可離線播放。break 採 Dvortygirl 發布為公有領域的真人錄音，其餘 109 個由本站依所選詞義與讀音，用 Piper 的美式 LJSpeech 語音合成。</p>
+    <div class="wf-links"><a href="https://commons.wikimedia.org/wiki/File:En-us-break.ogg" target="_blank" rel="noopener" data-en="Original recording of break">break 原始錄音</a><a href="https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD" target="_blank" rel="noopener" data-en="Voice model card">語音模型說明</a><a href="https://keithito.com/LJ-Speech-Dataset/" target="_blank" rel="noopener" data-en="Public-domain training recordings">公有領域訓練錄音</a></div>
+    <div class="wf-links"><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a><a href="https://www.ceec.edu.tw/xmdoc?xsmsid=0K213553204833715309" target="_blank" rel="noopener" data-en="CEEC vocabulary list">大考中心詞彙表</a><a href="https://dictionary.cambridge.org/grammar/british-grammar/spelling_2" target="_blank" rel="noopener" data-en="Cambridge spelling guide">劍橋拼字說明</a></div>
+  </details>
+  <footer class="site"><a href="index.html" data-en="Astro Ni Lab">讓倪動手⚡高中全科模擬實驗室</a></footer>
+</main>
+<script src="vendor/katex/katex.min.js"></script><script src="vendor/katex/contrib/auto-render.min.js"></script><script src="js/math.js"></script>
+<script src="js/data/english-word-formation-lexicon.js"></script><script src="js/data/english-word-formation-sources.js"></script>
+<script src="js/data/english-word-formation-audio.js"></script>
+<script src="js/english-word-formation-core.js"></script><script src="js/sound.js"></script>
+<script src="js/labdeck.js"></script><script src="js/drawkit.js"></script><script src="js/stepguide.js"></script><script src="js/labside.js"></script>
+<script src="js/english-word-formation.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/missions.js" data-module="english-word-formation"></script><script src="js/missions/english-word-formation.js"></script>
+<script src="js/stats.js" data-module="english-word-formation"></script><script src="js/comments.js"></script>
+</body>
+</html>

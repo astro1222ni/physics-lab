@@ -6,6 +6,8 @@
  *   npm run thumbs                    全部已上線的實驗
  *   npm run thumbs -- kepler atwood   只重做指定的實驗（改過畫面後重跑）
  *
+ * 使用 --force 可重拍標記 reuseExisting 的交件縮圖。
+ *
  * 每個實驗輸出 6 張 WebP（720×405）：img/thumbs/<代號>-<hant|hans|en>-<light|dark>.webp
  * 並同步更新：
  *   - js/thumbs.js 裡的版本表（圖片內容改了才換版本號，避免讀到舊快取）
@@ -27,6 +29,7 @@ const W = 720, H = 405;
 // click：依序點擊的按鈕；wait：擷取前等待的毫秒數；canvas：主畫布（預設頁面第一個 canvas）；
 // eval：點擊前先在頁面執行的程式（例如用測試介面直接插針）；anchor：畫布比 16:9 高時，裁切位置（0 = 上緣、0.5 = 置中、1 = 下緣）
 const PREP = {
+  'english-word-formation': { canvas: '#cv', wait: 2000, reuseExisting: true },
   'han-character-formation': { canvas: '#scene', wait: 2000 },
   'sexagenary-cycle': { canvas: '#wheelCanvas', wait: 2000 },
   'hanoi':             { canvas: '#view3 canvas', wait: 2500 },
@@ -120,6 +123,14 @@ if (!slugs.length) slugs = LIVE.slice();
 const unknown = slugs.filter(s => !fs.existsSync(path.join(ROOT, s + '.html')));
 if (unknown.length) { console.error('找不到頁面：' + unknown.join('、')); process.exit(1); }
 
+const thumbFiles = slug => LANGS.flatMap(([lang]) =>
+  THEMES.map(theme => path.join(OUT, [slug, lang, theme].join('-') + '.webp')));
+if (!QUICK && !process.argv.includes('--force')) slugs = slugs.filter(slug => {
+  if (!PREP[slug]?.reuseExisting || !thumbFiles(slug).every(f => fs.existsSync(f))) return true;
+  console.log('沿用已交件縮圖：' + slug);
+  return false;
+});
+
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf' };
@@ -153,8 +164,8 @@ async function toWebp(page, png) {
 server.listen(0, '127.0.0.1', async () => {
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   fs.mkdirSync(OUT, { recursive: true });
-  const browser = await launch();
-  const scratch = await (await browser.newContext()).newPage();
+  const browser = slugs.length ? await launch() : null;
+  const scratch = browser ? await browser.newPage() : null;
   let bad = 0;
   for (const slug of slugs) {
     const prep = PREP[slug] || { wait: 2000 };
@@ -206,14 +217,14 @@ server.listen(0, '127.0.0.1', async () => {
       }
     }
   }
-  await browser.close();
+  if (browser) await browser.close();
   server.close();
   if (QUICK) { console.log(bad ? `\n有 ${bad} 張失敗。` : '\n快速檢查完成（只更新圖檔）。'); process.exit(bad ? 1 : 0); }
 
   // 版本表：每個實驗 6 張圖的內容雜湊
   const ver = {};
   for (const s of LIVE) {
-    const files = LANGS.flatMap(([lk]) => THEMES.map(t => path.join(OUT, `${s}-${lk}-${t}.webp`)));
+    const files = thumbFiles(s);
     if (!files.every(f => fs.existsSync(f))) continue;
     const h = crypto.createHash('sha1');
     files.forEach(f => h.update(fs.readFileSync(f)));

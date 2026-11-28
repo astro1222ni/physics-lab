@@ -135,6 +135,7 @@ window.LAB_CHAPTERS = [
 {"id":"ch-room-acoustics","zh":"空間聲學","en":"Room Acoustics","b":"audio","m":["reverb-room"]},
 {"id":"ch-synthesis","zh":"合成器與效果器","en":"Synthesizers and Effects","b":"audio","m":["adsr-envelope"]},
 {"id":"ch-character-formation","zh":"漢字構造","en":"Chinese Character Formation","b":"script","m":["han-character-formation"]},
+{"id":"ch-word-formation","zh":"字首、字根、字尾","en":"Prefixes, Roots and Suffixes","b":"morph","m":["english-word-formation"]},
 {"id":"ch-calendar-cycles","zh":"紀年與週期","en":"Calendar Cycles","b":"chronology","m":["sexagenary-cycle"]},
 {"id":"ch-market-prices","zh":"市場機能與價格管制","en":"Market Prices and Price Controls","b":"markets","m":["supply-demand"]},
 {"id":"ch-elections","zh":"選舉制度","en":"Electoral Systems","b":"politics","m":["election-seats"]},

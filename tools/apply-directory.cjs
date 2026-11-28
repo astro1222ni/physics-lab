@@ -136,7 +136,8 @@ for (const { d } of dirs) {
     const bzh = plain(HD.readCatalogText((head.match(/<h2(?:[^>"']|"[^"]*"|'[^']*')*>([\s\S]*?)<\/h2>/) || [])[1] || b.id));
     const ben = plain(HD.readCatalogText((head.match(/<h2 data-en(?:-html)?="([^"]+)"/) || [])[1] || b.id));
     let nav = '';
-    if (!solo) {
+    const showPlannedChapter = b.showChapterHeading && solo && !(b.chapters[0].modules || []).some(mo => liveWhere[mo]);
+    if (!solo || showPlannedChapter) {
       nav = (oldNav || '      <nav class="chapter-nav" aria-label="' + esc(bzh) + '的各章" data-en-aria-label="Chapters in ' + esc(ben) + '">') + '\n';
       for (const c of b.chapters) {
         const live = (c.modules || []).filter(mo => liveWhere[mo]);
@@ -163,7 +164,7 @@ for (const { d } of dirs) {
         '          <h3 class="chapter-head" id="h-' + c.id + '">' + HD.formulaLabel(HD.readCatalogText(c.zh), HD.readCatalogText(c.en)) + '</h3>\n';
       chapters += '          <div class="modules">\n' + live.map(mo => liveWhere[mo].card).join('') + '          </div>\n        </section>\n';
     }
-    if (!anyLive) chapters += '        <p class="branch-soon" data-en="Experiments for this branch are being built — check back soon.">這個分支的實驗製作中，敬請期待。</p>\n';
+    if (!anyLive && !showPlannedChapter) chapters += '        <p class="branch-soon" data-en="Experiments for this branch are being built — check back soon.">這個分支的實驗製作中，敬請期待。</p>\n';
     chapters += '      </div>\n    </section>\n';
     const next = head + nav + chapters;
     if (next !== block) {

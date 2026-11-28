@@ -60,6 +60,7 @@
     { id: 'geog', zh: '地理', en: 'Geography', short: '地理' },
     { id: 'music', zh: '音樂', en: 'Music', short: '音樂' },
     { id: 'chn', zh: '國文', en: 'Chinese', short: '國文' },
+    { id: 'eng', zh: '英文', en: 'English', short: '英文' },
     { id: 'hist', zh: '歷史', en: 'History', short: '歷史' },
     { id: 'civ', zh: '公民與社會', en: 'Civics and Society', short: '公民' },
     { id: 'health', zh: '健康與護理', en: 'Health and Nursing', short: '健護' },
@@ -78,7 +79,7 @@
     data: 'info', algo: 'info', prog: 'info', system: 'info', network: 'info', ai: 'info',
     mapping: 'geog', gis: 'geog', climate: 'geog', landform: 'geog', population: 'geog', economy: 'geog',
     tone: 'music', tuning: 'music', harmony: 'music', instruments: 'music', rhythm: 'music', audio: 'music',
-    script: 'chn', chronology: 'hist', markets: 'civ', politics: 'civ', prevention: 'health', 'sport-skills': 'pe', 'visual-expression': 'art',
+    script: 'chn', morph: 'eng', chronology: 'hist', markets: 'civ', politics: 'civ', prevention: 'health', 'sport-skills': 'pe', 'visual-expression': 'art',
     protection: 'def', planning: 'career' };
 
   // ---------- 成就定義 ----------
@@ -198,6 +199,29 @@
       chapter: {
         1: nm('解字札記', 'Notes on characters'), 5: nm('字形手冊', 'A handbook of character forms'),
         10: nm('古今字例集', 'Characters through time'), all: nm('國文全書', 'The complete Chinese collection')
+      }
+    },
+    eng: {
+      stars: {
+        10: nm('拾起一枚詞素', 'Picking up a morpheme'), 100: nm('展開一頁詞典', 'Opening a dictionary'),
+        1000: nm('順著字根尋路', 'Following a root'), 10000: nm('為單字描下年輪', 'Tracing the rings of a word'),
+        100000: nm('聽見詞語的回聲', 'Hearing the echoes of words'), 1000000: nm('在語言深處繪圖', 'Mapping the depths of language')
+      },
+      explore: {
+        1: nm('詞叢初探', 'Into the thicket of words'), 5: nm('沿著字族小徑', 'Along the word-family trail'),
+        10: nm('紙頁間的足跡', 'Footprints between the pages'), 20: nm('聲與義的渡口', 'Where sound and meaning meet'),
+        40: nm('英語詞海漫遊', 'Voyage across a sea of words'), 60: nm('攤開英語星圖', 'Unfolding a chart of English'),
+        all: nm('走遍英語實驗室', 'Every English lab explored')
+      },
+      full: {
+        1: nm('拼起第一個字', 'Building the first word'), 3: nm('看清詞素接縫', 'Seeing where morphemes meet'),
+        5: nm('讀懂字族的分岔', 'Reading the forks of a word family'), 10: nm('辨認聲音的輪廓', 'Tracing the shape of a sound'),
+        20: nm('追索詞義來處', 'Tracing the paths of meaning'), 40: nm('理出詞語的脈絡', 'Unraveling the history of words'),
+        60: nm('編成英語詞圖', 'Compiling an atlas of English words'), all: nm('英文實驗全通', 'Every English lab mastered')
+      },
+      chapter: {
+        1: nm('詞語採集簿', 'A word collector’s notebook'), 5: nm('聲形索引', 'An index of sounds and forms'),
+        10: nm('詞海圖冊', 'A chartbook of words'), all: nm('英文全書', 'The complete English collection')
       }
     },
     hist: {
@@ -429,6 +453,7 @@
     { id: 'branch-rhythm', tier: 5, cat: 'branch', name: nm('梅爾策爾的節拍器', "Maelzel's metronome"), desc: nm('完成節奏與曲式分支所有實驗的所有任務。', 'Complete every mission in Rhythm and Form.'), check: function (c) { return c.branchDone['rhythm']; } },
     { id: 'branch-audio', tier: 5, cat: 'branch', name: nm('賽賓的音樂廳', "Sabine's concert hall"), desc: nm('完成空間、錄音與數位音樂分支所有實驗的所有任務。', 'Complete every mission in Rooms, Recording and Digital Music.'), check: function (c) { return c.branchDone['audio']; } },
     { id: 'branch-script', tier: 5, cat: 'branch', name: nm('許慎的《說文解字》', 'Xu Shen’s Shuowen Jiezi'), desc: nm('完成「文字」分支所有實驗的所有任務。', 'Complete every mission in Script.'), check: function (c) { return c.branchDone['script']; } },
+    { id: 'branch-morph', tier: 5, cat: 'branch', name: nm('《牛津英語詞典》的引例卡片', 'Quotation slips of the Oxford English Dictionary'), desc: nm('完成「構詞」分支所有實驗的所有任務。', 'Complete every mission in Morphology.'), check: function (c) { return c.branchDone['morph']; } },
     { id: 'branch-chronology', tier: 5, cat: 'branch', name: nm('司馬遷的〈十二諸侯年表〉', 'Sima Qian’s Chronological Table of the Twelve Feudal Lords'), desc: nm('完成「時間與曆法」分支所有實驗的所有任務。', 'Complete every mission in Chronology.'), check: function (c) { return c.branchDone['chronology']; } },
     { id: 'branch-markets', tier: 5, cat: 'branch', name: nm('馬歇爾的剪刀', "Marshall's scissors"), desc: nm('完成「市場與經濟生活」分支所有實驗的所有任務。', 'Complete every mission in Markets and Economic Life.'), check: function (c) { return c.branchDone['markets']; } },
     { id: 'branch-politics', tier: 5, cat: 'branch', name: nm('頓特的除數表', "D'Hondt's table of divisors"), desc: nm('完成「政治與選舉」分支所有實驗的所有任務。', 'Complete every mission in Politics and Elections.'), check: function (c) { return c.branchDone['politics']; } },
