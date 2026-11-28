@@ -115,8 +115,8 @@
     readings('readout', items);
     $('strip').replaceChildren(...[
       [present?T('本球結果','Result'):T('預測結果','Prediction'),isShot?outcome(d):unit(d.R,' m')],
-      isShot?[d.rimHit?T('若沒碰框 · 下降角','No rim · descent'):boardGrazed?T('若沒碰板 · 下降角','No board · descent'):T('下降角','Descent angle'),unit(d.crossing?.angle,'°',2)]:[T('落地角','Landing angle'),unit(d.landingAngle,'°',2)],
-      isShot?[d.rimHit?T('若沒碰框 · 開口','No rim · opening'):boardGrazed?T('若沒碰板 · 開口','No board · opening'):T('有效開口','Opening'),unit(d.opening==null?null:100*d.opening,' cm',1)]:[T('最高點','Apex'),unit(d.H,' m')]
+      isShot?[d.rimHit?T('若沒碰框 · 下降角','If no rim · descent'):boardGrazed?T('若沒碰板 · 下降角','If no board · descent'):T('下降角','Descent angle'),unit(d.crossing?.angle,'°',2)]:[T('落地角','Landing angle'),unit(d.landingAngle,'°',2)],
+      isShot?[d.rimHit?T('若沒碰框 · 開口','If no rim · opening'):boardGrazed?T('若沒碰板 · 開口','If no board · opening'):T('有效開口','Opening'),unit(d.opening==null?null:100*d.opening,' cm',1)]:[T('最高點','Apex'),unit(d.H,' m')]
     ].map(([lab,val]) => {
       const box = document.createElement('div'), name = document.createElement('span'), v = document.createElement('strong');
       box.className = 'court-stat'; name.textContent = lab; v.textContent = val; box.append(name,v); return box;
