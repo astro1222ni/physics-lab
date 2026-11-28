@@ -15,18 +15,28 @@
 .home-learn-entries .entry-name>span {white-space:nowrap}
 .home-learn-entries strong .entry-pilot {flex:none}
 .home-learn-entries {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-.home-learn-entries>:is(button,a) {--entry-ink:var(--accent);appearance:none;box-sizing:border-box;display:grid;align-content:center;gap:3px;min-height:100px;min-width:0;padding:8px 14px;border:1px solid var(--border);border-top:3px solid var(--entry-ink);border-radius:12px;background:color-mix(in srgb,var(--entry-ink) 5%,var(--surface));color:var(--text);text-align:start;text-decoration:none;font:inherit;line-height:1.22;cursor:pointer}
-.home-learn-entries>#entry-learn {--entry-ink:var(--learn)}
+.home-learn-entries>:is(button,a,.entry-exam) {--entry-ink:var(--accent);appearance:none;box-sizing:border-box;display:grid;align-content:center;gap:3px;min-height:100px;min-width:0;padding:8px 14px;border:1px solid var(--border);border-top:3px solid var(--entry-ink);border-radius:12px;background:color-mix(in srgb,var(--entry-ink) 5%,var(--surface));color:var(--text);text-align:start;text-decoration:none;font:inherit;line-height:1.22;cursor:pointer}
+.home-learn-entries>.entry-exam {--entry-ink:var(--learn);cursor:default}
+.entry-exam>#entry-learn {display:grid;gap:inherit;align-content:center;color:inherit;text-decoration:none;cursor:pointer}
+.entry-exam>#entry-learn::after {content:"";position:absolute;inset:0;border-radius:12px}
+.entry-exam>#entry-learn:focus-visible {outline:none}.entry-exam:has(#entry-learn:focus-visible) {outline:2px solid var(--entry-ink);outline-offset:2px}
+.entry-exam>#entry-learn>span,.entry-exam>#entry-learn>small {font-size:calc(14px * var(--fs,1));color:var(--text)}
+.entry-exam>#entry-learn>small {color:var(--muted);font-size:calc(13px * var(--fs,1))}
+.entry-exam .entry-what {font-weight:650}
+.entry-years {position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.entry-years a {display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border:1px solid color-mix(in srgb,var(--entry-ink) 55%,var(--border));border-radius:999px;background:var(--surface);color:var(--entry-ink);font-size:calc(14px * var(--fs,1));font-weight:700;text-decoration:none;white-space:nowrap}
+.entry-years a:hover {background:color-mix(in srgb,var(--entry-ink) 14%,var(--surface))}
+.home-learn-entries>.entry-exam:hover {border-color:var(--entry-ink)}
 .home-learn-entries strong {display:flex;align-items:center;gap:7px;font-size:calc(20px * var(--fs,1));color:var(--entry-ink);font-weight:760}
 .home-learn-entries strong svg {flex:none;width:29px;height:29px}
 .home-learn-entries strong .entry-pilot {padding:2px 5px;border:1px solid currentColor;border-radius:5px;font-size:calc(11px * var(--fs,1));color:var(--entry-ink)}
 .home-learn-entries>*>span,.home-learn-entries>*>small {font-size:calc(14px * var(--fs,1));color:var(--text)}
 .home-learn-entries>*>small {color:var(--muted);font-size:calc(13px * var(--fs,1))}
 .home-learn-entries a:hover,.home-learn-entries button:hover {border-color:var(--entry-ink)}
-.home-learn-entries>:is(button,a) {position:relative}
+.home-learn-entries>:is(button,a,.entry-exam) {position:relative}
 .home-learn-entries .entry-go {display:none}
-@media(min-width:641px){.home-learn-entries>:is(button,a) {min-height:112px;padding:14px 120px 14px 22px;gap:5px}.home-learn-entries strong {font-size:calc(22px * var(--fs,1))}.home-learn-entries strong svg {width:31px;height:31px}.home-learn-entries>*>span:not(.entry-go) {font-size:calc(14px * var(--fs,1))}.home-learn-entries .entry-go {display:block;position:absolute;right:22px;top:50%;transform:translateY(-50%);font-size:calc(16px * var(--fs,1));font-weight:700;color:var(--entry-ink);white-space:nowrap}.home-learn-entries :is(a,button):hover .entry-go {text-decoration:underline}}
-@media(max-width:640px){.home-learn-entries>:is(button,a) {padding:7px 9px}html[style*="--fs: 1.3"] .home-learn-entries {grid-template-columns:1fr}}
+@media(min-width:641px){.home-learn-entries>:is(button,a,.entry-exam) {min-height:112px;padding:14px 120px 14px 22px;gap:5px}.home-learn-entries strong {font-size:calc(22px * var(--fs,1))}.home-learn-entries strong svg {width:31px;height:31px}.home-learn-entries>*>span:not(.entry-go),.entry-exam>#entry-learn>span:not(.entry-go) {font-size:calc(14px * var(--fs,1))}.entry-exam .entry-what {font-size:calc(15px * var(--fs,1))!important}.home-learn-entries .entry-go {display:block;position:absolute;right:22px;top:50%;transform:translateY(-50%);font-size:calc(16px * var(--fs,1));font-weight:700;color:var(--entry-ink);white-space:nowrap}.home-learn-entries :is(a,button,.entry-exam):hover .entry-go {text-decoration:underline}}
+@media(max-width:640px){.home-learn-entries>:is(button,a,.entry-exam) {padding:7px 9px}.entry-years {gap:4px}.entry-years a {min-height:30px;padding:0 7px;font-size:calc(13px * var(--fs,1))}html[style*="--fs: 1.3"] .home-learn-entries {grid-template-columns:1fr}}
   </style>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-en="Astro Ni Lab">讓倪動手⚡高中全科模擬實驗室</title>
@@ -64,10 +74,13 @@
     <strong><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 6h16m-13 0v13L8 37q-2 5 4 5h24q6 0 4-5L29 19V6M15 28h18"/><path d="M21 34h1m5 3h1"/></svg><span class="entry-name" data-en="Simulation Lab"><span>全科模擬</span><span>實驗室</span></span></strong>
     <span id="entry-lab-count" data-en="191 labs">191 個實驗</span><small id="entry-lab-stars" data-en="Hands-on experiments">動手做實驗</small><span class="entry-go" aria-hidden="true" data-en="Enter →">進入 →</span>
   </a>
-  <a href="learn.html" id="entry-learn">
-    <strong><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 12Q16 6 5 9v27q11-3 19 3 8-6 19-3V9q-11-3-19 3v27"/><path d="m28 17 8 5-8 5z"/></svg><span class="entry-name" data-en="Physics Study Room"><span>物理</span><span>自習室</span></span><small class="entry-pilot" data-en="Pilot">試辦</small></strong>
-    <span data-en="GSAT solutions · lab tutorials">學測題解・實驗自學</span><small id="entry-learn-stars" data-en="Answer first, then watch the solution">先作答，再看動畫詳解</small><span class="entry-go" aria-hidden="true" data-en="Enter →">進入 →</span>
+  <div class="entry-exam">
+  <a href="learn.html?view=exam" id="entry-learn">
+    <strong><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 12Q16 6 5 9v27q11-3 19 3 8-6 19-3V9q-11-3-19 3v27"/><path d="m28 17 8 5-8 5z"/></svg><span class="entry-name" data-en="Exam Solutions"><span>大考</span><span>題解</span></span></strong>
+    <span class="entry-what" data-en="GSAT physics · animated solutions you can play with">學測物理・動畫詳解・能動手的圖</span><small id="entry-learn-stars" data-en="Answer first, then watch the solution">先作答，再看動畫詳解</small><span class="entry-go" aria-hidden="true" data-en="Enter →">進入 →</span>
   </a>
+  <span class="entry-years" aria-label="直接選年度" data-en-aria-label="Jump to a year"><a href="learn.html?view=exam&amp;year=115" data-en="2026 GSAT">115 學測</a><a href="learn.html?view=exam&amp;year=114" data-en="2025 GSAT">114 學測</a><a href="learn.html?view=exam&amp;year=113" data-en="2024 GSAT">113 學測</a></span>
+  </div>
 </nav>
 <div class="home-personal">
 <section class="my-status" aria-labelledby="my-status-title"><h2 id="my-status-title" data-en="My progress">我的狀態</h2><div id="home-status" class="status-body" aria-busy="true"><div class="status-skeleton" aria-hidden="true"></div></div></section>
