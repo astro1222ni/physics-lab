@@ -31,14 +31,16 @@
   const clock = () => Date.now() + (window.LAB_MISSIONS_BACKEND ? +(localStorage.getItem('mockoffset') || 0) : 0);
   function recent() { return Object.keys(hist).filter(s => catalog.some(x => x.s === s)).sort((a, b) => hist[b].t - hist[a].t).slice(0, 3).map(s => catalog.find(x => x.s === s)); }
   function thumb(x) { const img = el('img', 'module-thumb'); img.dataset.thumb = x.s; img.alt = ''; img.width = 96; img.height = 60; img.loading = 'lazy'; return img; }
-  function makeRecent(x, progress) {
-    const a = link(x.s + '.html', '', 'recent-lab'); a.dataset.hansSubject = window.LAB_SUBJECTS.find(s => s.dom === x.d).id; a.appendChild(thumb(x)); const box = el('span'); box.appendChild(renderFormula(el('strong'), title(x)));
+  const mainTitle = s => core.shortName(s.split(/：|:\s+/)[0]);
+  function makeRecent(x, progress, compact) {
+    const a = link(x.s + '.html', '', 'recent-lab'); a.dataset.hansSubject = window.LAB_SUBJECTS.find(s => s.dom === x.d).id; a.appendChild(thumb(x)); const box = el('span'); box.appendChild(renderFormula(el('strong'), compact ? mainTitle(title(x)) : title(x)));
     if (progress != null) box.appendChild(el('small', '', T('完成 ' + progress + '/' + x.n, progress + '/' + x.n + ' missions done')));
     a.appendChild(box); return a;
   }
   // 骨架直接沿用實際版型和字串，讓英文換行與特大字也先佔到正確高度。
   function renderSkeleton() {
-    const member = !!read('labHomeSignedIn', 0), hasPast = Object.keys(read('labHist', {})).length > 0;
+    const pastCount = Math.min(3, Object.keys(read('labHist', {})).length);
+    const member = !!read('labHomeSignedIn', 0), hasPast = pastCount > 0;
     const copy = (tag, cls, zh, en) => { const e = el(tag, cls, T(zh, en)); e.dataset.en = en; return e; };
     const shell = el('div', 'status-skeleton'); shell.setAttribute('aria-hidden', 'true');
     const left = el('div', 'status-main'), right = el('div', 'status-recent');
@@ -51,7 +53,7 @@
       else right.appendChild(copy('p', '', '挑一科，開始你的下一個發現。', 'Pick a subject. Find your next discovery.'));
     } else {
       left.append(copy('strong', 'guest-title', '登入，收集倪的星星', 'Sign in. Start collecting Ni stars.'), copy('p', '', '星星、名次、寶物都會留下來。', 'Keep your stars, rank and treasures.'));
-      if (hasPast) { right.classList.add('has-pills'); right.appendChild(copy('small', '', '最近玩過', 'Recently played')); const pills = el('div', 'recent-pills'); for (let i = 0; i < 3; i++) { const pill = el('span', 'recent-lab'); pill.append(el('span', 'module-thumb'), el('strong', '', '…')); pills.appendChild(pill); } right.appendChild(pills); }
+      if (hasPast) { right.classList.add('has-pills'); right.appendChild(copy('small', '', '最近玩過', 'Recently played')); const pills = el('div', 'recent-pills'); for (let i = 0; i < pastCount; i++) { const pill = el('span', 'recent-lab'); pill.append(el('span', 'module-thumb'), el('strong', '', '…')); pills.appendChild(pill); } right.appendChild(pills); }
       else right.appendChild(copy('p', 'no-history', '還沒玩過，點上面的實驗室挑一科。', 'Your first lab is waiting. Open the Simulation Lab above.'));
     }
     const cta = el(member ? 'a' : 'button', 'status-primary home-cta'); if (!member) cta.disabled = true; cta.append(el('span', member ? 'star-icon' : 'google-icon', member ? '★' : 'G'), copy('span', '', member ? '我的星星與成就 →' : '登入，看我的星星與成就', member ? 'My stars & achievements →' : 'Sign in to see my stars & achievements'));
@@ -95,7 +97,7 @@
       left.appendChild(el('strong', 'guest-title', T('登入，收集倪的星星', 'Sign in. Start collecting Ni stars.')));
       left.appendChild(el('p', '', T('星星、名次、寶物都會留下來。', 'Keep your stars, rank and treasures.')));
       if (!past.length) right.appendChild(el('p', 'no-history', T('還沒玩過，點上面的實驗室挑一科。', 'Your first lab is waiting. Open the Simulation Lab above.')));
-      else { right.classList.add('has-pills'); right.appendChild(el('small', '', T('最近玩過', 'Recently played'))); const pills = el('div', 'recent-pills'); past.forEach(x => pills.appendChild(makeRecent(x))); right.appendChild(pills); }
+      else { right.classList.add('has-pills'); right.appendChild(el('small', '', T('最近玩過', 'Recently played'))); const pills = el('div', 'recent-pills'); past.forEach(x => pills.appendChild(makeRecent(x, null, true))); right.appendChild(pills); }
     } else {
       const summary = link('leaderboard.html', '', 'status-summary'); summary.appendChild(el('span', 'status-nickname', data.profile?.nickname || T('探索者', 'Explorer')));
       const row = el('span', 'status-score-row'); row.appendChild(el('b', 'status-stars', '★ ' + (+data.score?.stars || 0).toLocaleString()));
