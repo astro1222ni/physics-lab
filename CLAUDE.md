@@ -25,7 +25,7 @@
 
 | 檔案 | 用途 |
 |---|---|
-| `index.html` | 首頁（11/21 起只留四塊）：標頭、搜尋、「全科模擬實驗室」／「物理自習室」兩張入口卡、我的狀態＋每日任務；下面接「最新上架」10 個（實驗與自習室單元混排，`npm run seo` 產生）；頁尾全站統計 |
+| `index.html` | 首頁（11/21 起只留四塊）：標頭、搜尋、「全科模擬實驗室」／「大考題解」兩張入口卡、我的狀態＋每日任務；下面接「最新上架」10 個（實驗與大考題解單元混排，`npm run seo` 產生）；頁尾全站統計 |
 | `labs.html`、`js/labs-hall.js` | 全科模擬實驗室大廳（11/21 站長：「分到各個科目的實驗室，你必須要點入那個實驗室的那個方框進去」）：四大類 details 與各科卡（`npm run seo` 產生 SUBJECTS、HALLCOUNT）、開合記憶、登入後各科星星；首頁舊錨點 `#subjects` 轉到這頁 |
 | `<模組>.html`、`js/<模組>.js`、`js/<模組>-core.js`、`tests/<模組>-core.test.js` | 各實驗模組 |
 | `lab.css` | 共用樣式與色彩代號（淺色＋深色兩組），字體一律 `calc(Npx * var(--fs, 1))` |
@@ -132,11 +132,11 @@
 ## 上線後不可隨意更動的約定
 - **Google Search Console**（11/13 站長驗證通過，網址前置字元 https://lab.astroni.org/、HTML 標記）：`index.html` 的 `<meta name="google-site-verification" …>` **不可刪除**，刪了驗證會失效；它在 SEO 自動區塊外面，`npm run seo` 不會動到。
 
-- **分享的 QR code 直接連現在的網址，不另做短網址**（11/21 站長：「分享的 QR code 要直接連現在的網址（加上不改網址、要搬就留轉址兩條規矩）」「請遵循這個原則」）：實驗頁、自習室單元、學測題目頁（`exam-<年>.html?q=N`，「分享這一題」由 `js/classroom.js` 的 `[data-lab-tools]` 產生）的網址印進 QR code 就不能改；真的要搬，舊網址一定留轉址頁。
+- **分享的 QR code 直接連現在的網址，不另做短網址**（11/21 站長：「分享的 QR code 要直接連現在的網址（加上不改網址、要搬就留轉址兩條規矩）」「請遵循這個原則」）：實驗頁、大考題解與自學單元、學測題目頁（`exam-<年>.html?q=N`，「分享這一題」由 `js/classroom.js` 的 `[data-lab-tools]` 產生）的網址印進 QR code 就不能改；真的要搬，舊網址一定留轉址頁。
 - **實驗代號（slug）與網址不改**：統計、任務、成就、留言都用它當鍵，站長的 YouTube 影片也可能連到這些網址。
 - **網址三條規矩（11/21 站長：「將這個原則套用到整個 Astro Ni Lab 網站。」）**：
-  1. 分享用的 QR code、分享卡、講義上的連結，一律直接連現在的網址，不另加短網址或轉址服務（目前 `js/classroom.js`、`js/sharecard.js`、`img/qr-site.svg`、自習室卡片都是直接網址）。
-  2. 網址不改：發布過的 .html（含 `lt/`、自習室、學測頁）不刪、不改名。`tests/url-permanence.test.js` 會列出 git 歷史上所有發布過的 .html，少一個 `npm test` 就失敗。
+  1. 分享用的 QR code、分享卡、講義上的連結，一律直接連現在的網址，不另加短網址或轉址服務（目前 `js/classroom.js`、`js/sharecard.js`、`img/qr-site.svg`、題解卡片都是直接網址）。
+  2. 網址不改：發布過的 .html（含 `lt/`、大考題解與自學單元、學測頁）不刪、不改名。`tests/url-permanence.test.js` 會列出 git 歷史上所有發布過的 .html，少一個 `npm test` 就失敗。
   3. 真的要搬，就在舊網址留轉址頁：`node tools/make-redirect.cjs <舊.html> <新網址>`（帶著原本的 ?參數 與 #錨點 轉過去，canonical 指新頁、noindex）。舊檔還在時要先確認內容已搬走再加 `--force`。錨點改名也一樣，在新頁留舊錨點的轉向（例如首頁 `#subjects` 轉到 labs.html）。
 - **已上線任務的代號與等級不改**：已完成的紀錄與總分都依賴它們。要調整難度，就改判定條件或容許值；真的要改等級或刪除任務，先和站長討論對已完成者的影響。成就系列的代號（`<系列>-<級>`）也一樣。
 - **同一時間只讓一個工作串修改網站**：換工作串前，舊的先 `git push`，新的先 `git pull`，避免互相覆蓋。
@@ -162,7 +162,7 @@
 - 八科頁：physics、chemistry、biology、earth-science、mathematics、information-technology、geography、music（皆在根目錄）。唯一頁名／分類來源是 LAB_SUBJECTS 與 LAB_SUBJECT_GROUPS。
 - 首頁沒有分支、章或完整實驗卡列。原本科目區完整搬到科目頁；實驗 slug、網址、任務、星星、成就、catalog 的 s/d/b/c 與章制霸對照不變。搬遷不變量在 tools/home-v2-invariants.json。
 - 新實驗卡片加入對應科目頁；新科目先建科目頁和目錄，再讓首頁的製作中文字列變成科目按鍵。請勿再跑一次性 tools/split-home.cjs。
-- **11/21 改版**：首頁不再有科目大分類與「從這裡開始」推薦；科目大分類在 labs.html（body `.labs-page`，原本 `.home-page .subject-*` 的樣式改掛 `.labs-page`）。首頁兩張入口卡名稱：「全科模擬實驗室／Simulation Lab」「物理自習室／Physics Study Room」（站長 11/21）。「最新上架」10 張照上架日、同日再照 Git 第一次新增的 commit 時間由新到舊，實驗與 `LAB_LEARN_UNITS`（js/missions/index.js，學習單元要有 `href`、`thumb`、`chapterEn`）混排，自習室卡有「自習室」標記與 `--learn` 色。同一份考卷（`LAB_LEARN_UNITS` 裡 `file` 相同，例如 exam-114 的 14 題）只合成一張「學測物理 N 題詳解」卡，連到 `learn.html?view=exam`（11/21 站長選「合成一張卡」，`tools/build-catalog.cjs`）。科目頁麵包屑是「首頁 / 全科模擬實驗室 / 科目」。
+- **11/21 改版**：首頁不再有科目大分類與「從這裡開始」推薦；科目大分類在 labs.html（body `.labs-page`，原本 `.home-page .subject-*` 的樣式改掛 `.labs-page`）。首頁兩張入口卡名稱：「全科模擬實驗室／Simulation Lab」「大考題解／Exam Solutions」（站長 11/21 定名「物理自習室」；11/29 站長定案全站改名「大考題解」，简体「大考题解」，learn.html 等網址一律不改；課本自學 3 單元改成題解清單下方的次要入口，`?view=textbook` 照舊能開）。「最新上架」10 張照上架日、同日再照 Git 第一次新增的 commit 時間由新到舊，實驗與 `LAB_LEARN_UNITS`（js/missions/index.js，學習單元要有 `href`、`thumb`、`chapterEn`）混排，題解卡有「大考題解」標記與 `--learn` 色。同一份考卷（`LAB_LEARN_UNITS` 裡 `file` 相同，例如 exam-114 的 14 題）只合成一張「學測物理 N 題詳解」卡，連到 `learn.html?view=exam`（11/21 站長選「合成一張卡」，`tools/build-catalog.cjs`）。科目頁麵包屑是「首頁 / 全科模擬實驗室 / 科目」。
 - npm run seo 先 build-catalog，再 SEO：科目卡數字、規劃數、最新十張、上架日、相似實驗、搜尋索引、同步錨點轉址表、科目分享卡／結構化資料／網站地圖。科目頁為非實驗頁，不得進入任務試玩或縮圖的實驗清單。
 - search-index.js 只在聚焦搜尋或 ?q= 時載入。科目頁以 data-scope 限定本科，另連全科搜尋。home.js 在首次繪製後載入 catalog；LabThumbs.apply(root) 支援新卡與深淺色。
 - stats.js 的 labHist 只存本機，最多 200 筆；推薦純前端，日期固定排序，限制同章／同科數並保留跨科。排行榜將本人全科名次存 labRank:<uid>，首頁只顯示快取，不現算排名。

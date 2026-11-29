@@ -346,7 +346,7 @@ html.learn-class {--teaching:1.4}
 .course-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:600px){
   .learn-mast {padding-right:var(--head-reserve,152px)}
-  /* 手機上品牌只留 Ni 圖示：下一行的層級導覽列已有「物理自習室」，文字只留給螢幕閱讀器 */
+  /* 手機上品牌只留 Ni 圖示：下一行的層級導覽列已有「大考題解」，文字只留給螢幕閱讀器 */
   .learn-brand span {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
 
@@ -386,3 +386,11 @@ html.learn-immersive .learn-rmenu {z-index:2147483000}
 .learn-rmenu .rm-grid6 {grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-bottom:12px}
 .learn-rmenu .rm-grid6 button {padding:0 2px;font-size:15px}
 @media(max-height:600px){.learn-rmenu .rm-note {display:none}.learn-rmenu .rm-voice {min-height:40px;padding:3px 12px}.learn-rmenu .rm-snd {margin-bottom:6px}.learn-rmenu .rm-grid6 {margin-bottom:8px}.learn-rmenu .rm-title {margin-bottom:5px}}
+/* 11/29 站長定案改名「大考題解」：大廳只留題解大卡；課本模式（實驗自學 3 單元）改成一條次要入口，題解清單底下也有一條 */
+.lobby-doors.lobby-doors-one{grid-template-columns:minmax(0,1fr)}
+.lobby-doors-one .lobby-door{min-height:0}
+.lobby-minor{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:48px;padding:10px 44px 10px 16px;position:relative;border-radius:14px;background:var(--surface);box-shadow:0 2px 10px #0b1f2a12;color:var(--muted);text-decoration:none;font-size:calc(15px * var(--fs,1));line-height:1.45}
+.lobby-minor:hover{color:var(--text)}
+.lobby-minor>i{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--accent)}
+.lobby-minor .door-me{font-size:calc(14px * var(--fs,1))}
+#exam .lobby-minor{margin-top:26px}

@@ -1,13 +1,13 @@
-/* learn-stats.js — 物理自習室的匿名統計（第一階段）：瀏覽次數、操作次數、累積學習時間、目前在線
+/* learn-stats.js — 大考題解（learn.html，11/29 前叫物理自習室）的匿名統計（第一階段）：瀏覽次數、操作次數、累積學習時間、目前在線
    11/21 站長要學習分支照龍騰網頁講義的「兩階段教室統計」做（原話：「將這個統計的方式通知"實驗室「學習」分支"工作串，請他一樣照做。」）。
    做法照龍騰 js/lt-stats.js 第一階段，資料用實驗室現成的路徑與規則（firebase/database.rules.json，不用改規則）：
    - /stats/<代號>：views（單元頁每載入一次 +1）、ops（按鈕、作答、拖圖）、seconds（學習時間）。代號＝learn-phy-5-1、exam-114-19…
-     實驗室首頁的「全站累計」只加首頁列出的實驗，自習室的數字不會混進去。
+     實驗室首頁的「全站累計」只加首頁列出的實驗，大考題解的數字不會混進去。
    - /online/<分鐘>：開在前景的分頁每分鐘在 n（全站）與 m/<代號> 各加 1；大廳記在 learn-lobby。顯示上一分鐘的數字，至少算自己一個。
      第一筆在開頁後 2～5 秒就送（11/21），之後每分鐘一次。
-   - 大廳 learn.html 也記自己的瀏覽與點擊（/stats/learn-lobby，不算學習時間），「物理自習室累計」＝大廳＋各單元（11/21 照龍騰「總覽也算」）。
+   - 大廳 learn.html 也記自己的瀏覽與點擊（/stats/learn-lobby，不算學習時間），「大考題解累計」＝大廳＋各單元（11/21 照龍騰「總覽也算」）。
    - 學習時間：旁白在播（LearnPlayer.snapshot.playing）就算；否則只算最近一次操作後 30 秒內。
-   - 放哪裡：大廳首頁兩張大卡下面「物理自習室累計」；課本分頁 5-1 卡片下一行小字；學測分頁各學年度題目卡片下面「NNN 學測累計」；
+   - 放哪裡：大廳首頁題解大卡下面「大考題解累計」；課本分頁 5-1 卡片下一行小字；學測分頁各學年度題目卡片下面「NNN 學測累計」；
      單元頁畫面上不放統計，只在右側「步驟・任務」側板頂端一行「現在有 N 人在學這一題／這一節」。
    - 讀到數字才出現；沒有資料庫設定（私人試玩版、本機）或連不上就整條藏起來。只記匿名數字，不收任何個人資料。
    測試：window.LAB_STATS_DB 指到假資料庫、window.LAB_STATS_WRITE_AT 指定每分鐘第幾秒寫（規劃\學習-學測114\fix1121\stats-test.cjs）。 */
@@ -229,8 +229,8 @@
     if (document.body.classList.contains('learn-lobby-page')) {
       here = 'learn-lobby'; showKeys = [here].concat(units);
       var all = {}, bars = [];
-      // 大廳首頁：兩張大卡下面「物理自習室累計」
-      var home = document.getElementById('lobby-home'), bHome = bar('物理自習室累計', 'Physics Study Room total');
+      // 大廳首頁：題解大卡下面「大考題解累計」
+      var home = document.getElementById('lobby-home'), bHome = bar('大考題解累計', 'Exam Solutions total');
       if (home) { home.insertAdjacentElement('afterend', bHome); bars.push([bHome, [here].concat(units)]); }   // 累計＝大廳自己＋各單元
       // 學測分頁：每個學年度的題目卡片下面「NNN 學測累計」（114 起；113 上架後自動多一條）
       var years = {};

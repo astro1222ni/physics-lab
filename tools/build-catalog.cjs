@@ -186,13 +186,13 @@ for (const s of subjects) {
 fs.writeFileSync(path.join(ROOT, 'js/search-index.js'), '/* 搜尋索引，由 tools/build-catalog.cjs 產生。 */\nwindow.LAB_SEARCH_INDEX = ' + JSON.stringify(search) + ';\n');
 let home = read('index.html');
 // 11/21 站長：「首頁進去就只顯示這個畫面，然後下面就是最新上架的十個單元，包括實驗室還有學習模式裏面的單元都算。」
-// 實驗與物理自習室單元混排，照上架日由新到舊；同一天再比 Git 第一次新增的 commit 時間。
+// 實驗與大考題解單元混排，照上架日由新到舊；同一天再比 Git 第一次新增的 commit 時間。
 const commitTimes = {};
 const commitTime = c => { if (!c) return 0; if (!(c in commitTimes)) commitTimes[c] = +git(['show', '-s', '--format=%ct', c]) || 0; return commitTimes[c]; };
 // 11/21 站長選「合成一張卡」：同一份考卷（同一個 file）的題目在「最新上架」只佔一張卡，連到學習大廳的學測分頁
 // 11/21 站長：合成卡的縮圖「要完全就是那一題的圖」，不用實驗室圖。封面用哪一題寫在這裡，沒寫就用第一題；
 // 圖是 tools/make-exam-thumbs.cjs 產生的 exam-<年>-<題>-<語言>-<深淺>.webp，data-v 用同一套內容雜湊，js/thumbs.js 依語言與深淺色換圖
-// 選圖時注意：卡片左上角會疊「自習室」標籤、左右各裁掉約 4%，挑左上角空白、字不貼邊的題目（113-21 的「眼睛」會被蓋住）
+// 選圖時注意：卡片左上角會疊「大考題解」標籤、左右各裁掉約 4%，挑左上角空白、字不貼邊的題目（113-21 的「眼睛」會被蓋住）
 const EXAM_COVER = { 'exam-113': 27, 'exam-114': 27, 'exam-115': 18 };
 const examCover = (file, g) => {
   const q = EXAM_COVER[file] || +String(g[0].id).split('-').pop(), id = file + '-' + q;
@@ -217,8 +217,8 @@ const fresh = list.map(x => ({ x, l: x.l, t: firstDates[x.s] && firstDates[x.s].
   }).filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.l) && e.l <= today))
   .sort((a, b) => b.l.localeCompare(a.l) || b.t - a.t || (!a.u === !b.u ? a.o - b.o : 0));
 const added = l => text(l.slice(5).replace('-', '/') + ' 上架', 'Added ' + l.slice(5).replace('-', '/'), 'p', 'class="entry-note"');
-const learnCard = (u, meta) => `<a class="entry-card entry-learn" href="${esc(u.href)}" data-learn-unit="${esc(u.id)}" data-hans-subject="${esc(u.subject || 'phy')}" style="--c:var(--learn)">${u.examV ? `<img class="module-thumb" data-exam-thumb="${esc(u.thumb)}" data-v="${u.examV}" src="img/thumbs/${esc(u.thumb)}-hant-light.webp?v=${u.examV}" alt="" width="720" height="405" loading="lazy">` : `<img class="module-thumb" data-thumb="${esc(u.thumb)}" src="img/thumbs/${esc(u.thumb)}-hant-light.webp" alt="" width="720" height="405" loading="lazy">`}${text('自習室', 'Study Room', 'span', 'class="learn-badge"')}${text('物理自習室・' + esc(u.chapter), 'Physics Study Room · ' + esc(u.chapterEn || u.chapter), 'span', 'class="subject-tag"')}${formulaLabel(u.zh, u.en, 'h3')}${meta}</a>`;
-for (const u of learnUnits) if (!u.thumb || !fs.existsSync(path.join(ROOT, 'img/thumbs', u.thumb + '-hant-light.webp'))) throw new Error('物理自習室單元缺縮圖 thumb：' + u.id);
+const learnCard = (u, meta) => `<a class="entry-card entry-learn" href="${esc(u.href)}" data-learn-unit="${esc(u.id)}" data-hans-subject="${esc(u.subject || 'phy')}" style="--c:var(--learn)">${u.examV ? `<img class="module-thumb" data-exam-thumb="${esc(u.thumb)}" data-v="${u.examV}" src="img/thumbs/${esc(u.thumb)}-hant-light.webp?v=${u.examV}" alt="" width="720" height="405" loading="lazy">` : `<img class="module-thumb" data-thumb="${esc(u.thumb)}" src="img/thumbs/${esc(u.thumb)}-hant-light.webp" alt="" width="720" height="405" loading="lazy">`}${text('大考題解', 'Exam Solutions', 'span', 'class="learn-badge"')}${text('大考題解・' + esc(u.chapter), 'Exam Solutions · ' + esc(u.chapterEn || u.chapter), 'span', 'class="subject-tag"')}${formulaLabel(u.zh, u.en, 'h3')}${meta}</a>`;
+for (const u of learnUnits) if (!u.thumb || !fs.existsSync(path.join(ROOT, 'img/thumbs', u.thumb + '-hant-light.webp'))) throw new Error('大考題解單元缺縮圖 thumb：' + u.id);
 home = marker(home, 'LATEST', fresh.slice(0, 10).map(e => e.u ? learnCard(e.u, added(e.l)) : miniCard(e.x, added(e.l))).join('\n'));
 // 首頁「全科模擬實驗室」入口卡的實驗數
 {

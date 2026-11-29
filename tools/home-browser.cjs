@@ -67,7 +67,7 @@ async function context(browser, base, opts = {}) {
   return ctx;
 }
 async function ready(page, slug) {
-  // 11/21 首頁只留入口＋最新上架十個（實驗與物理自習室混排）；科目大分類在 labs.html
+  // 11/21 首頁只留入口＋最新上架十個（實驗與大考題解混排）；科目大分類在 labs.html
   if (slug === 'index') await page.waitForFunction(() => document.querySelectorAll('#latest-labs .entry-card').length === 10 && document.querySelector('#home-status')?.getAttribute('aria-busy') === 'false' && Number.isFinite(window.__statusHeightBefore) && Number.isFinite(window.__dailyHeightBefore));
   else if (slug === 'labs') await page.waitForFunction(() => document.querySelectorAll('.subject-groups .subject-card').length > 0);
   else await page.waitForFunction(() => document.querySelector('.subject-count')?.textContent.length > 0);

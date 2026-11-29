@@ -2165,11 +2165,11 @@ html.mg-open, html.mg-open body { overflow: hidden; }
 /* 實驗模式沒有範例、沒有學習說明側板（站長 11/16：「實驗模式不會有範例，實驗模式也不會有學習說明的側版」） */
 html[data-lab-mode="lab"] .ex-bar, html[data-lab-mode="lab"] .lp-panel, html[data-lab-mode="lab"] .lp-strip, html[data-lab-mode="lab"] .lp-dock-tab { display: none !important; }
 html[data-lab-mode="lab"].lp-docked body { padding-right: 0 !important; }
-/* 11/21 物理自習室（學習）的顏色：首頁入口卡、「最新上架」的自習室卡共用（learn.css 也有同值） */
+/* 11/21 學習分支（11/29 起叫大考題解）的顏色：首頁入口卡、「最新上架」的題解卡共用（learn.css 也有同值） */
 :root { --learn:#536927; }
 :root[data-theme="dark"] { --learn:#bfda92; }
 @media (prefers-color-scheme:dark) { :root:not([data-theme="light"]) { --learn:#bfda92; } }
-/* 「最新上架」實驗與自習室單元混排：自習室卡在縮圖左上角掛「自習室」標記，標籤與外框用學習色 */
+/* 「最新上架」實驗與題解單元混排：題解卡在縮圖左上角掛「大考題解」標記，標籤與外框用學習色 */
 .entry-card.entry-learn { position:relative; border-color:color-mix(in srgb,var(--learn) 55%,var(--border)); }
 .entry-card .learn-badge { position:absolute; left:8px; top:8px; margin:0; padding:2px 10px; border-radius:999px; background:var(--learn); color:var(--surface); font-size:calc(12px * var(--fs,1)); font-weight:800; line-height:1.5; letter-spacing:.04em; box-shadow:0 1px 4px rgba(0,0,0,.25); }
 @media (min-width:720px) { .home-page #latest-labs { grid-template-columns:repeat(3,minmax(0,1fr)); } }
