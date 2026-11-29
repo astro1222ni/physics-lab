@@ -405,7 +405,33 @@ async function main() {
     eq(hDrag.oriListenerCount(), 0, 'dispose 後監聽歸零');
   }
 
-  // 9. 直拿／橫拿 3D 鏡頭自適應與爆炸拆解控制器
+  // 9. 【N1】無白名單任意標籤文字節點碰撞檢查（如無 hud/caption class 的裸文字或任意 div）
+  {
+    const hostRect = { left: 0, top: 0, right: 480, bottom: 320, width: 480, height: 320 };
+    const barEl = { contains: n => n === barNode };
+    const barNode = { tagName: 'BUTTON' };
+    const customLabelEl = {
+      tagName: 'DIV',
+      className: 'arbitrary-box',
+      getBoundingClientRect: () => ({ left: 295, top: 270, right: 470, bottom: 312, width: 175, height: 42 })
+    };
+    const textNodes = [
+      { nodeValue: 'Rotate', parentElement: barNode },
+      { nodeValue: '25.0 °C · fixed ionic strength', parentElement: customLabelEl }
+    ];
+    let idx = -1;
+    const mockDoc = {
+      createTreeWalker: () => ({ nextNode: () => (++idx < textNodes.length ? textNodes[idx] : null) }),
+      createRange: () => ({
+        selectNodeContents() {},
+        getClientRects: () => [{ left: 300, top: 274, right: 465, bottom: 290, width: 165, height: 16 }]
+      })
+    };
+    const rects = LabView3DNav._collectVisibleTextRects({}, hostRect, barEl, mockDoc, { getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }) });
+    ok(rects.length >= 1 && rects.some(r => r.left <= 300 && r.right >= 465), '無白名單任意 class 文字節點與底框均可被完整偵測');
+  }
+
+  // 10. 直拿／橫拿 3D 鏡頭自適應與爆炸拆解控制器
   const land = LabGLB.computeResponsiveCamera({ baseDistance: 12, baseFov: 35, refAspect: 1.4 }, 1280 / 800);
   const port = LabGLB.computeResponsiveCamera({ baseDistance: 12, baseFov: 35, refAspect: 1.4 }, 390 / 520);
   eq(land.isPortrait, false, '1280x800 判為橫式');

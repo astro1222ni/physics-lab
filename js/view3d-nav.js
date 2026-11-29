@@ -129,7 +129,57 @@
 
   function rectsOverlap(a, b) {
     return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
-      a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+      a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5;
+  }
+
+  function padRect(r, pad) {
+    return {
+      left: r.left - pad,
+      top: r.top - pad,
+      right: r.right + pad,
+      bottom: r.bottom + pad,
+      width: r.width + pad * 2,
+      height: r.height + pad * 2
+    };
+  }
+
+  /** 掃描 3D 區塊內所有可見文字與圖說外框（不使用選擇器白名單，排除工具列自身與畫布） */
+  function collectVisibleTextRects(rootEl, hostRect, barEl, docObj, winObj) {
+    const out = [];
+    if (!rootEl || !docObj || typeof docObj.createTreeWalker !== 'function') return out;
+    const seenEl = new Set();
+    const walker = docObj.createTreeWalker(rootEl, 4 /* NodeFilter.SHOW_TEXT */);
+    const range = typeof docObj.createRange === 'function' ? docObj.createRange() : null;
+    for (let node; (node = walker.nextNode());) {
+      if (!node.nodeValue || !/\S/.test(node.nodeValue)) continue;
+      const p = node.parentElement;
+      if (!p || barEl.contains(p)) continue;
+      const tag = (p.tagName || '').toLowerCase();
+      if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'canvas' || tag === 'svg') continue;
+      if (winObj && typeof winObj.getComputedStyle === 'function') {
+        const cs = winObj.getComputedStyle(p);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) === 0) continue;
+      }
+      if (range) {
+        try {
+          range.selectNodeContents(node);
+          const rects = range.getClientRects();
+          for (let i = 0; i < rects.length; i++) {
+            const rc = rects[i];
+            if (rc.width > 0.5 && rc.height > 0.5 && rectsOverlap(rc, hostRect)) out.push(rc);
+          }
+        } catch (e) { /* 忽略 */ }
+      }
+      // 同時納入包覆該文字的小型圖說底框（保護膠囊或卡片內距邊框不被壓到）
+      if (!seenEl.has(p) && typeof p.getBoundingClientRect === 'function') {
+        seenEl.add(p);
+        const pr = p.getBoundingClientRect();
+        if (pr.width > 0.5 && pr.height > 0.5 && pr.width < hostRect.width * 0.95 && pr.height < 160 && rectsOverlap(pr, hostRect)) {
+          out.push(pr);
+        }
+      }
+    }
+    return out;
   }
 
   function attach(o) {
@@ -191,9 +241,12 @@
     const reqFrame = (win && win.requestAnimationFrame) ? win.requestAnimationFrame.bind(win) : requestAnimationFrame;
     const cancelFrame = (win && win.cancelAnimationFrame) ? win.cancelAnimationFrame.bind(win) : cancelAnimationFrame;
 
-    /** 檢查顯示 44×44 純圖示視差鍵是否會造成換行、超出畫布或撞到原有圖說；空間不足時自動隱藏 */
+    const scanRoot = (host && host.parentElement && host.parentElement.clientHeight > 0 &&
+      host.parentElement.clientHeight <= (host.clientHeight || 0) + 80) ? host.parentElement : host;
+
+    /** 檢查顯示 44×44 純圖示視差鍵是否會造成換行、超出畫布或撞到任何可見文字圖說；空間不足時自動隱藏 */
     function fitTiltSlot() {
-      if (!segTilt || o.tilt === 'always') return;
+      if (!segTilt || o.tilt === 'always' || disposed) return;
       if (!host || typeof host.getBoundingClientRect !== 'function') return;
       segTilt.hidden = true;
       const hostRect = host.getBoundingClientRect();
@@ -201,35 +254,28 @@
       const baseBar = bar.getBoundingClientRect();
       const baseHint = hint ? hint.getBoundingClientRect() : { width: 0, height: 0, right: 0 };
 
-      // 收集 host 內其他可見圖說元素（避免往右延伸撞上右下角 .br 圖說）
-      const hudRects = [];
-      if (host.querySelectorAll) {
-        const nodes = host.querySelectorAll('[class*="hud"] span, [class*="hud"] p, figcaption, .caption');
-        for (let i = 0; i < nodes.length; i++) {
-          if (bar.contains(nodes[i])) continue;
-          const r = nodes[i].getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) hudRects.push(r);
-        }
-      }
-      const baseCollisions = hudRects.filter(function (r) {
+      const textRects = collectVisibleTextRects(scanRoot || host, hostRect, bar, doc || document, win || (typeof window !== 'undefined' ? window : null));
+      const baseCollisions = textRects.filter(function (r) {
         return rectsOverlap(baseBar, r) || (baseHint.width > 0 && rectsOverlap(baseHint, r));
       }).length;
 
       segTilt.hidden = false;
       const newBar = bar.getBoundingClientRect();
       const tiltRect = segTilt.getBoundingClientRect();
+      const paddedTilt = padRect(tiltRect, 3);
       const newHint = hint ? hint.getBoundingClientRect() : { width: 0, height: 0, right: 0 };
       const maxRight = Math.max(newBar.right, tiltRect.right, newHint.width > 0 ? newHint.right : 0);
-      const newCollisions = hudRects.filter(function (r) {
-        return rectsOverlap(newBar, r) || rectsOverlap(tiltRect, r) || (newHint.width > 0 && rectsOverlap(newHint, r));
+      const tiltDirectHit = textRects.some(function (r) { return rectsOverlap(paddedTilt, r); });
+      const newCollisions = textRects.filter(function (r) {
+        return rectsOverlap(newBar, r) || rectsOverlap(paddedTilt, r) || (newHint.width > 0 && rectsOverlap(newHint, r));
       }).length;
 
       const wrappedBar = newBar.height > baseBar.height + 2 || Math.abs(tiltRect.top - baseBar.top) > 6;
       const wrappedHint = baseHint.height > 0 && newHint.height > baseHint.height + 2;
       const overflowRight = maxRight > hostRect.right - 6;
-      const hitHud = newCollisions > baseCollisions;
+      const hitText = tiltDirectHit || newCollisions > baseCollisions;
 
-      if (wrappedBar || wrappedHint || overflowRight || hitHud) {
+      if (wrappedBar || wrappedHint || overflowRight || hitText) {
         segTilt.hidden = true;
       }
     }
@@ -474,7 +520,15 @@
     } catch (e) { /* 忽略 */ }
 
     // 選配（opt-in）直拿／橫拿相機距離與 FOV 自適應：未傳 responsiveCamera 時完全不介入鏡頭
-    let layoutObserver = null, onWinResize = null;
+    let layoutObserver = null, textObserver = null, onWinResize = null, fitScheduled = false;
+    function scheduleFitTilt() {
+      if (!segTilt || fitScheduled || disposed) return;
+      fitScheduled = true;
+      reqFrame(function () {
+        fitScheduled = false;
+        if (!disposed) fitTiltSlot();
+      });
+    }
     function fitResponsive() {
       if (!o.responsiveCamera || userDragging || disposed) return;
       const rect = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
@@ -510,6 +564,17 @@
       } else if (win && win.addEventListener) {
         onWinResize = onHostResize;
         win.addEventListener('resize', onWinResize);
+      }
+      const MutObs = (win && win.MutationObserver) || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
+      if (segTilt && MutObs && (scanRoot || host)) {
+        textObserver = new MutObs(function (records) {
+          if (disposed) return;
+          for (let i = 0; i < records.length; i++) {
+            const t = records[i].target;
+            if (!t || !bar.contains(t)) { scheduleFitTilt(); return; }
+          }
+        });
+        try { textObserver.observe(scanRoot || host, { childList: true, characterData: true, subtree: true }); } catch (e) { /* 忽略 */ }
       }
     }
 
@@ -549,6 +614,7 @@
         if (doc && doc.removeEventListener) doc.removeEventListener('visibilitychange', onVisChange);
         if (reducedMq && reducedMq.removeEventListener) reducedMq.removeEventListener('change', onReducedChange);
         if (layoutObserver) layoutObserver.disconnect();
+        if (textObserver) textObserver.disconnect();
         if (onWinResize && win && win.removeEventListener) win.removeEventListener('resize', onWinResize);
         bar.remove();
       }
@@ -559,7 +625,8 @@
     attach: attach,
     _calcTiltTarget: calcTiltTarget,
     _calcResponsiveCam: calcResponsiveCam,
-    _clampAzimuth: clampAzimuth
+    _clampAzimuth: clampAzimuth,
+    _collectVisibleTextRects: collectVisibleTextRects
   };
   if (typeof window !== 'undefined') window.LabView3DNav = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
