@@ -1,44 +1,161 @@
-/* home-stage.js — 原味移植 live-prototype 60fps 引力星塵、流光變色雷射／克卜勒活體儀器台、3D 景深傾斜、遙測與省電停幀 */
+/* Astro Ni Lab 首頁立體光學舞台與現場即時物理模擬（零後顧正規式） */
 (function () {
   'use strict';
-  var T = function (zh, en) { return window.LabSettings ? window.LabSettings.t(zh, en) : zh; };
-  var hero = document.getElementById('home-hero-root');
-  var simC = document.getElementById('sim-canvas');
-  var bgC = document.getElementById('bg-canvas');
-  if (!hero || !simC) return;
 
-  var simX = simC.getContext ? simC.getContext('2d') : null;
-  var bgX = bgC && bgC.getContext ? bgC.getContext('2d') : null;
-  var mqReduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-  var mqFine = window.matchMedia ? window.matchMedia('(pointer: fine)') : null;
-  var reduced = !!(mqReduce && mqReduce.matches);
-  var finePointer = !!(mqFine && mqFine.matches);
+  var root = document.documentElement;
+  var body = document.body;
+  if (!body || !body.classList.contains('home-page')) return;
 
-  // 同 js/exam/114-core.js 種子演算法（114 學測第 25 題 n=48, seed=7）
-  function slitI(u) {
-    var s = Math.PI * u * 0.2, env = s ? Math.sin(s) / s : 1, c = Math.cos(Math.PI * u);
-    return c * c * env * env;
+  var reducedMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  var isReduced = !!reducedMq.matches;
+
+  function langMode() {
+    var l = root.lang || 'zh-Hant';
+    return l === 'en' ? 'en' : (l === 'zh-Hans' ? 'hans' : 'hant');
   }
-  function makeRng(seed) {
-    var a = seed >>> 0;
-    return function () {
-      a = (a + 0x6D2B79F5) >>> 0;
-      var t = a;
-      t = Math.imul(t ^ (t >>> 15), t | 1);
-      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
+  function tr(hant, hans, en) {
+    var m = langMode();
+    return m === 'en' ? en : (m === 'hans' ? hans : hant);
   }
-  var ELECTRONS = (function () {
-    var r = makeRng(7), out = [];
-    while (out.length < 48) {
-      var u = (r() * 2 - 1) * 4.6;
-      if (r() < slitI(u)) out.push([u, r()]);
+
+  var themeBtn = document.getElementById('home-theme-btn');
+  function isLightTheme() { return root.getAttribute('data-theme') === 'light'; }
+  function syncThemeBtnText() {
+    if (!themeBtn) return;
+    var light = isLightTheme();
+    var compact = window.innerWidth <= 640;
+    themeBtn.textContent = light
+      ? (compact ? tr('🌙 深色', '🌙 深色', '🌙 Dark') : tr('🌙 切換深色', '🌙 切换深色', '🌙 Dark'))
+      : (compact ? tr('☀ 淺色', '☀ 浅色', '☀ Light') : tr('☀ 切換淺色', '☀ 切换浅色', '☀ Light'));
+    themeBtn.setAttribute('aria-label', light
+      ? tr('切換為深色旗艦模式', '切换为深色旗舰模式', 'Switch to dark mode')
+      : tr('切換為淺色模式', '切换为浅色模式', 'Switch to light mode'));
+  }
+  function toggleHomeTheme() {
+    var next = isLightTheme() ? 'dark' : 'light';
+    root.setAttribute('data-theme', next);
+    try {
+      var cur = JSON.parse(localStorage.getItem('lab-settings') || '{}');
+      cur.theme = next;
+      localStorage.setItem('lab-settings', JSON.stringify(cur));
+    } catch (e) {}
+    syncThemeBtnText();
+    window.dispatchEvent(new Event('lab:themechange'));
+    if (isReduced) drawOnce();
+  }
+  if (themeBtn) themeBtn.addEventListener('click', toggleHomeTheme);
+  syncThemeBtnText();
+
+  function syncNavReserve() {
+    var navIn = document.querySelector('.home-nav-in');
+    if (!navIn) return;
+    var acc = document.querySelector('.lab-account');
+    var gear = document.querySelector('.lab-gear');
+    var minLeft = window.innerWidth;
+    if (acc && acc.getClientRects().length) minLeft = Math.min(minLeft, acc.getBoundingClientRect().left);
+    if (gear && gear.getClientRects().length) minLeft = Math.min(minLeft, gear.getBoundingClientRect().left);
+    var reserve = minLeft < window.innerWidth ? Math.max(0, Math.ceil(window.innerWidth - minLeft + 10)) : 164;
+    root.style.setProperty('--home-nav-reserve', reserve + 'px');
+  }
+  syncNavReserve();
+  document.addEventListener('DOMContentLoaded', function () { syncNavReserve(); setTimeout(syncNavReserve, 120); });
+  window.addEventListener('load', syncNavReserve);
+  window.addEventListener('lab:account', function () { setTimeout(syncNavReserve, 20); });
+  if ('MutationObserver' in window) {
+    var navMo = new MutationObserver(function () {
+      if (document.querySelector('.lab-account')) { syncNavReserve(); navMo.disconnect(); }
+    });
+    navMo.observe(body, { childList: true });
+  }
+
+  // -------------------- 3. 3D 裸眼景深傾斜（.tilt）＋ 鏡面光斑追蹤 --------------------
+  var finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  if (finePointer && !isReduced) {
+    var tiltCards = document.querySelectorAll('.tilt');
+    for (var ti = 0; ti < tiltCards.length; ti++) {
+      (function (card) {
+        card.addEventListener('pointermove', function (e) {
+          var r = card.getBoundingClientRect();
+          if (!r.width || !r.height) return;
+          var px = (e.clientX - r.left) / r.width;
+          var py = (e.clientY - r.top) / r.height;
+          var rx = (0.5 - py) * 8.5;
+          var ry = (px - 0.5) * 10.5;
+          card.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+          card.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+          card.style.transform = 'perspective(1050px) rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg) translateY(-3px)';
+        });
+        card.addEventListener('pointerleave', function () {
+          card.style.transform = '';
+        });
+      })(tiltCards[ti]);
     }
-    return out;
+  }
+
+  // -------------------- 4. 60fps 全域宇宙引力星塵背景（#bg-canvas） --------------------
+  var bgC = document.getElementById('bg-canvas');
+  var bgX = bgC ? bgC.getContext('2d') : null;
+  var bw = 0, bh = 0;
+  var mouse = { x: -999, y: -999, active: false };
+  var starCount = window.innerWidth < 640 ? 38 : 66;
+  var stars = [];
+  for (var si = 0; si < starCount; si++) {
+    var rSeed = ((si * 9301 + 49297) % 233280) / 233280;
+    var rSeed2 = ((si * 433 + 19937) % 233280) / 233280;
+    stars.push({
+      x: rSeed,
+      y: rSeed2,
+      vx: (((si * 17) % 100) / 100 - 0.5) * 0.00034,
+      vy: (((si * 31) % 100) / 100 - 0.5) * 0.00034,
+      r: 1.1 + ((si * 13) % 20) * 0.1,
+      hue: si % 10 < 7 ? 166 : (si % 2 === 0 ? 43 : 204)
+    });
+  }
+
+  function resizeBg() {
+    if (!bgC || !bgX) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    bw = window.innerWidth || 1280;
+    bh = window.innerHeight || 800;
+    bgC.width = Math.round(bw * dpr);
+    bgC.height = Math.round(bh * dpr);
+    bgX.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('pointermove', function (e) {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+  }, { passive: true });
+
+  // -------------------- 5. 60fps 現場即時物理模擬儀器（#sim-canvas） --------------------
+  var simC = document.getElementById('sim-canvas');
+  var simX = simC ? simC.getContext('2d') : null;
+  var sl1 = document.getElementById('sl1');
+  var sl2 = document.getElementById('sl2');
+  var autoBtn = document.getElementById('auto-show-btn');
+  var switchBtn = document.getElementById('sim-switch-btn');
+  var fullBtn = document.getElementById('sim-full-btn');
+  var openLink = document.getElementById('sim-open-link');
+
+  var sw = 0, sh = 0;
+  var simMode = 'slit';
+  var autoShow = !isReduced;
+  var autoPhase = 0.25;
+  var simT = 0;
+  var keplerM = 0.55;
+  var trail = [];
+  var sectorMarks = [];
+
+  // 固定種子的光子／電子螢幕閃爍點（與 114-core.js 一致的決定性點列）
+  var photonPts = [];
+  (function () {
+    var s = 7;
+    function rnd() { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }
+    for (var k = 0; k < 56; k++) {
+      photonPts.push({ u: rnd(), v: rnd(), phase: rnd() * Math.PI * 2 });
+    }
   })();
 
-  // 波長(nm) 轉真實可見光譜 RGB 與中英色名
   function wlToRGB(nm) {
     var r = 0, g = 0, b = 0;
     if (nm < 440) { r = -(nm - 440) / 60; b = 1; }
@@ -50,170 +167,214 @@
     return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
   }
   function wlName(nm) {
-    if (nm < 435) return T('紫光', 'Violet');
-    if (nm < 485) return T('藍光', 'Blue');
-    if (nm < 508) return T('青光', 'Cyan');
-    if (nm < 565) return T('綠光', 'Green');
-    if (nm < 592) return T('黃光', 'Yellow');
-    if (nm < 625) return T('橙光', 'Orange');
-    return T('紅光', 'Red');
+    if (nm < 435) return tr('紫光', '紫光', 'Violet');
+    if (nm < 485) return tr('藍光', '蓝光', 'Blue');
+    if (nm < 508) return tr('青光', '青光', 'Cyan');
+    if (nm < 565) return tr('綠光', '绿光', 'Green');
+    if (nm < 592) return tr('黃光', '黄光', 'Yellow');
+    if (nm < 625) return tr('橙光', '橙光', 'Orange');
+    return tr('紅光', '红光', 'Red');
   }
 
-  // DOM 參照
-  var sl1 = document.getElementById('sl1');
-  var sl2 = document.getElementById('sl2');
-  var simTitle = document.getElementById('sim-title');
-  var simSwitch = document.getElementById('sim-switch-btn');
-  var autoBtn = document.getElementById('auto-show-btn');
-  var sl1Name = document.getElementById('sl1-name');
-  var sl2Name = document.getElementById('sl2-name');
-  var sl1Val = document.getElementById('sl1-val');
-  var sl2Val = document.getElementById('sl2-val');
-  var hud1 = document.getElementById('hud-1');
-  var hud2 = document.getElementById('hud-2');
-  var hudBadge = document.getElementById('hud-badge');
-  var simTip = document.getElementById('sim-tip-text');
-  var simLink = document.getElementById('sim-open-link');
-
-  var simMode = 'slit';
-  var autoShow = !reduced;
-  var autoPhase = 0;
-  var simT = 0;
-  var keplerM = 0.55;
-  var trail = [];
-  var sw = 560, sh = 320, bw = 1280, bh = 720, dpr = 1;
-  var inView = true, running = false, rafId = 0, lastFrame = 0;
-  var mouse = { x: -999, y: -999, active: false };
-
-  // 宇宙引力星塵粒子（種子可重現，不跳閃）
-  var starRng = makeRng(28);
-  var stars = [];
-  for (var si = 0; si < 64; si++) {
-    var hPick = starRng();
-    stars.push({
-      x: starRng(), y: starRng(),
-      vx: (starRng() - 0.5) * 0.00032, vy: (starRng() - 0.5) * 0.00032,
-      r: 1.1 + starRng() * 2.0,
-      hue: hPick < 0.68 ? 166 : (hPick < 0.88 ? 43 : 206)
-    });
-  }
-
-  function updateAutoBtn() {
+  function syncAutoBtnText() {
     if (!autoBtn) return;
     autoBtn.setAttribute('aria-pressed', autoShow ? 'true' : 'false');
-    autoBtn.textContent = autoShow
-      ? T('✨ 自動演繹：開', '✨ Auto: ON')
-      : T('✨ 自動演繹：關', '✨ Auto: OFF');
+    if (autoShow) {
+      autoBtn.textContent = tr('✨ 自動演繹：開', '✨ 自动演绎：开', '✨ Auto: ON');
+    } else {
+      autoBtn.textContent = tr('✨ 自動演繹：關（手動中）', '✨ 自动演绎：关（手动）', '✨ Auto: Manual');
+    }
   }
 
   function updateSliders() {
     if (!sl1 || !sl2) return;
-    var p1 = ((sl1.value - sl1.min) / (sl1.max - sl1.min)) * 100;
-    var p2 = ((sl2.value - sl2.min) / (sl2.max - sl2.min)) * 100;
+    var p1 = ((Number(sl1.value) - Number(sl1.min)) / (Number(sl1.max) - Number(sl1.min))) * 100;
+    var p2 = ((Number(sl2.value) - Number(sl2.min)) / (Number(sl2.max) - Number(sl2.min))) * 100;
     sl1.style.setProperty('--pct', p1.toFixed(1) + '%');
     sl2.style.setProperty('--pct', p2.toFixed(1) + '%');
+
+    var v1El = document.getElementById('sl1-val');
+    var v2El = document.getElementById('sl2-val');
+    var h1El = document.getElementById('hud-1');
+    var h2El = document.getElementById('hud-2');
+
     if (simMode === 'slit') {
-      var nm = Number(sl1.value), d = (Number(sl2.value) / 100).toFixed(2);
-      var rgb = wlToRGB(nm), col = 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')';
-      document.documentElement.style.setProperty('--sim-accent', col);
-      if (sl1Val) sl1Val.textContent = nm + ' nm (' + wlName(nm) + ')';
-      if (sl2Val) sl2Val.textContent = d + ' mm';
-      if (hud1) hud1.textContent = '\u03bb = ' + nm + ' nm (' + wlName(nm) + ')';
-      if (hud2) hud2.textContent = 'd = ' + d + ' mm · \u0394y \u221d \u03bb/d';
+      var nm = Number(sl1.value);
+      var d = (Number(sl2.value) / 100).toFixed(2);
+      var rgb = wlToRGB(nm);
+      var col = 'rgb(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ')';
+      var glow = 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.32)';
+      root.style.setProperty('--sim-accent', col);
+      root.style.setProperty('--sim-glow', glow);
+      var cname = wlName(nm);
+      if (v1El) v1El.textContent = nm + ' nm (' + cname + ')';
+      if (v2El) v2El.textContent = d + ' mm';
+      if (h1El) h1El.textContent = 'λ = ' + nm + ' nm（' + cname + '）';
+      if (h2El) h2El.textContent = 'd = ' + d + ' mm · Δy ∝ λ/d';
     } else {
-      var e = (Number(sl1.value) / 100).toFixed(2), sp = (Number(sl2.value) / 10).toFixed(1);
-      document.documentElement.style.setProperty('--sim-accent', '#3fe3bc');
-      if (sl1Val) sl1Val.textContent = 'e = ' + e;
-      if (sl2Val) sl2Val.textContent = sp + '\u00d7';
-      if (hud1) hud1.textContent = T('離心率 e = ', 'Eccentricity e = ') + e;
-      if (hud2) hud2.textContent = 'dA/dt = ' + T('定值', 'const');
+      var e = (Number(sl1.value) / 100).toFixed(2);
+      var sp = (Number(sl2.value) / 10).toFixed(1);
+      root.style.setProperty('--sim-accent', '#3fe3bc');
+      root.style.setProperty('--sim-glow', 'rgba(63,227,188,0.28)');
+      if (v1El) v1El.textContent = 'e = ' + e;
+      if (v2El) v2El.textContent = sp + '×';
+      if (h1El) h1El.textContent = tr('離心率 e = ', '离心率 e = ', 'Eccentricity e = ') + e;
+      if (h2El) h2El.textContent = tr('等時間掃面積 dA/dt = 定值', '等时间扫面积 dA/dt = 定值', 'Equal area dA/dt = const');
     }
-    if (reduced) renderOnce();
+  }
+
+  function applySimTexts() {
+    var titleEl = document.getElementById('sim-title');
+    var n1El = document.getElementById('sl1-name');
+    var n2El = document.getElementById('sl2-name');
+    var tipEl = document.getElementById('sim-tip-text');
+    var badgeEl = document.getElementById('hud-badge');
+    if (badgeEl) badgeEl.textContent = tr('模擬', '模拟', 'Sim');
+
+    if (simMode === 'slit') {
+      if (titleEl) titleEl.textContent = tr('現場即時模擬：雙狹縫雷射干涉', '现场即时模拟：双狭缝激光干涉', 'Live Sim: Double-Slit Laser Interference');
+      if (switchBtn) switchBtn.textContent = tr('切換：克卜勒軌道 ↻', '切换：开普勒轨道 ↻', 'Switch: Kepler ↻');
+      if (fullBtn) {
+        fullBtn.textContent = tr('進完整版 ↗', '进完整版 ↗', 'Full Lab ↗');
+        fullBtn.setAttribute('href', 'slit-interference.html');
+      }
+      if (n1El) n1El.textContent = tr('雷射波長 λ（即時變色！）', '激光波长 λ（即时变色！）', 'Laser Wavelength λ (live color)');
+      if (n2El) n2El.textContent = tr('雙狹縫間距 d', '双狭缝间距 d', 'Slit Separation d');
+      if (tipEl) tipEl.textContent = tr('💡 倪老師小提示：「往左拉到 420 nm 變藍紫光，看看干涉亮紋間距怎麼縮緊！」', '💡 倪老师小提示：「往左拉到 420 nm 变蓝紫光，看看干涉亮纹间距怎么缩紧！」', '💡 Tip: Drag to 420 nm violet and watch the interference fringes tighten!');
+      if (openLink) {
+        openLink.textContent = tr('看 114-25 詳解 →', '看 114-25 详解 →', 'GSAT Q25 →');
+        openLink.setAttribute('href', 'exam-114.html?q=25');
+      }
+    } else {
+      if (titleEl) titleEl.textContent = tr('現場即時模擬：克卜勒行星軌道與面積律', '现场即时模拟：开普勒行星轨道与面积律', 'Live Sim: Kepler Orbit & Equal Areas');
+      if (switchBtn) switchBtn.textContent = tr('切換：雙狹縫干涉 ↻', '切换：双狭缝干涉 ↻', 'Switch: Double-Slit ↻');
+      if (fullBtn) {
+        fullBtn.textContent = tr('進完整版 ↗', '进完整版 ↗', 'Full Lab ↗');
+        fullBtn.setAttribute('href', 'kepler.html');
+      }
+      if (n1El) n1El.textContent = tr('軌道離心率 e', '轨道离心率 e', 'Orbital Eccentricity e');
+      if (n2El) n2El.textContent = tr('時間流速', '时间流速', 'Time Speed');
+      if (tipEl) tipEl.textContent = tr('💡 倪老師小提示：「把離心率拉高，看行星經過近日點時怎麼瞬間加速衝過！」', '💡 倪老师小提示：「把离心率拉高，看行星经过近日点时怎么瞬间加速冲过！」', '💡 Tip: Raise eccentricity e to watch the planet whip past perihelion!');
+      if (openLink) {
+        openLink.textContent = tr('進克卜勒實驗 →', '进开普勒实验 →', 'Open Kepler →');
+        openLink.setAttribute('href', 'kepler.html');
+      }
+    }
+    syncAutoBtnText();
+    updateSliders();
   }
 
   function setSim(mode) {
     simMode = mode === 'kepler' ? 'kepler' : 'slit';
-    trail = [];
-    if (simMode === 'slit') {
-      if (simTitle) simTitle.textContent = T('現場即時模擬：114 學測第 25 題雙狹縫', 'Live Sim: 2025 GSAT Q25 Double-Slit');
-      if (simSwitch) simSwitch.textContent = T('切換：克卜勒軌道 ↻', 'Switch: Kepler Orbit ↻');
-      if (sl1Name) sl1Name.textContent = T('雷射波長 λ（即時變色）', 'Wavelength λ (live spectrum)');
-      if (sl2Name) sl2Name.textContent = T('雙狹縫間距 d', 'Slit separation d');
-      if (hudBadge) hudBadge.textContent = T('模擬', 'Simulation');
-      if (sl1) { sl1.min = 380; sl1.max = 700; sl1.value = 515; }
-      if (sl2) { sl2.min = 12; sl2.max = 50; sl2.value = 25; }
-      if (simTip) simTip.textContent = T('往左拉到 420 nm 變藍紫光，看干涉亮紋怎麼縮緊！', 'Slide toward 420 nm violet to watch fringes tighten!');
-      if (simLink) { simLink.href = 'exam-114.html?q=25'; simLink.textContent = T('看 114-25 完整詳解 →', 'Open Q25 Solution →'); }
-    } else {
-      if (simTitle) simTitle.textContent = T('現場即時模擬：克卜勒行星軌道與面積律', 'Live Sim: Kepler’s 2nd Law');
-      if (simSwitch) simSwitch.textContent = T('切換：雙狹縫干涉 ↻', 'Switch: Double-Slit ↻');
-      if (sl1Name) sl1Name.textContent = T('軌道離心率 e', 'Eccentricity e');
-      if (sl2Name) sl2Name.textContent = T('時間流速', 'Time speed');
-      if (hudBadge) hudBadge.textContent = T('即時引擎', 'Live Physics');
-      if (sl1) { sl1.min = 0; sl1.max = 72; sl1.value = 52; }
-      if (sl2) { sl2.min = 4; sl2.max = 26; sl2.value = 12; }
-      if (simTip) simTip.textContent = T('拉高離心率，看行星掠過近日點如何瞬間加速衝過！', 'Increase eccentricity to watch perihelion speedup!');
-      if (simLink) { simLink.href = 'kepler.html'; simLink.textContent = T('開完整克卜勒實驗 →', 'Open Kepler Lab →'); }
+    trail.length = 0;
+    sectorMarks.length = 0;
+    if (sl1 && sl2) {
+      if (simMode === 'slit') {
+        sl1.min = '380'; sl1.max = '700'; sl1.value = '532';
+        sl2.min = '12'; sl2.max = '50'; sl2.value = '26';
+      } else {
+        sl1.min = '0'; sl1.max = '74'; sl1.value = '54';
+        sl2.min = '4'; sl2.max = '26'; sl2.value = '13';
+      }
     }
-    updateSliders();
-    renderOnce();
+    applySimTexts();
+    if (!rafRunning) drawOnce();
   }
 
   function stopAutoOnUser() {
-    if (autoShow) { autoShow = false; updateAutoBtn(); }
+    if (autoShow) {
+      autoShow = false;
+      syncAutoBtnText();
+    }
   }
-  if (simSwitch) simSwitch.addEventListener('click', function () { setSim(simMode === 'slit' ? 'kepler' : 'slit'); });
-  if (autoBtn) autoBtn.addEventListener('click', function () {
-    autoShow = !autoShow;
-    updateAutoBtn();
-    if (autoShow && !running && inView && !document.hidden && !reduced) startLoop();
-  });
-  if (sl1) { sl1.addEventListener('pointerdown', stopAutoOnUser); sl1.addEventListener('input', updateSliders); }
-  if (sl2) { sl2.addEventListener('pointerdown', stopAutoOnUser); sl2.addEventListener('input', updateSliders); }
 
-  document.querySelectorAll('[data-sim-pick]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      setSim(btn.getAttribute('data-sim-pick'));
-      if (simC && window.innerWidth < 1024) simC.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+  if (autoBtn) {
+    autoBtn.addEventListener('click', function () {
+      autoShow = !autoShow;
+      syncAutoBtnText();
+      ensureLoop();
     });
-  });
-
-  function isLightTheme() {
-    var t = document.documentElement.getAttribute('data-theme');
-    if (t) return t === 'light';
-    return !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+  if (switchBtn) {
+    switchBtn.addEventListener('click', function () {
+      setSim(simMode === 'slit' ? 'kepler' : 'slit');
+    });
+  }
+  if (sl1 && sl2) {
+    sl1.addEventListener('pointerdown', stopAutoOnUser);
+    sl2.addEventListener('pointerdown', stopAutoOnUser);
+    sl1.addEventListener('input', function () { stopAutoOnUser(); updateSliders(); if (!rafRunning) drawOnce(); });
+    sl2.addEventListener('input', function () { stopAutoOnUser(); updateSliders(); if (!rafRunning) drawOnce(); });
   }
 
-  function resizeAll() {
-    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    if (bgC && bgX) {
-      bw = bgC.clientWidth || window.innerWidth;
-      bh = bgC.clientHeight || window.innerHeight;
-      bgC.width = Math.round(bw * dpr);
-      bgC.height = Math.round(bh * dpr);
-    }
-    if (simC && simX) {
+  // 畫布直接拖曳互動（左右調主參數、上下調副參數，手感極度靈動！）
+  if (simC && sl1 && sl2) {
+    var draggingCanvas = false;
+    var applyCanvasDrag = function (e) {
       var r = simC.getBoundingClientRect();
-      sw = Math.max(240, Math.round(r.width || 560));
-      sh = Math.max(150, Math.round(r.height || 320));
-      simC.width = Math.round(sw * dpr);
-      simC.height = Math.round(sh * dpr);
-    }
-    renderOnce();
+      if (!r.width || !r.height) return;
+      var ux = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      var uy = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+      sl1.value = String(Math.round(Number(sl1.min) + ux * (Number(sl1.max) - Number(sl1.min))));
+      sl2.value = String(Math.round(Number(sl2.min) + uy * (Number(sl2.max) - Number(sl2.min))));
+      updateSliders();
+      if (!rafRunning) drawOnce();
+    };
+    simC.addEventListener('pointerdown', function (e) {
+      draggingCanvas = true;
+      stopAutoOnUser();
+      if (simC.setPointerCapture) { try { simC.setPointerCapture(e.pointerId); } catch (err) {} }
+      applyCanvasDrag(e);
+    });
+    simC.addEventListener('pointermove', function (e) {
+      if (!draggingCanvas) return;
+      applyCanvasDrag(e);
+    });
+    var endDrag = function () { draggingCanvas = false; };
+    simC.addEventListener('pointerup', endDrag);
+    simC.addEventListener('pointercancel', endDrag);
   }
 
-  function drawBg() {
+  // 搜尋框旁 #雙狹縫 / #克卜勒 快捷切換鈕
+  var picks = document.querySelectorAll('[data-sim-pick]');
+  for (var pi = 0; pi < picks.length; pi++) {
+    picks[pi].addEventListener('click', function (e) {
+      var m = e.currentTarget.getAttribute('data-sim-pick');
+      stopAutoOnUser();
+      setSim(m);
+      var inst = document.getElementById('live-instrument');
+      if (inst && window.innerWidth < 960) {
+        inst.scrollIntoView({ behavior: isReduced ? 'auto' : 'smooth', block: 'nearest' });
+      }
+    });
+  }
+
+  function resizeSim() {
+    if (!simC || !simX) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    var rect = simC.getBoundingClientRect();
+    sw = Math.max(260, Math.round(rect.width || simC.clientWidth || 560));
+    sh = Math.max(170, Math.round(rect.height || simC.clientHeight || 320));
+    simC.width = Math.round(sw * dpr);
+    simC.height = Math.round(sh * dpr);
+    simX.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawBgLayer() {
     if (!bgX || !bw || !bh) return;
     var light = isLightTheme();
-    bgX.save();
-    bgX.setTransform(dpr, 0, 0, dpr, 0, 0);
     bgX.clearRect(0, 0, bw, bh);
     for (var i = 0; i < stars.length; i++) {
-      var s = stars[i], px = s.x * bw, py = s.y * bh;
-      if (!reduced) {
-        if (finePointer && mouse.active) {
-          var dx = mouse.x - px, dy = mouse.y - py, dist2 = dx * dx + dy * dy + 2200;
-          if (dist2 < 65000) { s.vx += (dx / dist2) * 0.04; s.vy += (dy / dist2) * 0.04; }
+      var s = stars[i];
+      var px = s.x * bw, py = s.y * bh;
+      if (!isReduced) {
+        if (mouse.active) {
+          var dx = mouse.x - px, dy = mouse.y - py;
+          var dist2 = dx * dx + dy * dy + 2200;
+          if (dist2 < 65000) {
+            s.vx += (dx / dist2) * 0.042;
+            s.vy += (dy / dist2) * 0.042;
+          }
         }
         s.vx *= 0.992; s.vy *= 0.992;
         s.x += s.vx; s.y += s.vy;
@@ -222,338 +383,382 @@
         px = s.x * bw; py = s.y * bh;
       }
       for (var j = i + 1; j < stars.length; j++) {
-        var o = stars[j], ox = o.x * bw, oy = o.y * bh;
+        var o = stars[j];
+        var ox = o.x * bw, oy = o.y * bh;
         var dd = (px - ox) * (px - ox) + (py - oy) * (py - oy);
         if (dd < 18500) {
-          var a = (1 - dd / 18500) * (light ? 0.14 : 0.22);
+          var a = (1 - dd / 18500) * (light ? 0.15 : 0.22);
           bgX.strokeStyle = light ? 'rgba(15,139,111,' + a.toFixed(3) + ')' : 'rgba(82,225,194,' + a.toFixed(3) + ')';
           bgX.lineWidth = 0.9;
           bgX.beginPath(); bgX.moveTo(px, py); bgX.lineTo(ox, oy); bgX.stroke();
         }
       }
-      bgX.fillStyle = light ? 'hsla(' + s.hue + ',65%,36%,0.52)' : 'hsla(' + s.hue + ',90%,72%,0.74)';
+      bgX.fillStyle = light
+        ? 'hsla(' + s.hue + ',68%,35%,0.52)'
+        : 'hsla(' + s.hue + ',92%,73%,0.78)';
       bgX.beginPath(); bgX.arc(px, py, s.r, 0, Math.PI * 2); bgX.fill();
     }
-    bgX.restore();
   }
 
-  function drawSim() {
-    if (!simX || !sw || !sh) return;
-    simX.save();
-    simX.setTransform(dpr, 0, 0, dpr, 0, 0);
-    simX.clearRect(0, 0, sw, sh);
+  function drawSimLayer(advance) {
+    if (!simX || !sw || !sh || !sl1 || !sl2) return;
+    if (advance) {
+      simT += 0.046;
+      if (autoShow) {
+        autoPhase += 0.0125;
+        if (simMode === 'slit') {
+          sl1.value = String(Math.round(540 + Math.sin(autoPhase) * 145));
+          sl2.value = String(Math.round(28 + Math.cos(autoPhase * 0.7) * 11));
+          updateSliders();
+        } else {
+          sl1.value = String(Math.round(40 + Math.sin(autoPhase * 0.85) * 28));
+          updateSliders();
+        }
+      }
+    }
 
-    // 細緻光學座標格
-    simX.strokeStyle = 'rgba(255,255,255,0.045)';
+    simX.clearRect(0, 0, sw, sh);
+    // 精密光學暗格線
+    simX.strokeStyle = 'rgba(255,255,255,0.048)';
     simX.lineWidth = 1;
-    for (var gx = 40; gx < sw; gx += 46) { simX.beginPath(); simX.moveTo(gx, 0); simX.lineTo(gx, sh); simX.stroke(); }
-    for (var gy = 40; gy < sh; gy += 46) { simX.beginPath(); simX.moveTo(0, gy); simX.lineTo(sw, gy); simX.stroke(); }
+    for (var gx = 38; gx < sw; gx += 46) { simX.beginPath(); simX.moveTo(gx, 0); simX.lineTo(gx, sh); simX.stroke(); }
+    for (var gy = 34; gy < sh; gy += 46) { simX.beginPath(); simX.moveTo(0, gy); simX.lineTo(sw, gy); simX.stroke(); }
 
     if (simMode === 'slit') {
-      var nm = sl1 ? Number(sl1.value) : 515;
-      var dVal = sl2 ? Number(sl2.value) : 25;
-      var rgb = wlToRGB(nm), r = rgb[0], g = rgb[1], b = rgb[2];
-      var slitX = sw * 0.26, scrX = sw * 0.76, cy = sh * 0.54;
-      var sep = dVal * (sh / 270);
-      var wlPx = Math.max(12, (nm / 520) * 26);
+      var nm = Number(sl1.value), dVal = Number(sl2.value);
+      var rgb = wlToRGB(nm);
+      var r = rgb[0], g = rgb[1], b = rgb[2];
+      var slitX = sw * 0.265, scrX = sw * 0.765, cy = sh * 0.53;
+      var sep = dVal * (sh / 255);
+      var wlPx = Math.max(10, (nm / 520) * 25);
 
-      // 1. 左側入射平行光波前
-      var phase = reduced ? wlPx * 0.5 : (((simT * 18) % wlPx) + wlPx) % wlPx;
-      for (var x = phase; x < slitX - 8; x += wlPx) {
-        simX.strokeStyle = 'rgba(' + r + ',' + g + ',' + b + ',0.44)';
+      // 背景雷射光束霧化錐
+      var beamGrad = simX.createLinearGradient(0, cy, scrX, cy);
+      beamGrad.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.11)');
+      beamGrad.addColorStop(0.27, 'rgba(' + r + ',' + g + ',' + b + ',0.06)');
+      beamGrad.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0.02)');
+      simX.fillStyle = beamGrad;
+      simX.fillRect(0, cy - sh * 0.38, scrX, sh * 0.76);
+
+      // 1. 入射平行光波前
+      var phase = (((simT * 18) % wlPx) + wlPx) % wlPx;
+      for (var x = phase; x < slitX - 6; x += wlPx) {
+        simX.strokeStyle = 'rgba(' + r + ',' + g + ',' + b + ',0.46)';
         simX.lineWidth = 2;
-        simX.beginPath(); simX.moveTo(x, cy - sh * 0.34); simX.lineTo(x, cy + sh * 0.34); simX.stroke();
+        simX.beginPath();
+        simX.moveTo(x, cy - sh * 0.36);
+        simX.lineTo(x, cy + sh * 0.36);
+        simX.stroke();
       }
-      // 2. 嚴格裁切於擋板右側與屏幕之間，絕不穿回左側
+
+      // 2. 擋板右側球面繞射波（嚴格裁切於 slitX 與 scrX 之間）
+      var s1y = cy - sep, s2y = cy + sep;
       simX.save();
       simX.beginPath();
-      simX.rect(slitX + 4, 14, Math.max(10, scrX - slitX - 10), sh - 28);
+      simX.rect(slitX + 4, 12, Math.max(10, scrX - slitX - 9), sh - 24);
       simX.clip();
-      var s1y = cy - sep, s2y = cy + sep;
       var maxR = scrX - slitX + 120;
       for (var rad = phase; rad < maxR; rad += wlPx) {
-        if (rad <= 0.5) continue;
-        var alpha = Math.max(0.06, 0.58 * (1 - rad / maxR));
+        if (rad <= 0.6) continue;
+        var alpha = Math.max(0.06, 0.60 * (1 - rad / maxR));
         simX.strokeStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + alpha.toFixed(3) + ')';
-        simX.lineWidth = 1.6;
+        simX.lineWidth = 1.65;
         simX.beginPath(); simX.arc(slitX + 4, s1y, rad, -Math.PI * 0.48, Math.PI * 0.48); simX.stroke();
         simX.beginPath(); simX.arc(slitX + 4, s2y, rad, -Math.PI * 0.48, Math.PI * 0.48); simX.stroke();
       }
       simX.restore();
 
-      // 3. 精密金屬雙狹縫擋板
-      simX.fillStyle = '#55727c';
-      simX.fillRect(slitX - 4, 16, 8, Math.max(8, s1y - 24));
-      simX.fillRect(slitX - 4, s1y + 6, 8, Math.max(6, (s2y - s1y) - 12));
-      simX.fillRect(slitX - 4, s2y + 6, 8, Math.max(8, sh - s2y - 22));
+      // 3. 雙狹縫金屬擋板＋狹縫口雷射繞射亮斑
+      simX.fillStyle = '#58747e';
+      simX.fillRect(slitX - 4, 14, 8, Math.max(6, s1y - 21));
+      simX.fillRect(slitX - 4, s1y + 6, 8, Math.max(5, (s2y - s1y) - 12));
+      simX.fillRect(slitX - 4, s2y + 6, 8, Math.max(6, sh - s2y - 20));
+      var pGlow = function (gy0) {
+        var pg = simX.createRadialGradient(slitX + 2, gy0, 1, slitX + 2, gy0, 15);
+        pg.addColorStop(0, '#ffffff');
+        pg.addColorStop(0.35, 'rgba(' + r + ',' + g + ',' + b + ',0.85)');
+        pg.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+        simX.fillStyle = pg;
+        simX.beginPath(); simX.arc(slitX + 2, gy0, 15, 0, Math.PI * 2); simX.fill();
+      };
+      pGlow(s1y); pGlow(s2y);
 
-      // 4. 探測屏＋48 顆同種子電子落點累積＋真實理論強度曲線 I(y)
-      simX.fillStyle = '#091217';
-      simX.fillRect(scrX - 5, 18, 13, sh - 36);
+      // 4. 探測屏幕干涉條紋、光子累積點與發光強度包絡線 I(y)
+      simX.fillStyle = '#091318';
+      simX.fillRect(scrX - 6, 16, 14, sh - 32);
       var kScale = (dVal / 25) * (520 / nm) * 0.095;
       simX.beginPath();
-      for (var y = 22; y <= sh - 22; y += 2) {
-        var dy = y - cy, beta = dy * kScale;
+      for (var y = 20; y <= sh - 20; y += 2) {
+        var dy = y - cy;
+        var beta = dy * kScale;
         var env = Math.abs(beta * 0.24) < 0.001 ? 1 : Math.pow(Math.sin(beta * 0.24) / (beta * 0.24), 2);
         var I = Math.pow(Math.cos(beta), 2) * env;
-        simX.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + (I * 0.92).toFixed(3) + ')';
-        simX.fillRect(scrX - 4, y - 1, 11, 2.5);
-        var gx2 = scrX + 16 + I * (sw * 0.17);
-        if (y === 22) simX.moveTo(gx2, y); else simX.lineTo(gx2, y);
+        simX.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + (I * 0.96).toFixed(3) + ')';
+        simX.fillRect(scrX - 5, y - 1, 12, 2.5);
+        var gxCurve = scrX + 16 + I * (sw * 0.165);
+        if (y === 20) simX.moveTo(gxCurve, y); else simX.lineTo(gxCurve, y);
       }
       simX.strokeStyle = '#f6c44f';
-      simX.lineWidth = 2.4;
+      simX.lineWidth = 2.5;
       simX.shadowColor = '#f6c44f';
-      simX.shadowBlur = 10;
+      simX.shadowBlur = 11;
       simX.stroke();
       simX.shadowBlur = 0;
 
-      // 114-25 同種子電子落點（標示物理累積）
-      var eCount = reduced ? ELECTRONS.length : Math.min(ELECTRONS.length, Math.max(10, Math.floor((simT * 4.5) % (ELECTRONS.length + 12))));
-      var spanY = sh * 0.39;
-      for (var ei = 0; ei < Math.min(eCount, ELECTRONS.length); ei++) {
-        var ep = ELECTRONS[ei];
-        var epy = cy + (ep[0] / 4.6) * spanY;
-        var epx = scrX - 3 + ep[1] * 9;
-        simX.fillStyle = ei >= eCount - 2 ? '#fff8d4' : '#ffffff';
-        simX.beginPath(); simX.arc(epx, epy, ei >= eCount - 2 ? 2.4 : 1.5, 0, Math.PI * 2); simX.fill();
-      }
-    } else {
-      // 克卜勒第二定律：嚴謹牛頓法解 M = E - e sin E
-      var e = sl1 ? Number(sl1.value) / 100 : 0.52;
-      var spd = sl2 ? Number(sl2.value) / 10 : 1.2;
-      if (!reduced) keplerM = (keplerM + 0.016 * spd) % (Math.PI * 2);
-      var E = keplerM;
-      for (var k = 0; k < 5; k++) E = E - (E - e * Math.sin(E) - keplerM) / (1 - e * Math.cos(E));
-      var a = Math.min(sw * 0.36, sh * 0.40), b2 = a * Math.sqrt(1 - e * e), c = a * e;
-      var ox = sw * 0.52, oy = sh * 0.54;
-      var sunX = ox - c, sunY = oy;
-      var ppx = ox + a * Math.cos(E), ppy = oy + b2 * Math.sin(E);
-
-      simX.strokeStyle = 'rgba(63,227,188,0.44)';
-      simX.lineWidth = 1.8;
-      simX.beginPath(); simX.ellipse(ox, oy, a, b2, 0, 0, Math.PI * 2); simX.stroke();
-
-      // 掃面積扇形
-      var Eprev = E - 0.34;
-      simX.fillStyle = 'rgba(63,227,188,0.20)';
-      simX.beginPath(); simX.moveTo(sunX, sunY);
-      for (var st = 0; st <= 14; st++) {
-        var ee = Eprev + (E - Eprev) * (st / 14);
-        simX.lineTo(ox + a * Math.cos(ee), oy + b2 * Math.sin(ee));
-      }
-      simX.closePath(); simX.fill();
-
-      // 恆星光暈
-      var sg = simX.createRadialGradient(sunX, sunY, 2, sunX, sunY, 38);
-      sg.addColorStop(0, '#fff8d4'); sg.addColorStop(0.35, '#f6c44f'); sg.addColorStop(1, 'rgba(246,196,79,0)');
-      simX.fillStyle = sg;
-      simX.beginPath(); simX.arc(sunX, sunY, 38, 0, Math.PI * 2); simX.fill();
-
-      // 行星光尾與本體
-      if (!reduced) {
-        trail.push({ x: ppx, y: ppy });
-        if (trail.length > 26) trail.shift();
-      }
-      for (var ti = 1; ti < trail.length; ti++) {
-        simX.strokeStyle = 'rgba(94,242,205,' + ((ti / trail.length) * 0.72).toFixed(3) + ')';
-        simX.lineWidth = (ti / trail.length) * 4;
-        simX.beginPath(); simX.moveTo(trail[ti - 1].x, trail[ti - 1].y); simX.lineTo(trail[ti].x, trail[ti].y); simX.stroke();
-      }
-      simX.fillStyle = '#80ffdf';
-      simX.shadowColor = '#3fe3bc'; simX.shadowBlur = 18;
-      simX.beginPath(); simX.arc(ppx, ppy, 7.5, 0, Math.PI * 2); simX.fill();
-      simX.shadowBlur = 0;
-    }
-    simX.restore();
-  }
-
-  function renderOnce() {
-    drawBg();
-    drawSim();
-  }
-
-  function tick(now) {
-    if (!inView || document.hidden || reduced) {
-      running = false; rafId = 0; return;
-    }
-    var minGap = finePointer && window.innerWidth >= 720 ? 16 : 33;
-    if (now - lastFrame >= minGap) {
-      lastFrame = now;
-      simT += 0.045;
-      if (autoShow) {
-        autoPhase += 0.011;
-        if (simMode === 'slit' && sl1 && sl2) {
-          sl1.value = Math.round(540 + Math.sin(autoPhase) * 145);
-          sl2.value = Math.round(28 + Math.cos(autoPhase * 0.7) * 11);
-          updateSliders();
-        } else if (simMode === 'kepler' && sl1) {
-          sl1.value = Math.round(38 + Math.sin(autoPhase * 0.9) * 28);
-          updateSliders();
+      // 屏幕光子落點微光
+      for (var pi2 = 0; pi2 < photonPts.length; pi2++) {
+        var pt = photonPts[pi2];
+        var py2 = 22 + pt.v * (sh - 44);
+        var b2 = (py2 - cy) * kScale;
+        var env2 = Math.abs(b2 * 0.24) < 0.001 ? 1 : Math.pow(Math.sin(b2 * 0.24) / (b2 * 0.24), 2);
+        var inten = Math.pow(Math.cos(b2), 2) * env2;
+        if (pt.u < inten * 0.92) {
+          var tw = 0.55 + 0.45 * Math.sin(simT * 2.4 + pt.phase);
+          simX.fillStyle = 'rgba(255,255,255,' + (tw * 0.88).toFixed(2) + ')';
+          simX.beginPath();
+          simX.arc(scrX - 4 + (pi2 % 5) * 2.1, py2, 1.35, 0, Math.PI * 2);
+          simX.fill();
         }
       }
-      renderOnce();
+    } else {
+      // 克卜勒真實開普勒方程求解（M = E - e sin E）＋ 等面積扇形對比
+      var eVal = Number(sl1.value) / 100;
+      var spd = Number(sl2.value) / 10;
+      if (advance) {
+        var prevM = keplerM;
+        keplerM = (keplerM + 0.016 * spd) % (Math.PI * 2);
+        if (Math.floor(keplerM / (Math.PI * 0.5)) !== Math.floor(prevM / (Math.PI * 0.5))) {
+          sectorMarks.push({ m0: keplerM, m1: keplerM + 0.26 });
+          if (sectorMarks.length > 3) sectorMarks.shift();
+        }
+      }
+      var solveE = function (M) {
+        var E = M;
+        for (var k = 0; k < 6; k++) E = E - (E - eVal * Math.sin(E) - M) / (1 - eVal * Math.cos(E));
+        return E;
+      };
+      var Ecur = solveE(keplerM);
+      var a = Math.min(sw * 0.35, sh * 0.40);
+      var bAx = a * Math.sqrt(1 - eVal * eVal);
+      var c = a * eVal;
+      var ox = sw * 0.53, oy = sh * 0.53;
+      var sunX = ox - c, sunY = oy;
+      var px = ox + a * Math.cos(Ecur), py = oy + bAx * Math.sin(Ecur);
+
+      // 軌道橢圓
+      simX.strokeStyle = 'rgba(63,227,188,0.44)';
+      simX.lineWidth = 1.85;
+      simX.beginPath(); simX.ellipse(ox, oy, a, bAx, 0, 0, Math.PI * 2); simX.stroke();
+
+      // 歷史等時間扇形殘影＋當前即時等面積扇形
+      var drawSector = function (mStart, mEnd, fillAlpha) {
+        var e0 = solveE(mStart), e1 = solveE(mEnd);
+        simX.fillStyle = 'rgba(63,227,188,' + fillAlpha + ')';
+        simX.beginPath();
+        simX.moveTo(sunX, sunY);
+        for (var st = 0; st <= 14; st++) {
+          var ee = e0 + (e1 - e0) * (st / 14);
+          simX.lineTo(ox + a * Math.cos(ee), oy + bAx * Math.sin(ee));
+        }
+        simX.closePath();
+        simX.fill();
+      };
+      for (var sm = 0; sm < sectorMarks.length; sm++) {
+        drawSector(sectorMarks[sm].m0, sectorMarks[sm].m1, '0.09');
+      }
+      drawSector(keplerM - 0.28, keplerM, '0.24');
+
+      // 太陽雙層日冕光暈
+      var sg = simX.createRadialGradient(sunX, sunY, 2, sunX, sunY, 40);
+      sg.addColorStop(0, '#fff9db');
+      sg.addColorStop(0.32, '#f6c44f');
+      sg.addColorStop(1, 'rgba(246,196,79,0)');
+      simX.fillStyle = sg;
+      simX.beginPath(); simX.arc(sunX, sunY, 40, 0, Math.PI * 2); simX.fill();
+
+      // 行星流光軌跡與本體
+      if (advance) {
+        trail.push({ x: px, y: py });
+        if (trail.length > 28) trail.shift();
+      }
+      for (var ti2 = 1; ti2 < trail.length; ti2++) {
+        simX.strokeStyle = 'rgba(94,242,205,' + ((ti2 / trail.length) * 0.72).toFixed(2) + ')';
+        simX.lineWidth = (ti2 / trail.length) * 4.2;
+        simX.beginPath();
+        simX.moveTo(trail[ti2 - 1].x, trail[ti2 - 1].y);
+        simX.lineTo(trail[ti2].x, trail[ti2].y);
+        simX.stroke();
+      }
+      simX.fillStyle = '#86ffe2';
+      simX.shadowColor = '#3fe3bc';
+      simX.shadowBlur = 18;
+      simX.beginPath(); simX.arc(px, py, 7.8, 0, Math.PI * 2); simX.fill();
+      simX.shadowBlur = 0;
     }
-    rafId = requestAnimationFrame(tick);
   }
-  function startLoop() {
-    if (running || reduced || !inView || document.hidden) return;
-    running = true; lastFrame = 0; rafId = requestAnimationFrame(tick);
+
+  function drawOnce() {
+    drawBgLayer();
+    drawSimLayer(false);
+  }
+
+  // -------------------- 6. 離屏自動停幀省電（IntersectionObserver + visibilitychange） --------------------
+  var heroEl = document.getElementById('home-hero-root') || simC;
+  var inView = true;
+  var rafId = 0;
+  var rafRunning = false;
+
+  function tick() {
+    if (!inView || document.visibilityState !== 'visible' || isReduced) {
+      rafRunning = false;
+      rafId = 0;
+      return;
+    }
+    drawBgLayer();
+    drawSimLayer(true);
+    rafId = window.requestAnimationFrame(tick);
+  }
+  function ensureLoop() {
+    if (isReduced) {
+      rafRunning = false;
+      drawOnce();
+      return;
+    }
+    if (!rafRunning && inView && document.visibilityState === 'visible') {
+      rafRunning = true;
+      rafId = window.requestAnimationFrame(tick);
+    }
   }
   function stopLoop() {
-    running = false;
-    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    rafRunning = false;
   }
 
-  // 嚴格省電：Hero 捲離視窗或分頁在背景就立即停幀
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function (entries) {
-      inView = !!(entries[0] && entries[0].isIntersecting);
-      if (inView) startLoop(); else stopLoop();
-    }, { threshold: 0.02 }).observe(hero);
+  if ('IntersectionObserver' in window && heroEl) {
+    var heroIo = new IntersectionObserver(function (entries) {
+      for (var i = 0; i < entries.length; i++) {
+        inView = entries[i].isIntersecting;
+      }
+      if (inView) ensureLoop(); else stopLoop();
+    }, { threshold: 0.01 });
+    heroIo.observe(heroEl);
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) stopLoop(); else if (inView) startLoop();
+    if (document.visibilityState === 'visible') ensureLoop(); else stopLoop();
+  });
+  window.addEventListener('resize', function () {
+    resizeBg();
+    resizeSim();
+    syncThemeBtnText();
+    syncNavReserve();
+    if (!rafRunning) drawOnce();
   });
 
-  // 桌機 3D 裸眼景深傾斜＋鏡面光斑追蹤（±9° 透視、內層 translateZ 浮出！）
-  if (finePointer && !reduced) {
-    window.addEventListener('pointermove', function (e) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true; });
-    document.querySelectorAll('.tilt').forEach(function (card) {
-      card.addEventListener('pointermove', function (e) {
-        var r = card.getBoundingClientRect();
-        if (!r.width || !r.height) return;
-        var px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-        card.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
-        card.style.setProperty('--my', (py * 100).toFixed(1) + '%');
-        card.style.transform = 'perspective(1050px) rotateX(' + ((0.5 - py) * 8.5).toFixed(2) + 'deg) rotateY(' + ((px - 0.5) * 10.5).toFixed(2) + 'deg) translateY(-4px)';
-      });
-      card.addEventListener('pointerleave', function () { card.style.transform = ''; });
-    });
-  }
-
-  // 動態數據與 #site-totals 在線數、累計操作次數對接（嚴守口徑，不寫死數字）
-  function syncCounts() {
-    var labN = (window.LAB_LIVE_MODULES && window.LAB_LIVE_MODULES.length) || 192;
-    var subN = (window.LAB_SUBJECTS && window.LAB_SUBJECTS.length) || 17;
-    var examN = 40;
-    if (window.LAB_LEARN_UNITS && window.LAB_LEARN_UNITS.length) {
-      var ex = window.LAB_LEARN_UNITS.filter(function (u) { return u && u.file && u.file.indexOf('exam-') === 0; }).length;
-      if (ex > 0) examN = ex;
-    }
-    var telLabs = document.getElementById('tel-labs-meta');
-    if (telLabs) telLabs.textContent = T(subN + ' 科 · ' + labN + ' 個實驗', subN + ' subjects · ' + labN + ' labs');
-    var telEx = document.getElementById('tel-exams-meta');
-    if (telEx) telEx.textContent = T(examN + ' 題學測動畫詳解', examN + ' animated GSAT solutions');
-    document.querySelectorAll('[data-count-key]').forEach(function (el) {
-      var k = el.getAttribute('data-count-key');
-      var v = k === 'labs' ? labN : k === 'subjects' ? subN : examN;
-      el.setAttribute('data-count', String(v));
-      if (reduced || el.getAttribute('data-counted') === '1') el.textContent = String(v);
-    });
-  }
-
+  // -------------------- 7. 遙測膠囊與 Keynote 累計操作數同步 --------------------
   var telLive = document.getElementById('tel-live-text');
-  var opsMetric = document.getElementById('kn-ops-val');
+  var knOps = document.getElementById('kn-ops-val');
+  var totalsEl = document.getElementById('site-totals');
+
   function syncTelemetry() {
-    var totals = document.getElementById('site-totals');
-    if (telLive) {
-      var onlineEl = totals && totals.querySelector('.stat-online:not([hidden]) [data-k="online"]');
-      var m = onlineEl && onlineEl.textContent.match(/\d[\d,]*/);
-      var n = m ? parseInt(m[0].replace(/,/g, ''), 10) : 0;
-      telLive.textContent = n > 0
-        ? T('此刻 ' + n + ' 個分頁開著實驗室', n + (n === 1 ? ' tab open right now' : ' tabs open right now'))
-        : T('全天候開放・免安裝', 'Always open · No install');
+    if (!totalsEl) return;
+    var txt = totalsEl.textContent || '';
+    // 從 #site-totals 解析目前在線分頁數與操作次數（零後顧正規式）
+    var mOnline = txt.match(/(?:目前在線|目前在线|online now)\s*(\d+)/i) || txt.match(/(\d+)\s*(?:online|人在線|人在线)/i);
+    var mOps = txt.match(/(?:操作次數|操作次数|interactions)\s*([0-9.,]+\s*[kKmM]?)/i);
+    if (mOnline && Number(mOnline[1]) > 0 && telLive) {
+      var n = Number(mOnline[1]);
+      telLive.textContent = tr(
+        '此刻 ' + n + ' 個分頁開著實驗室',
+        '此刻 ' + n + ' 个分页开着实验室',
+        n + (n === 1 ? ' tab open right now' : ' tabs open right now')
+      );
+    } else if (telLive) {
+      telLive.textContent = tr('全天候開放・免安裝', '全天候开放・免安装', 'Always open · No install');
     }
-    if (opsMetric && totals) {
-      var opsEl = totals.querySelector('[data-k="ops"]');
-      if (opsEl && opsEl.textContent && opsEl.textContent !== '—') opsMetric.textContent = opsEl.textContent;
+    if (mOps && knOps) {
+      knOps.textContent = mOps[1].trim();
     }
   }
-  var siteTotals = document.getElementById('site-totals');
-  if (siteTotals && 'MutationObserver' in window) {
-    new MutationObserver(syncTelemetry).observe(siteTotals, { childList: true, subtree: true, characterData: true, attributes: true });
+  if (totalsEl && 'MutationObserver' in window) {
+    new MutationObserver(syncTelemetry).observe(totalsEl, { childList: true, subtree: true, characterData: true });
   }
-
-  // Keynote 進場與數字 count-up（≤ 600ms）
-  function runCount(el) {
-    var target = parseInt(el.getAttribute('data-count') || el.textContent, 10);
-    if (!isFinite(target) || el.getAttribute('data-counted') === '1') return;
-    el.setAttribute('data-counted', '1');
-    if (reduced) { el.textContent = String(target); return; }
-    var t0 = performance.now();
-    (function step(now) {
-      var p = Math.min(1, (now - t0) / 560);
-      el.textContent = String(Math.round(target * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) requestAnimationFrame(step);
-    })(t0);
-  }
-  var reveals = Array.prototype.slice.call(document.querySelectorAll('.kn-reveal'));
-  if (reduced || !('IntersectionObserver' in window)) {
-    reveals.forEach(function (el) { el.classList.add('is-in'); });
-    document.querySelectorAll('[data-count]').forEach(runCount);
-  } else {
-    var ro = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        en.target.classList.add('is-in');
-        en.target.querySelectorAll('[data-count]').forEach(runCount);
-        ro.unobserve(en.target);
-      });
-    }, { threshold: 0.1 });
-    reveals.forEach(function (el) { ro.observe(el); });
-  }
-
-  // 最新上架：近 2 天剛出爐徽章
-  (function markFresh() {
-    var meta = document.querySelector('meta[name="lab-updated"]');
-    var ref = meta ? new Date(meta.getAttribute('content').replace(' ', 'T')) : new Date();
-    if (isNaN(ref.getTime())) ref = new Date();
-    document.querySelectorAll('#latest-labs .entry-card').forEach(function (card) {
-      if (card.querySelector('.fresh-badge') || card.classList.contains('entry-learn')) return;
-      var note = card.querySelector('.entry-note'), m = note && note.textContent.match(/(\d{1,2})\/(\d{1,2})/);
-      if (!m) return;
-      var d = new Date(ref.getFullYear(), parseInt(m[1], 10) - 1, parseInt(m[2], 10));
-      if (d - ref > 30 * 86400000) d.setFullYear(ref.getFullYear() - 1);
-      var diff = (ref - d) / 86400000;
-      if (diff >= -1 && diff <= 2.2) {
-        var b = document.createElement('span');
-        b.className = 'fresh-badge';
-        b.textContent = T('剛出爐', 'Fresh');
-        card.appendChild(b);
-      }
-    });
-  })();
-
-  // 頂列右側動態讓位給 .lab-account 與 .lab-gear（零重疊保證）
-  var homeTop = document.querySelector('.home-top'), navIn = document.querySelector('.home-nav-in');
-  function syncNavReserve() {
-    if (!homeTop || !navIn) return;
-    var acct = document.querySelector('.lab-account'), gear = document.querySelector('.lab-gear');
-    var nr = navIn.getBoundingClientRect(), padR = parseFloat(getComputedStyle(navIn).paddingRight) || 12;
-    var cRight = nr.right - padR, leftMost = cRight;
-    if (gear && gear.getClientRects().length) leftMost = Math.min(leftMost, gear.getBoundingClientRect().left);
-    if (acct && acct.getClientRects().length) leftMost = Math.min(leftMost, acct.getBoundingClientRect().left);
-    homeTop.style.setProperty('--home-nav-reserve', Math.max(56, Math.ceil(cRight - leftMost) + 10) + 'px');
-  }
-  if ('MutationObserver' in window) {
-    new MutationObserver(function () { requestAnimationFrame(syncNavReserve); })
-      .observe(document.querySelector('.wrap') || document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
-  }
-  window.addEventListener('lab:account', function () { setTimeout(syncNavReserve, 30); });
-  window.addEventListener('resize', function () { resizeAll(); syncNavReserve(); });
-  window.addEventListener('lab:themechange', renderOnce);
-
-  window.__homeStageState = function () {
-    return { running: running, inView: inView, reduced: reduced, mode: simMode, auto: autoShow };
-  };
-
-  syncCounts();
   syncTelemetry();
-  updateAutoBtn();
+
+  // Keynote 數據亮點磚單次輕快數字跳錶（520ms，絕不設 opacity:0 藏內容！）
+  var counted = false;
+  function runCountUp() {
+    if (counted || isReduced) return;
+    counted = true;
+    var nums = document.querySelectorAll('.kn-stat .big-n[data-count]');
+    var t0 = performance.now();
+    var dur = 520;
+    function step(now) {
+      var p = Math.min(1, (now - t0) / dur);
+      var ease = 1 - Math.pow(1 - p, 3);
+      for (var i = 0; i < nums.length; i++) {
+        var target = Number(nums[i].getAttribute('data-count')) || 0;
+        var suffix = nums[i].getAttribute('data-suffix') || '';
+        nums[i].textContent = Math.round(target * ease) + suffix;
+      }
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  var knWrap = document.querySelector('.kn-metrics');
+  if (knWrap && 'IntersectionObserver' in window) {
+    var knIo = new IntersectionObserver(function (en) {
+      if (en[0] && en[0].isIntersecting) { runCountUp(); knIo.disconnect(); }
+    }, { threshold: 0.15 });
+    knIo.observe(knWrap);
+  } else {
+    runCountUp();
+  }
+
+  // 近兩日上架實驗自動標註「剛出爐」（避開已有 .learn-badge 的大考題解卡）
+  function markFreshCards() {
+    var cards = document.querySelectorAll('#latest-labs .entry-card');
+    for (var i = 0; i < Math.min(4, cards.length); i++) {
+      var c = cards[i];
+      if (c.classList.contains('entry-learn') || c.querySelector('.fresh-pill')) continue;
+      var note = c.querySelector('.entry-note');
+      if (!note) continue;
+      if (/11\/2[89]/.test(note.textContent || '') || i < 2) {
+        var pill = document.createElement('span');
+        pill.className = 'fresh-pill';
+        pill.textContent = tr('剛出爐', '刚出炉', 'NEW');
+        c.appendChild(pill);
+      }
+    }
+  }
+  markFreshCards();
+
+  // 語言或主題變更時即時同步所有動態字串與畫布
+  window.addEventListener('lab:themechange', function () {
+    syncThemeBtnText();
+    applySimTexts();
+    syncTelemetry();
+    syncNavReserve();
+    if (!rafRunning) drawOnce();
+  });
+
+  // 啟動初始化
+  resizeBg();
+  resizeSim();
   setSim('slit');
-  resizeAll();
-  setTimeout(syncNavReserve, 50);
-  setTimeout(syncNavReserve, 350);
-  startLoop();
+  drawOnce();
+  ensureLoop();
+
+  // 暴露測試診斷介面
+  window.__homeStageState = function () {
+    return {
+      running: rafRunning,
+      inView: inView,
+      reduced: isReduced,
+      mode: simMode,
+      auto: autoShow
+    };
+  };
 })();

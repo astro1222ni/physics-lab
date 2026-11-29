@@ -1,9 +1,11 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-theme="dark">
 <head>
   <meta charset="utf-8">
-<meta name="lab-updated" content="2026-11-29 07:52">
-  <script src="js/settings.js?v=202611290752"></script>
+<meta name="lab-updated" content="2026-11-29 10:25">
+  <script src="js/settings.js?v=202611291025"></script>
+  <script>/* 首頁預設展現深色光學旗艦舞台；若使用者明確選過淺色則保留淺色 */
+  try{var _ls=JSON.parse(localStorage.getItem('lab-settings')||'{}');if(_ls.theme!=='light')document.documentElement.setAttribute('data-theme','dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}</script>
 <!-- REDIRECT-BEGIN（工具產生） -->
 <script>/* 舊錨點保留：由科目清單與完整目錄產生 */
 (function(){var m={"subjects":"labs","physics":"physics","mech":"physics","ch-measurement":"physics","ch-linear":"physics","ch-planar":"physics","ch-newton":"physics","ch-periodic":"physics","ch-gravitation":"physics","ch-statics":"physics","ch-momentum":"physics","ch-energy":"physics","ch-collisions":"physics","thermo":"physics","ch-heat":"physics","ch-gas-thermo":"physics","wave":"physics","ch-waves":"physics","ch-sound":"physics","optics":"physics","ch-geometrical-optics":"physics","ch-physical-optics":"physics","em":"physics","ch-electrostatics":"physics","ch-magnetism":"physics","ch-induction":"physics","ch-circuits":"physics","modern":"physics","ch-matter":"physics","ch-quantum":"physics","ch-atomic":"physics","ch-nuclear":"physics","chemistry":"chemistry","matter":"chemistry","ch-separation":"chemistry","ch-atom":"chemistry","ch-bonds":"chemistry","ch-gases":"chemistry","ch-condensed":"chemistry","ch-solutions":"chemistry","reaction":"chemistry","ch-stoich":"chemistry","ch-reaction-heat":"chemistry","ch-spontaneity":"chemistry","equilibrium":"chemistry","ch-rate":"chemistry","ch-equilibrium":"chemistry","ch-solubility":"chemistry","acidbase":"chemistry","ch-acidbase":"chemistry","ch-redox":"chemistry","ch-electrochem":"chemistry","organic":"chemistry","ch-hydrocarbons":"chemistry","ch-functional":"chemistry","ch-polymers":"chemistry","ch-everyday":"chemistry","biology":"biology","cell":"biology","ch-cell-structure":"biology","ch-membrane":"biology","ch-biomolecules":"biology","ch-enzyme":"biology","ch-photosynthesis":"biology","ch-division":"biology","genetics":"biology","ch-mendel":"biology","ch-chromosome":"biology","ch-dna":"biology","ch-regulation":"biology","ch-development":"biology","physiology":"biology","ch-circulation":"biology","ch-nerve":"biology","ch-senses":"biology","ch-homeostasis":"biology","ch-immune":"biology","ch-movement":"biology","ch-plant":"biology","ecology":"biology","ch-population":"biology","ch-interaction":"biology","ch-ecosystem":"biology","ch-human-env":"biology","evolution":"biology","ch-popgen":"biology","ch-speciation":"biology","ch-behavior":"biology","biotech":"biology","ch-genetic-eng":"biology","ch-medtech":"biology","ch-bioinspired":"biology","earth":"earth-science","astro":"earth-science","ch-sky":"earth-science","ch-observe":"earth-science","ch-stars":"earth-science","ch-solar-system":"earth-science","ch-universe":"earth-science","geo":"earth-science","ch-quake":"earth-science","ch-rocks":"earth-science","ch-surface":"earth-science","ch-history":"earth-science","ch-plates":"earth-science","ch-structure":"earth-science","ch-hazards":"earth-science","atmo":"earth-science","ch-atmo-structure":"earth-science","ch-atmo-water":"earth-science","ch-atmo-motion":"earth-science","ch-weather":"earth-science","ch-climate":"earth-science","ocean":"earth-science","ch-seawater":"earth-science","ch-ocean-motion":"earth-science","ch-ocean-climate":"earth-science","math":"mathematics","algebra":"mathematics","ch-numbers":"mathematics","ch-quadratic":"mathematics","ch-polynomial":"mathematics","ch-sequence":"mathematics","ch-explog":"mathematics","ch-lp":"mathematics","ch-complex":"mathematics","geometry":"mathematics","ch-lines":"mathematics","ch-trigratio":"mathematics","ch-triangle":"mathematics","ch-trig":"mathematics","ch-polar":"mathematics","ch-conics":"mathematics","vectors":"mathematics","ch-plane-vectors":"mathematics","ch-space-vectors":"mathematics","ch-planes":"mathematics","ch-matrix":"mathematics","probability":"mathematics","ch-counting":"mathematics","ch-probability":"mathematics","ch-conditional":"mathematics","ch-data":"mathematics","ch-randomvar":"mathematics","ch-inference":"mathematics","calculus":"mathematics","ch-limit":"mathematics","ch-derivative":"mathematics","ch-deriv-app":"mathematics","ch-integral":"mathematics","ch-diffeq":"mathematics","info":"information-technology","data":"information-technology","ch-binary":"information-technology","ch-encoding":"information-technology","ch-media":"information-technology","ch-compression":"information-technology","algo":"information-technology","ch-search":"information-technology","ch-sorting":"information-technology","ch-recursion":"information-technology","ch-graph":"information-technology","ch-strategy":"information-technology","prog":"information-technology","ch-control":"information-technology","ch-arrays":"information-technology","ch-data-structures":"information-technology","ch-functions":"information-technology","ch-practice":"information-technology","system":"information-technology","ch-logic":"information-technology","ch-cpu":"information-technology","ch-os":"information-technology","ch-distributed":"information-technology","network":"information-technology","ch-network":"information-technology","ch-crypto":"information-technology","ch-society":"information-technology","ai":"information-technology","ch-ml":"information-technology","ch-ai-apps":"information-technology","geog":"geography","mapping":"geography","ch-latlong-time":"geography","ch-projection":"geography","ch-topomap":"geography","ch-thematic-map":"geography","gis":"geography","ch-gis-data":"geography","ch-spatial-analysis":"geography","ch-gis-applications":"geography","climate":"geography","ch-climate-elements":"geography","ch-geog-circulation":"geography","ch-climate-types":"geography","ch-biome-zones":"geography","landform":"geography","ch-fluvial":"geography","ch-coastal":"geography","ch-arid-glacial":"geography","ch-water-hazard":"geography","population":"geography","ch-demography":"geography","ch-pop-distribution":"geography","ch-central-place":"geography","ch-urban":"geography","economy":"geography","ch-spatial-interaction":"geography","ch-agri-food":"geography","ch-industry-location":"geography","ch-globalization":"geography","music":"music","tone":"music","ch-pitch":"music","ch-loudness":"music","tuning":"music","ch-intervals":"music","ch-temperament":"music","ch-scales":"music","harmony":"music","ch-consonance":"music","ch-chords":"music","ch-counterpoint":"music","instruments":"music","ch-strings":"music","ch-winds":"music","ch-percussion":"music","ch-voice":"music","ch-ensemble":"music","rhythm":"music","ch-meter":"music","ch-polyrhythm":"music","ch-musical-form":"music","audio":"music","ch-room-acoustics":"music","ch-digital-audio":"music","ch-synthesis":"music","chn":"chinese","script":"chinese","ch-character-formation":"chinese","eng":"english","morph":"english","ch-word-formation":"english","phonetics":"english","ch-vowels":"english","hist":"history","chronology":"history","ch-calendar-cycles":"history","civ":"civics","markets":"civics","ch-market-prices":"civics","ch-market-competition":"civics","politics":"civics","ch-elections":"civics","ch-government":"civics","health":"health","prevention":"health","ch-communicable-disease":"health","ch-chronic-disease":"health","pe":"physical-education","sport-skills":"physical-education","ch-shooting-throwing":"physical-education","ch-running-technique":"physical-education","art":"visual-arts","visual-expression":"visual-arts","ch-colour-form":"visual-arts","ch-spatial-perspective":"visual-arts","def":"defense-education","protection":"defense-education","ch-disaster-response":"defense-education","ch-radiation-protection":"defense-education","career":"career-planning","planning":"career-planning","ch-career-decision":"career-planning","ch-learning-management":"career-planning"};var h;try{h=decodeURIComponent(location.hash.slice(1));}catch(e){return;}if(Object.prototype.hasOwnProperty.call(m,h))location.replace(m[h]+".html"+location.search+(["physics","chemistry","biology","earth","math","info","geog","music","chn","eng","hist","civ","health","pe","art","def","career"].indexOf(h)>=0?"":"#"+encodeURIComponent(h)));})();
@@ -34,7 +36,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"讓倪動手⚡高中全科模擬實驗室","alternateName":"Astro Ni Lab","url":"https://lab.astroni.org/","description":"免費的高中全科互動模擬實驗室：17 科、192 個實驗，照課本分支與章編排；另有「大考題解」：歷屆學測物理逐題互動動畫詳解。","inLanguage":["zh-Hant","zh-Hans","en"],"license":"https://creativecommons.org/licenses/by-nc/4.0/","author":{"@type":"Person","name":"Astro Ni"},"hasPart":[{"@type":"CollectionPage","name":"物理","alternateName":"Physics","url":"https://lab.astroni.org/physics.html"},{"@type":"CollectionPage","name":"化學","alternateName":"Chemistry","url":"https://lab.astroni.org/chemistry.html"},{"@type":"CollectionPage","name":"生物","alternateName":"Biology","url":"https://lab.astroni.org/biology.html"},{"@type":"CollectionPage","name":"地球科學","alternateName":"Earth Science","url":"https://lab.astroni.org/earth-science.html"},{"@type":"CollectionPage","name":"數學","alternateName":"Mathematics","url":"https://lab.astroni.org/mathematics.html"},{"@type":"CollectionPage","name":"資訊科技","alternateName":"Information Technology","url":"https://lab.astroni.org/information-technology.html"},{"@type":"CollectionPage","name":"地理","alternateName":"Geography","url":"https://lab.astroni.org/geography.html"},{"@type":"CollectionPage","name":"音樂","alternateName":"Music","url":"https://lab.astroni.org/music.html"},{"@type":"CollectionPage","name":"國文","alternateName":"Chinese","url":"https://lab.astroni.org/chinese.html"},{"@type":"CollectionPage","name":"英文","alternateName":"English","url":"https://lab.astroni.org/english.html"},{"@type":"CollectionPage","name":"歷史","alternateName":"History","url":"https://lab.astroni.org/history.html"},{"@type":"CollectionPage","name":"公民與社會","alternateName":"Civics and Society","url":"https://lab.astroni.org/civics.html"},{"@type":"CollectionPage","name":"健康與護理","alternateName":"Health and Nursing","url":"https://lab.astroni.org/health.html"},{"@type":"CollectionPage","name":"體育","alternateName":"Physical Education","url":"https://lab.astroni.org/physical-education.html"},{"@type":"CollectionPage","name":"美術","alternateName":"Visual Arts","url":"https://lab.astroni.org/visual-arts.html"},{"@type":"CollectionPage","name":"全民國防","alternateName":"Defense Education","url":"https://lab.astroni.org/defense-education.html"},{"@type":"CollectionPage","name":"生涯規劃","alternateName":"Career Planning","url":"https://lab.astroni.org/career-planning.html"}]}</script>
   <!-- SEO-END -->
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="lab.css?v=202611290752">
+  <link rel="stylesheet" href="lab.css?v=202611291025">
 <script>try{if(localStorage.getItem('labHomeSignedIn')==='1')document.documentElement.dataset.homeMember='1';if(Object.keys(JSON.parse(localStorage.getItem('labHist')||'{}')).length)document.documentElement.dataset.homeHistory='1';}catch(e){}</script>
 </head>
 <body data-en-ready class="home-page" data-home-v2><div class="wrap">
@@ -51,16 +53,19 @@
         <p class="brand-sub" data-en="Hands-on High-School Labs">讓倪動手⚡高中全科模擬實驗室</p>
       </div>
     </a>
+
     <nav class="seg-nav" aria-label="主要導覽" data-en-aria-label="Main navigation">
       <a href="#home-hero-root" class="on" data-en="Stage">首頁舞台</a>
       <a href="labs.html" data-en="Simulation Lab">全科實驗室</a>
       <a href="learn.html?view=exam" data-en="Exam Solutions">大考題解</a>
       <a href="#latest-title" data-en="Just Added">最新上架</a>
     </nav>
+
     <div class="home-nav-actions">
-      <a class="site-qr btn-glass" href="https://lab.astroni.org/" data-url="https://lab.astroni.org/" aria-label="本站網址的 QR code，點一下放大投影" data-en-aria-label="QR code for this site — tap to enlarge for projection" title="放大投影 QR" data-en-title="Enlarge QR for projection">
+      <button type="button" id="home-theme-btn" class="btn-glass nav-theme-btn" data-en="☀ Light">☀ 切換淺色</button>
+      <a class="site-qr btn-glass nav-qr-btn" href="https://lab.astroni.org/" data-url="https://lab.astroni.org/" aria-label="本站網址的 QR code，點一下放大投影" data-en-aria-label="QR code for this site — tap to enlarge for projection" title="放大投影 QR" data-en-title="Enlarge QR for projection">
         <svg class="qr-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7M20 20h1"/></svg>
-        <span class="site-qr-label" data-en="QR">投影 QR</span>
+        <span class="site-qr-label" data-en="QR">QR</span>
       </a>
     </div>
   </div>
@@ -72,7 +77,7 @@
     <span class="pulse-dot" aria-hidden="true"></span>
     <span id="tel-live-text" class="mono" data-en="Always open · No install">全天候開放・免安裝</span>
     <span class="tel-sep" aria-hidden="true">|</span>
-    <span id="tel-labs-meta" class="mono" data-en="17 subjects · 192 labs">17 科 · 192 個實驗</span>
+    <span id="tel-labs-meta" class="mono" data-en="17 subjects · 192 interactive sims">17 科 · 192 個互動模擬</span>
     <span class="tel-sep tel-hide-sm" aria-hidden="true">|</span>
     <span id="tel-exams-meta" class="mono tel-hide-sm" data-en="40 animated GSAT solutions">40 題學測動畫詳解</span>
   </div>
@@ -81,14 +86,14 @@
     <div class="hero-left">
       <div class="hero-copy-block">
         <h1 class="hero-h1" data-en-html="Turn textbooks into <span class='grad'>a living universe</span>">把課本變成<span class="grad">會動的宇宙</span></h1>
-        <p class="home-intro" data-en="Drag charges, shift laser wavelengths right here, or jump straight into all 17 subjects and animated GSAT exam solutions.">滑鼠移過卡片感受立體景深，直接在右側拉動波長滑桿體驗即時物理，或一鍵進全科實驗室與歷屆大考題解。</p>
+        <p class="home-intro" data-en="Slide laser wavelengths right on the live stage, feel 3D optical depth across every card, or jump into all 17 subjects and GSAT animated solutions.">滑鼠移過卡片感受立體景深，直接在右邊拉動波長滑桿體驗即時物理，或一鍵進全科實驗室與歷屆大考題解。</p>
       </div>
 
       <div class="search home-search" role="search">
         <label data-en="What will you try? Search all subjects" for="q" class="sr-only">想試什麼？搜尋全科實驗</label>
         <div class="search-3d search-box">
-          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <input id="q" type="search" placeholder="搜尋 192 個實驗或關鍵字（按 / 快速搜尋）…" data-en-placeholder="Search 192 labs or keywords (press / to focus)…" autocomplete="off" aria-controls="search-results" aria-describedby="search-status">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <input id="q" type="search" placeholder="搜尋 192 個實驗或學測題號（例如：雙狹縫、克卜勒、115學測）…" data-en-placeholder="Search 192 labs or GSAT problems (e.g. double slit, Kepler)…" autocomplete="off" aria-controls="search-results" aria-describedby="search-status">
           <button type="button" class="hot-chip hide-m" data-sim-pick="slit" data-en="#DoubleSlit">#雙狹縫</button>
           <button type="button" class="hot-chip hide-m" data-sim-pick="kepler" data-en="#Kepler">#克卜勒</button>
         </div>
@@ -102,18 +107,18 @@
             <div class="z-mid door-text-col">
               <div class="entry-kicker" data-en="SIMULATION LAB · ALL 17 SUBJECTS">SIMULATION LAB · 17 科全領域</div>
               <strong class="entry-title">
-                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 6h16m-13 0v13L8 37q-2 5 4 5h24q6 0 4-5L29 19V6M15 28h18"/><path d="M21 34h1m5 3h1"/></svg>
-                <span class="entry-name" data-en="Simulation Lab"><span>全科模擬</span><span>實驗室</span></span>
+                <span class="entry-name" data-en="Simulation Lab">全科模擬實驗室</span>
               </strong>
               <div class="door-meta">
                 <span id="entry-lab-count" data-en="192 labs">192 個實驗</span>
-                <small id="entry-lab-stars" data-en="Hands-on experiments">動手做實驗</small>
+                <span class="meta-dot" aria-hidden="true">·</span>
+                <small id="entry-lab-stars" data-en="Hands-on experiments">瀏覽器即開即玩，免登入馬上拖、馬上調</small>
               </div>
               <div class="door-btn-row">
                 <span class="entry-go btn-hero z-hi" aria-hidden="true" data-en="Enter 17-Subject Lab →">進入 17 科實驗室 →</span>
               </div>
             </div>
-            <img class="module-thumb float-thumb z-hi" data-thumb="slit-interference" src="img/thumbs/slit-interference-hant-dark.webp" alt="" width="240" height="150">
+            <img class="module-thumb float-thumb z-hi" data-thumb="electric-field" src="img/thumbs/electric-field-hant-dark.webp" alt="" width="240" height="150">
           </div>
         </a>
 
@@ -121,13 +126,10 @@
           <a href="learn.html?view=exam" id="entry-learn">
             <div class="entry-flex">
               <div class="z-mid door-text-col">
-                <div class="entry-kicker kicker-gold" data-en="EXAM SOLUTIONS · ANIMATED BOARD">EXAM SOLUTIONS · 動畫詳解</div>
-                <strong class="entry-title title-gold">
-                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 12Q16 6 5 9v27q11-3 19 3 8-6 19-3V9q-11-3-19 3v27"/><path d="m28 17 8 5-8 5z"/></svg>
-                  <span class="entry-name" data-en="Exam Solutions"><span>大考</span><span>題解</span></span>
-                </strong>
-                <span class="entry-what" data-en="GSAT physics · animated solutions you can play with">學測物理・動畫詳解・能動手的圖</span>
-                <small id="entry-learn-stars" data-en="Answer first, then watch the solution">先作答，再看動畫詳解</small>
+                <div class="entry-kicker kicker-gold" data-en="EXAM SOLUTIONS · GSAT PHYSICS">EXAM SOLUTIONS · 學測 / 分科</div>
+                <strong class="entry-title title-exam-split" data-en-html="Exam <span class='gold-word'>Solutions</span>">大考<span class="gold-word">題解</span></strong>
+                <span class="entry-what" data-en="Answer first, then explore interactive diagrams &amp; voice walkthroughs.">先自己作答比對分布，再看動態圖解與逐句語音講解。</span>
+                <small id="entry-learn-stars" class="sr-only-guest" data-en="Answer first, then watch the solution">先作答，再看動畫詳解</small>
               </div>
               <img class="module-thumb float-thumb float-thumb-gold z-hi" data-exam-thumb="exam-115-18" data-v="1f65ba55" src="img/thumbs/exam-115-18-hant-dark.webp?v=1f65ba55" alt="" width="240" height="150">
             </div>
@@ -141,60 +143,63 @@
       </nav>
     </div>
 
-    <div class="conic-frame hero-sim-col">
+    <div class="conic-frame hero-sim-col" id="live-instrument">
       <div class="conic-inner">
         <div class="sim-head">
           <div class="sim-head-title">
             <span class="pulse-dot" aria-hidden="true"></span>
-            <strong id="sim-title" data-en="Live Sim: 2025 GSAT Q25 Double-Slit">現場即時模擬：114 學測第 25 題雙狹縫</strong>
+            <strong id="sim-title" data-en="Live Sim: Double-Slit Laser Interference">現場即時模擬：雙狹縫雷射干涉</strong>
           </div>
           <div class="sim-head-actions">
             <button type="button" class="btn-glass sim-mini-btn" id="auto-show-btn" aria-pressed="true" data-en="✨ Auto: ON">✨ 自動演繹：開</button>
-            <button type="button" class="btn-glass sim-mini-btn" id="sim-switch-btn" data-en="Switch: Kepler Orbit ↻">切換：克卜勒軌道 ↻</button>
+            <button type="button" class="btn-glass sim-mini-btn" id="sim-switch-btn" data-en="Switch: Kepler ↻">切換：克卜勒軌道 ↻</button>
+            <a href="slit-interference.html" class="btn-hero sim-full-btn" id="sim-full-btn" data-en="Full Lab ↗">進完整版 ↗</a>
           </div>
         </div>
+
         <div class="sim-canvas-wrap">
           <canvas id="sim-canvas" aria-hidden="true"></canvas>
           <div class="sim-hud" aria-hidden="true">
-            <span class="hud-tag mono" id="hud-1">λ = 515 nm</span>
-            <span class="hud-tag mono" id="hud-2">d = 0.25 mm · Δy ∝ λ/d</span>
+            <span class="hud-tag mono" id="hud-1">λ = 532 nm（綠光）</span>
+            <span class="hud-tag mono" id="hud-2">d = 0.26 mm · Δy ∝ λ/d</span>
           </div>
-          <span class="hud-badge" id="hud-badge" data-en="Simulation">模擬</span>
+          <span class="hud-badge" id="hud-badge" data-en="Sim">模擬</span>
         </div>
+
         <div class="sim-controls">
           <div class="slider-3d">
-            <label for="sl1"><span id="sl1-name" data-en="Wavelength λ (live spectrum)">雷射波長 λ（即時變色）</span><b class="mono" id="sl1-val">515 nm</b></label>
-            <input id="sl1" type="range" min="380" max="700" value="515">
+            <label for="sl1"><span id="sl1-name" data-en="Laser Wavelength λ (live color)">雷射波長 λ（即時變色！）</span><b class="mono" id="sl1-val">532 nm</b></label>
+            <input id="sl1" type="range" min="380" max="700" value="532">
           </div>
           <div class="slider-3d">
-            <label for="sl2"><span id="sl2-name" data-en="Slit separation d">雙狹縫間距 d</span><b class="mono" id="sl2-val">0.25 mm</b></label>
-            <input id="sl2" type="range" min="12" max="50" value="25">
+            <label for="sl2"><span id="sl2-name" data-en="Slit Separation d">雙狹縫間距 d</span><b class="mono" id="sl2-val">0.26 mm</b></label>
+            <input id="sl2" type="range" min="12" max="50" value="26">
           </div>
           <div class="sim-tip">
-            <span id="sim-tip-text" data-en="Slide toward 420 nm violet to watch fringes tighten!">往左拉到 420 nm 變藍紫光，看干涉亮紋怎麼縮緊！</span>
-            <a id="sim-open-link" class="sim-open-link" href="exam-114.html?q=25" data-en="Open Q25 Solution →">看 114-25 完整詳解 →</a>
+            <span id="sim-tip-text" data-en="💡 Tip: Drag to 420 nm violet and watch the interference fringes tighten!">💡 倪老師小提示：「往左拉到 420 nm 變藍紫光，看看干涉亮紋間距怎麼縮緊！」</span>
+            <a id="sim-open-link" class="sim-open-link mono" href="exam-114.html?q=25" data-en="GSAT Q25 →">看 114-25 詳解 →</a>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="kn-metrics kn-reveal" aria-label="站台關鍵數據" data-en-aria-label="Platform highlights">
+  <div class="kn-metrics" aria-label="站台關鍵數據" data-en-aria-label="Platform highlights">
     <a href="labs.html" class="slab-3d tilt kn-stat">
-      <div class="big-n mono" data-count-key="labs" data-count="192">192</div>
-      <div class="lbl" data-en="Interactive browser simulations">個瀏覽器即開即玩實驗</div>
-    </a>
-    <a href="labs.html" class="slab-3d tilt kn-stat">
-      <div class="big-n mono" data-count-key="subjects" data-count="17">17</div>
-      <div class="lbl" data-en="High-school subjects, one URL">科跨領域・同一個網址</div>
+      <div class="big-n mono z-mid" data-count="192" data-suffix="+">192+</div>
+      <div class="lbl z-mid" data-en="Browser physics &amp; all-subject labs">瀏覽器即時物理與全科模擬</div>
     </a>
     <a href="learn.html?view=exam" class="slab-3d slab-exam tilt kn-stat gold">
-      <div class="big-n mono" data-count-key="exams" data-count="40">40</div>
-      <div class="lbl" data-en="Animated GSAT solutions (+3 textbook units)">題學測動畫詳解・含課本自學</div>
+      <div class="big-n mono z-mid" data-count="40" data-suffix="">40</div>
+      <div class="lbl z-mid" data-en="2024–2026 GSAT animated solutions">題 113–115 學測動畫詳解＋原聲</div>
     </a>
-    <a href="learn.html?view=textbook" class="slab-3d tilt kn-stat">
-      <div class="big-n mono" id="kn-ops-val" data-en="0ms">100%</div>
-      <div class="lbl" data-en="Interactions · Pure browser physics">累計操作・純前端免安裝</div>
+    <a href="labs.html" class="slab-3d tilt kn-stat">
+      <div class="big-n mono z-mid" data-count="17" data-suffix="">17</div>
+      <div class="lbl z-mid" data-en="Subjects across science, math &amp; arts">科跨自然、數學、人文全領域</div>
+    </a>
+    <a href="learn.html?view=textbook" class="slab-3d slab-exam tilt kn-stat gold">
+      <div class="big-n mono z-mid" id="kn-ops-val" data-en="60 FPS">60 FPS</div>
+      <div class="lbl z-mid" data-en="Hands-on interactions · Textbook self-study">累計真實操作・含課本自學</div>
     </a>
   </div>
 </section>
@@ -207,13 +212,14 @@
 <!-- TREASURE-END --></div><h2 id="daily-title" data-en="Today’s 10 missions">今天的十個任務</h2><div id="daily-content"><div class="daily-member-skeleton" aria-hidden="true"></div><p class="daily-description daily-guest-description" data-en="Ten new missions every day at 00:00. Earn stars and a chance at treasure.">每天 00:00 換新十個。完成拿星星，還有機會掉寶物。</p></div><div id="daily-actions"><button type="button" class="daily-primary home-cta" disabled data-en="Sign in to start">登入，開始每日任務</button></div></section>
   </div>
 
-  <section class="home-entries kn-reveal" aria-labelledby="latest-title">
+  <section class="home-entries" aria-labelledby="latest-title">
     <div class="entries-head">
-      <div>
-        <p class="entry-kicker" data-en="JUST SHIPPED">最新上線實驗與題解</p>
-        <h2 id="latest-title" data-en="Just added">最新上架</h2>
+      <div class="entries-title-group">
+        <h2 id="latest-title" data-en="Just Added">最新上架</h2>
+        <span class="entries-sub desk-only" data-en="Hover cards to feel 3D optical depth">滑過每一張卡片感受裸眼景深</span>
+        <span class="entries-sub mob-only" data-en="Swipe sideways for all 10 →">左右滑動看最新 10 站 →</span>
       </div>
-      <a href="labs.html" class="btn-glass entries-all-link" data-en="Explore all 192 labs →">瀏覽全部 192 個實驗 →</a>
+      <a href="labs.html" class="btn-glass entries-all-link" data-en="View all 192 →">查看全部 192 站 →</a>
     </div>
     <div class="entry-grid" id="latest-labs">
 <!-- LATEST-BEGIN（工具產生） -->
@@ -237,17 +243,17 @@
   <footer class="site"><span data-en="Astro Ni Lab · a static website — every calculation happens in your browser.">讓倪動手⚡高中全科模擬實驗室・純前端靜態網頁，所有運算都在你的瀏覽器中完成。</span>　<a href="about.html" data-en="About">關於本站</a>　<a href="privacy.html" data-en="Privacy">隱私說明</a><br><span class="ai-egg" data-en="The A and I in Astro Ni: AI helped the teacher build this lab — the experiments are yours to do.">Astro Ni 的 A 和 I：AI 幫老師蓋實驗室，實驗由你親手做。</span></footer>
 </div>
 </div>
-<script src="js/missions/index.js?v=202611290752"></script>
-<script src="js/thumbs.js?v=202611290752"></script>
-<script src="js/home.js?v=202611290752"></script>
-<script src="js/search.js?v=202611290752"></script>
-<script src="js/home-stage.js?v=202611290940"></script>
+<script src="js/missions/index.js?v=202611291025"></script>
+<script src="js/thumbs.js?v=202611291025"></script>
+<script src="js/home.js?v=202611291025"></script>
+<script src="js/search.js?v=202611291025"></script>
+<script src="js/home-stage.js?v=202611291025"></script>
 <script src="vendor/katex/katex.min.js"></script>
 <script src="vendor/katex/contrib/auto-render.min.js"></script>
-<script src="js/math.js?v=202611290752"></script>
-<script src="js/firebase-config.js?v=202611290752"></script>
-<script src="js/stats.js?v=202611290752" data-summary></script>
-<script src="js/comments.js?v=202611290752"></script>
+<script src="js/math.js?v=202611291025"></script>
+<script src="js/firebase-config.js?v=202611291025"></script>
+<script src="js/stats.js?v=202611291025" data-summary></script>
+<script src="js/comments.js?v=202611291025"></script>
 <script>
 (function(){
   const t=(zh,en)=>LabSettings.t(zh,en),id='learn-phy-5-1',by=id=>document.getElementById(id);
@@ -258,13 +264,12 @@
   async function refresh(){
     const turn=++epoch,user=window.LabAccount?.state().user,visited=progress(user?.uid)||progress(null);
     const lab=by('entry-lab-stars'),learn=by('entry-learn-stars');
-    lab.textContent=t('動手做實驗','Hands-on experiments');
+    lab.textContent=t('瀏覽器即開即玩，免登入馬上拖、馬上調','Instant browser labs — drag & adjust right away');
     const n=(window.LAB_LIVE_MODULES||[]).length;
     if(n){const c=by('entry-lab-count');c.textContent=t(n+' 個實驗',n+' labs');}
-    learn.textContent=t('先作答，再看動畫詳解','Answer first, then watch the solution');  // 11/27 5-1 下架：入口不再顯示 5-1 進度
+    learn.textContent=t('先作答，再看動畫詳解','Answer first, then watch the solution');
     if(!user)return;
     try{
-      // readHome shares the exact memoized account read already used by My progress.
       const home=await LabAccount.readHome(user.uid);if(turn!==epoch)return;
       const units=new Set((window.LAB_LEARN_UNITS||[]).map(u=>u.id));
       const labs=new Set(window.LAB_LIVE_MODULES||[]);let a=0,b=0;
@@ -273,7 +278,8 @@
         if(units.has(module))b+=Number(rec.stars)||0;else if(labs.has(module))a+=Number(rec.stars)||0;
       }
       lab.textContent=t('實驗 ★','Lab ★')+a;learn.textContent=t('學習 ★','Learn ★')+b;
-    }catch{/* Local progress remains available offline. */}
+      learn.classList.remove('sr-only-guest');
+    }catch{}
   }
   addEventListener('lab:account',refresh);addEventListener('storage',refresh);addEventListener('pageshow',refresh);
   document.addEventListener('DOMContentLoaded',refresh);
