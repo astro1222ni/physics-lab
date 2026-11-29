@@ -11,8 +11,8 @@
  * - 兩種模式都可以：雙指捏合縮放＋平移、滾輪朝游標所在位置放大、右鍵或 Shift＋左鍵平移、方向鍵平移。
  * - 畫面中心（target）限制在 home 周圍 radius 以內，不會拖到場景外找不回來。
  * - 「＋／－」鈕朝目前畫面中心縮放，給沒有滾輪又不方便捏合的情況。
- * - 「視差」鈕（預設關閉）：點按開啟後（iOS 會同步請求陀螺儀權限），隨手機傾斜在 ±4° 內阻尼平滑微調視角；
- *   錄影模式、prefers-reduced-motion、分頁隱藏或正在手動拖曳時自動停用，不干擾 OrbitControls、不漂移。
+ * - 傾斜微視差（預設關閉）：僅於觸控陀螺儀裝置顯示 44×44 純圖示鍵（窄畫布放不下時自動收起，絕不換成兩排或蓋住圖說）；
+ *   開啟後隨手機傾斜在 ±4° 內阻尼平滑微調視角，拖曳／隱藏／減動／錄影時完整停用監聽與 rAF，關閉後精確回到原位。
  * - 直拿／橫拿自動調鏡頭距離與 FOV：僅在呼叫端明確傳入 responsiveCamera 參數（opt-in）時生效，絕不改動既有頁面預設鏡頭。
  */
 (function () {
@@ -20,6 +20,7 @@
   const KEY = 'lab3dNavMode';
   const STYLE_ID = 'lab-view3d-nav-style';
   const DEG = Math.PI / 180;
+  const TAU = Math.PI * 2;
   const MAX_TILT_RAD = 4 * DEG;      // 視差最大偏角 ±4°
   const FULL_TILT_DEG = 18;          // 手機傾斜 ±18° 即對應滿偏角 ±4°
   const TILT_SMOOTH = 0.12;          // 阻尼平滑係數
@@ -29,16 +30,18 @@
     const s = document.createElement('style');
     s.id = STYLE_ID;
     s.textContent = [
-      '.v3nav{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:calc(100% - 16px);pointer-events:none}',
+      '.v3nav{position:absolute;left:8px;bottom:8px;z-index:3;display:flex;gap:6px;align-items:center;pointer-events:none}',
       '.v3nav>*{pointer-events:auto}',
-      '.v3nav-seg{display:flex;border-radius:12px;overflow:hidden;border:1px solid var(--line,rgba(127,127,127,.35));background:color-mix(in srgb,var(--surface,#fff) 86%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(0,0,0,.18)}',
-      '.v3nav button{min-width:44px;min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--text,#222);font:600 calc(14px * var(--fs,1))/1 system-ui,sans-serif;display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}',
+      '.v3nav [hidden]{display:none!important}',
+      '.v3nav-seg{display:flex;flex:none;border-radius:12px;overflow:hidden;border:1px solid var(--line,rgba(127,127,127,.35));background:color-mix(in srgb,var(--surface,#fff) 86%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 2px 10px rgba(0,0,0,.18)}',
+      '.v3nav button{min-width:44px;min-height:44px;padding:0 10px;border:0;background:transparent;color:var(--text,#222);font:600 calc(14px * var(--fs,1))/1 system-ui,sans-serif;display:flex;align-items:center;gap:6px;cursor:pointer}',
       '.v3nav button+button{border-left:1px solid var(--line,rgba(127,127,127,.35))}',
       '.v3nav button[aria-pressed="true"]{background:var(--accent,#5b8def);color:#fff}',
       '.v3nav button[disabled]{opacity:.45;cursor:not-allowed}',
+      '.v3nav button.v3nav-tilt{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;justify-content:center}',
       '.v3nav svg{width:20px;height:20px;flex:none}',
       '.v3nav-hint{pointer-events:none!important;font:500 calc(12px * var(--fs,1))/1.3 system-ui,sans-serif;color:var(--text,#222);background:color-mix(in srgb,var(--surface,#fff) 80%,transparent);padding:4px 8px;border-radius:8px;max-width:46vw}',
-      '@media (max-width:560px){.v3nav-hint{display:none}.v3nav button{padding:0 8px;gap:4px}}'
+      '@media (max-width:520px){.v3nav-hint{display:none}.v3nav button{padding:0 8px}.v3nav button.v3nav-tilt{padding:0}}'
     ].join('');
     document.head.appendChild(s);
   }
@@ -48,6 +51,19 @@
   const ICON_TILT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10 17.5h4"/><path d="M3 9l2-2 2 2M21 15l-2 2-2-2"/></svg>';
 
   function clampNum(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+  /** 對齊 OrbitControls 方位角夾限邏輯（支援跨越 ±π 的區間） */
+  function clampAzimuth(theta, minAz, maxAz) {
+    if (!isFinite(minAz) || !isFinite(maxAz)) return theta;
+    let lo = minAz, hi = maxAz;
+    if (lo < -Math.PI) lo += TAU; else if (lo > Math.PI) lo -= TAU;
+    if (hi < -Math.PI) hi += TAU; else if (hi > Math.PI) hi -= TAU;
+    let t = theta;
+    while (t < -Math.PI) t += TAU;
+    while (t > Math.PI) t -= TAU;
+    if (lo <= hi) return clampNum(t, lo, hi);
+    return (t > hi && t < lo) ? (Math.abs(t - lo) < Math.abs(t - hi) ? lo : hi) : t;
+  }
 
   /** 由陀螺儀相對傾角（度）與螢幕旋轉角（0/90/-90/180）計算目標球座標視角偏移（弧度，夾在 ±4°） */
   function calcTiltTarget(dBeta, dGamma, screenAngle, maxRad) {
@@ -70,11 +86,9 @@
     const refAspect = cfg.refAspect > 0 ? cfg.refAspect : 1.35;
     const a = aspect > 0.2 ? aspect : refAspect;
     if (a >= 1) {
-      // 橫拿：維持基準距離與視角（極扁螢幕微調距離避免上下切邊）
       const wideScale = a > 2.1 ? Math.min(1.18, a / 2.1) : 1;
       return { distance: baseDist * wideScale, fov: baseFov, isPortrait: false };
     }
-    // 直拿：依寬高比補償距離，並微幅放寬垂直 FOV，兼顧看清關鍵反應區且左右不裁切
     const power = typeof cfg.portraitPower === 'number' ? cfg.portraitPower : 0.58;
     const zoom = typeof cfg.portraitZoom === 'number' ? cfg.portraitZoom : 1;
     const ratio = Math.pow(refAspect / Math.max(0.45, a), power) / Math.max(0.5, zoom);
@@ -85,23 +99,37 @@
     return { distance: distance, fov: fov, isPortrait: true };
   }
 
-  function isBlockedEnv() {
-    if (typeof window === 'undefined') return true;
-    if (window.__LAB_RECORDING) return true;
+  function isBlockedEnv(w) {
+    const win = w || (typeof window !== 'undefined' ? window : null);
+    if (!win) return true;
+    if (win.__LAB_RECORDING) return true;
     try {
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
-      const q = window.location && window.location.search || '';
+      if (win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches) return true;
+      const q = win.location && win.location.search || '';
       if (/[?&](?:record|embed)=1(?:&|$)/.test(q)) return true;
     } catch (e) { /* 忽略 */ }
     return false;
   }
 
-  function getScreenAngle() {
+  function isCoarsePointer(w) {
+    const win = w || (typeof window !== 'undefined' ? window : null);
     try {
-      if (screen && screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
-      if (typeof window.orientation === 'number') return window.orientation;
+      return !!(win && win.matchMedia && win.matchMedia('(pointer: coarse)').matches);
+    } catch (e) { return false; }
+  }
+
+  function getScreenAngle(w) {
+    const win = w || (typeof window !== 'undefined' ? window : null);
+    try {
+      if (typeof screen !== 'undefined' && screen && screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
+      if (win && typeof win.orientation === 'number') return win.orientation;
     } catch (e) { /* 忽略 */ }
     return 0;
+  }
+
+  function rectsOverlap(a, b) {
+    return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 &&
+      a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
   }
 
   function attach(o) {
@@ -119,19 +147,24 @@
     try { if (localStorage.getItem(KEY) === 'pan') mode = 'pan'; } catch (e) { /* 無法讀取就用預設 */ }
     const home = controls.target.clone();
 
-    // 傾斜微視差狀態（預設關閉）
-    const hasOrientationApi = typeof window !== 'undefined' && 'DeviceOrientationEvent' in window;
+    // 生命週期與傾斜微視差狀態（預設關閉；桌面與無陀螺儀裝置不渲染視差鍵）
+    const win = o.window || (typeof window !== 'undefined' ? window : null);
+    const doc = o.document || (typeof document !== 'undefined' ? document : null);
+    const hasOrientationApi = !!(win && 'DeviceOrientationEvent' in win);
+    const showTiltUi = o.tilt === 'always' || (o.tilt !== false && hasOrientationApi && isCoarsePointer(win));
+    let disposed = false;
     let tiltOn = false;
     let baseBeta = null, baseGamma = null;
+    let baseOffset = null, baseSph = null;
     let targetAz = 0, targetPol = 0;
     let curAz = 0, curPol = 0;
-    let appliedAz = 0, appliedPol = 0;
+    let hasTiltMoved = false;
     let rafId = 0;
     let listening = false;
     let userDragging = false;
     let internalChange = false;
 
-    const bar = document.createElement('div');
+    const bar = (doc || document).createElement('div');
     bar.className = 'v3nav';
     bar.innerHTML =
       '<div class="v3nav-seg" role="group" aria-label="' + T('3D 拖曳方式', '3D drag mode') + '">' +
@@ -142,92 +175,163 @@
         '<button type="button" data-z="in" aria-label="' + T('放大', 'Zoom in') + '">＋</button>' +
         '<button type="button" data-z="out" aria-label="' + T('縮小', 'Zoom out') + '">－</button>' +
       '</div>' +
-      (o.tilt === false ? '' :
-        '<div class="v3nav-seg" role="group" aria-label="' + T('傾斜微視差', 'Tilt parallax') + '">' +
-          '<button type="button" data-tilt="toggle" aria-pressed="false">' + ICON_TILT + '<span class="v3nav-lbl">' + T('視差', 'Tilt') + '</span></button>' +
-        '</div>') +
+      (showTiltUi
+        ? '<div class="v3nav-seg" data-seg="tilt" role="group" aria-label="' + T('傾斜微視差', 'Tilt parallax') + '">' +
+            '<button type="button" class="v3nav-tilt" data-tilt="toggle" aria-pressed="false">' + ICON_TILT + '</button>' +
+          '</div>'
+        : '') +
       '<span class="v3nav-hint"></span>';
     host.appendChild(bar);
     const hint = bar.querySelector('.v3nav-hint');
     const tiltBtn = bar.querySelector('[data-tilt="toggle"]');
     const segDrag = bar.querySelectorAll('.v3nav-seg')[0];
     const segZoom = bar.querySelectorAll('.v3nav-seg')[1];
-    const segTilt = bar.querySelectorAll('.v3nav-seg')[2];
+    const segTilt = bar.querySelector('[data-seg="tilt"]');
 
-    function applyTiltDelta(dAz, dPol) {
-      if (Math.abs(dAz) < 1e-6 && Math.abs(dPol) < 1e-6) return;
+    const reqFrame = (win && win.requestAnimationFrame) ? win.requestAnimationFrame.bind(win) : requestAnimationFrame;
+    const cancelFrame = (win && win.cancelAnimationFrame) ? win.cancelAnimationFrame.bind(win) : cancelAnimationFrame;
+
+    /** 檢查顯示 44×44 純圖示視差鍵是否會造成換行、超出畫布或撞到原有圖說；空間不足時自動隱藏 */
+    function fitTiltSlot() {
+      if (!segTilt || o.tilt === 'always') return;
+      if (!host || typeof host.getBoundingClientRect !== 'function') return;
+      segTilt.hidden = true;
+      const hostRect = host.getBoundingClientRect();
+      if (!(hostRect.width > 0 && hostRect.height > 0)) return;
+      const baseBar = bar.getBoundingClientRect();
+      const baseHint = hint ? hint.getBoundingClientRect() : { width: 0, height: 0, right: 0 };
+
+      // 收集 host 內其他可見圖說元素（避免往右延伸撞上右下角 .br 圖說）
+      const hudRects = [];
+      if (host.querySelectorAll) {
+        const nodes = host.querySelectorAll('[class*="hud"] span, [class*="hud"] p, figcaption, .caption');
+        for (let i = 0; i < nodes.length; i++) {
+          if (bar.contains(nodes[i])) continue;
+          const r = nodes[i].getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) hudRects.push(r);
+        }
+      }
+      const baseCollisions = hudRects.filter(function (r) {
+        return rectsOverlap(baseBar, r) || (baseHint.width > 0 && rectsOverlap(baseHint, r));
+      }).length;
+
+      segTilt.hidden = false;
+      const newBar = bar.getBoundingClientRect();
+      const tiltRect = segTilt.getBoundingClientRect();
+      const newHint = hint ? hint.getBoundingClientRect() : { width: 0, height: 0, right: 0 };
+      const maxRight = Math.max(newBar.right, tiltRect.right, newHint.width > 0 ? newHint.right : 0);
+      const newCollisions = hudRects.filter(function (r) {
+        return rectsOverlap(newBar, r) || rectsOverlap(tiltRect, r) || (newHint.width > 0 && rectsOverlap(newHint, r));
+      }).length;
+
+      const wrappedBar = newBar.height > baseBar.height + 2 || Math.abs(tiltRect.top - baseBar.top) > 6;
+      const wrappedHint = baseHint.height > 0 && newHint.height > baseHint.height + 2;
+      const overflowRight = maxRight > hostRect.right - 6;
+      const hitHud = newCollisions > baseCollisions;
+
+      if (wrappedBar || wrappedHint || overflowRight || hitHud) {
+        segTilt.hidden = true;
+      }
+    }
+
+    function captureBasePose() {
       const cam = controls.object;
-      const off = cam.position.clone().sub(controls.target);
-      const sph = new THREE.Spherical().setFromVector3(off);
-      sph.theta += dAz;
-      const minP = Math.max(0.04, (controls.minPolarAngle || 0) + 0.02);
-      const maxP = Math.min(Math.PI - 0.04, (controls.maxPolarAngle || Math.PI) - 0.02);
-      sph.phi = clampNum(sph.phi + dPol, minP, maxP);
-      off.setFromSpherical(sph);
+      baseOffset = cam.position.clone().sub(controls.target);
+      baseSph = new THREE.Spherical().setFromVector3(baseOffset);
+      hasTiltMoved = false;
+    }
+
+    function applyPoseFromBase(az, pol) {
+      if (!baseSph) captureBasePose();
+      const cam = controls.object;
+      const curDist = cam.position.distanceTo(controls.target);
+      const r = Math.abs(curDist - baseSph.radius) > 1e-7 ? curDist : baseSph.radius;
+      const minP = Math.max(1e-6, typeof controls.minPolarAngle === 'number' ? controls.minPolarAngle : 0);
+      const maxP = Math.min(Math.PI - 1e-6, typeof controls.maxPolarAngle === 'number' ? controls.maxPolarAngle : Math.PI);
+      const sph = new THREE.Spherical(
+        r,
+        clampNum(baseSph.phi + pol, minP, maxP),
+        clampAzimuth(baseSph.theta + az, controls.minAzimuthAngle, controls.maxAzimuthAngle)
+      );
+      const off = new THREE.Vector3().setFromSpherical(sph);
       internalChange = true;
       cam.position.copy(controls.target).add(off);
       cam.lookAt(controls.target);
       try { controls.dispatchEvent({ type: 'change' }); } catch (e) { /* 忽略 */ }
       internalChange = false;
+      hasTiltMoved = true;
     }
 
     function unwindAppliedTilt() {
-      if (appliedAz !== 0 || appliedPol !== 0) {
-        applyTiltDelta(-appliedAz, -appliedPol);
-        appliedAz = 0; appliedPol = 0;
+      if (baseOffset && hasTiltMoved) {
+        const cam = controls.object;
+        const curDist = cam.position.distanceTo(controls.target);
+        const restored = Math.abs(curDist - baseOffset.length()) > 1e-7
+          ? baseOffset.clone().setLength(curDist)
+          : baseOffset.clone();
+        internalChange = true;
+        cam.position.copy(controls.target).add(restored);
+        cam.lookAt(controls.target);
+        try { controls.dispatchEvent({ type: 'change' }); } catch (e) { /* 忽略 */ }
+        internalChange = false;
       }
+      baseOffset = null; baseSph = null; hasTiltMoved = false;
       curAz = 0; curPol = 0; targetAz = 0; targetPol = 0;
       baseBeta = null; baseGamma = null;
     }
 
-    function onDeviceOrientation(ev) {
-      if (!tiltOn || isBlockedEnv() || document.hidden) return;
-      if (ev == null || typeof ev.beta !== 'number' || typeof ev.gamma !== 'number') return;
-      if (baseBeta === null || baseGamma === null) {
-        baseBeta = ev.beta;
-        baseGamma = ev.gamma;
-      }
-      const t = calcTiltTarget(ev.beta - baseBeta, ev.gamma - baseGamma, getScreenAngle(), MAX_TILT_RAD);
-      targetAz = t.az;
-      targetPol = t.pol;
-    }
-
     function stopTiltLoop() {
-      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-      if (listening) {
-        window.removeEventListener('deviceorientation', onDeviceOrientation);
+      if (rafId) { cancelFrame(rafId); rafId = 0; }
+      if (listening && win) {
+        win.removeEventListener('deviceorientation', onDeviceOrientation);
         listening = false;
       }
     }
 
     function tickTilt() {
       rafId = 0;
-      if (!tiltOn || document.hidden || isBlockedEnv()) return;
-      if (!userDragging) {
-        curAz += (targetAz - curAz) * TILT_SMOOTH;
-        curPol += (targetPol - curPol) * TILT_SMOOTH;
-        const dAz = curAz - appliedAz;
-        const dPol = curPol - appliedPol;
-        if (Math.abs(dAz) > 1e-5 || Math.abs(dPol) > 1e-5) {
-          applyTiltDelta(dAz, dPol);
-          appliedAz = curAz;
-          appliedPol = curPol;
-        }
+      if (disposed || !tiltOn || userDragging || (doc && doc.hidden) || isBlockedEnv(win)) return;
+      curAz += (targetAz - curAz) * TILT_SMOOTH;
+      curPol += (targetPol - curPol) * TILT_SMOOTH;
+      applyPoseFromBase(curAz, curPol);
+      if (Math.abs(targetAz - curAz) > 1e-5 || Math.abs(targetPol - curPol) > 1e-5) {
+        rafId = reqFrame(tickTilt);
       }
-      rafId = requestAnimationFrame(tickTilt);
+    }
+
+    function scheduleTiltTick() {
+      if (disposed || !tiltOn || userDragging || (doc && doc.hidden) || isBlockedEnv(win)) return;
+      if (!rafId) rafId = reqFrame(tickTilt);
+    }
+
+    function onDeviceOrientation(ev) {
+      if (disposed || !tiltOn || userDragging || (doc && doc.hidden) || isBlockedEnv(win)) return;
+      if (ev == null || typeof ev.beta !== 'number' || typeof ev.gamma !== 'number') return;
+      if (baseBeta === null || baseGamma === null) {
+        baseBeta = ev.beta;
+        baseGamma = ev.gamma;
+      }
+      const t = calcTiltTarget(ev.beta - baseBeta, ev.gamma - baseGamma, getScreenAngle(win), MAX_TILT_RAD);
+      targetAz = t.az;
+      targetPol = t.pol;
+      if (Math.abs(targetAz - curAz) > 1e-5 || Math.abs(targetPol - curPol) > 1e-5) {
+        scheduleTiltTick();
+      }
     }
 
     function startTiltLoop() {
-      if (!tiltOn || !hasOrientationApi || isBlockedEnv() || document.hidden) return;
+      if (disposed || !tiltOn || userDragging || !hasOrientationApi || isBlockedEnv(win) || (doc && doc.hidden)) return;
       baseBeta = null; baseGamma = null;
-      if (!listening) {
-        window.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
+      curAz = 0; curPol = 0; targetAz = 0; targetPol = 0;
+      captureBasePose();
+      if (!listening && win) {
+        win.addEventListener('deviceorientation', onDeviceOrientation, { passive: true });
         listening = true;
       }
-      if (!rafId) rafId = requestAnimationFrame(tickTilt);
     }
 
     function apply() {
+      if (disposed) return;
       const pan = mode === 'pan';
       controls.mouseButtons.LEFT = pan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
       controls.mouseButtons.RIGHT = pan ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
@@ -250,12 +354,10 @@
       if (zIn) zIn.setAttribute('aria-label', T('放大', 'Zoom in'));
       if (zOut) zOut.setAttribute('aria-label', T('縮小', 'Zoom out'));
       if (tiltBtn) {
-        const blocked = !hasOrientationApi || isBlockedEnv();
+        const blocked = !hasOrientationApi || isBlockedEnv(win);
         if (blocked && tiltOn) { tiltOn = false; stopTiltLoop(); unwindAppliedTilt(); }
         tiltBtn.disabled = blocked;
         tiltBtn.setAttribute('aria-pressed', String(tiltOn));
-        const lbl = tiltBtn.querySelector('.v3nav-lbl');
-        if (lbl) lbl.textContent = T('視差', 'Tilt');
         const desc = blocked
           ? T('傾斜微視差（目前裝置或減動設定不適用）', 'Tilt parallax (unavailable on this device or reduced motion)')
           : tiltOn
@@ -268,21 +370,25 @@
         ? T('拖曳＝上下左右平移・雙指或滾輪＝朝該處放大', 'Drag to pan · pinch or scroll to zoom there')
         : T('拖曳＝旋轉・雙指或滾輪＝朝該處放大', 'Drag to rotate · pinch or scroll to zoom there');
       if (o.canvas) o.canvas.style.cursor = pan ? 'move' : '';
+      fitTiltSlot();
     }
 
     function setTilt(next) {
-      if (!next || !hasOrientationApi || isBlockedEnv()) {
+      if (disposed) return Promise.resolve(false);
+      if (!next || !hasOrientationApi || isBlockedEnv(win)) {
         tiltOn = false;
         stopTiltLoop();
         unwindAppliedTilt();
         apply();
         return Promise.resolve(false);
       }
-      // iOS 13+ 必須在使用者點擊手勢內同步呼叫 requestPermission
-      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const DevOri = win && win.DeviceOrientationEvent;
+      // iOS 13+ 必須在使用者點擊手勢內同步呼叫 requestPermission；回呼時若已 dispose 則立即放棄，不重掛監聽
+      if (DevOri && typeof DevOri.requestPermission === 'function') {
         try {
-          return DeviceOrientationEvent.requestPermission().then(function (res) {
-            if (res === 'granted') {
+          return DevOri.requestPermission().then(function (res) {
+            if (disposed) return false;
+            if (res === 'granted' && !isBlockedEnv(win)) {
               tiltOn = true;
               startTiltLoop();
               apply();
@@ -292,13 +398,13 @@
             apply();
             return false;
           }).catch(function () {
+            if (disposed) return false;
             tiltOn = false;
             apply();
             return false;
           });
         } catch (e) {
-          tiltOn = false;
-          apply();
+          if (!disposed) { tiltOn = false; apply(); }
           return Promise.resolve(false);
         }
       }
@@ -321,38 +427,56 @@
         const cam = controls.object;
         const off = cam.position.clone().sub(controls.target);
         const d = Math.min(controls.maxDistance, Math.max(controls.minDistance, off.length() * k));
+        internalChange = true;
         cam.position.copy(controls.target).add(off.setLength(d));
         controls.update();
+        internalChange = false;
+        if (baseOffset && baseSph) {
+          baseOffset.setLength(d);
+          baseSph.radius = d;
+        }
       });
     });
     if (tiltBtn) {
       tiltBtn.addEventListener('click', function () { setTilt(!tiltOn); });
     }
 
-    function onCtrlStart() { userDragging = true; }
-    function onCtrlEnd() { userDragging = false; baseBeta = null; baseGamma = null; }
+    // 拖曳期間完整停止視差監聽與 rAF，放開後以新視角重新建立基準並恢復
+    function onCtrlStart() {
+      userDragging = true;
+      stopTiltLoop();
+      baseOffset = null; baseSph = null; hasTiltMoved = false;
+      curAz = 0; curPol = 0; targetAz = 0; targetPol = 0;
+      baseBeta = null; baseGamma = null;
+    }
+    function onCtrlEnd() {
+      userDragging = false;
+      baseBeta = null; baseGamma = null;
+      if (tiltOn && !disposed) startTiltLoop();
+    }
     controls.addEventListener('start', onCtrlStart);
     controls.addEventListener('end', onCtrlEnd);
 
     function onVisChange() {
-      if (document.hidden) { stopTiltLoop(); unwindAppliedTilt(); }
+      if (disposed) return;
+      if (doc && doc.hidden) { stopTiltLoop(); unwindAppliedTilt(); }
       else if (tiltOn) startTiltLoop();
     }
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisChange);
+    if (doc && doc.addEventListener) doc.addEventListener('visibilitychange', onVisChange);
 
     let reducedMq = null;
-    function onReducedChange() { if (isBlockedEnv() && tiltOn) setTilt(false); else apply(); }
+    function onReducedChange() { if (disposed) return; if (isBlockedEnv(win) && tiltOn) setTilt(false); else apply(); }
     try {
-      if (window.matchMedia) {
-        reducedMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+      if (win && win.matchMedia) {
+        reducedMq = win.matchMedia('(prefers-reduced-motion: reduce)');
         if (reducedMq.addEventListener) reducedMq.addEventListener('change', onReducedChange);
       }
     } catch (e) { /* 忽略 */ }
 
-    // 選配（opt-in）直拿／橫拿相機距離與 FOV 自適應：未傳 responsiveCamera 時完全不介入
-    let respObserver = null, onWinResize = null;
+    // 選配（opt-in）直拿／橫拿相機距離與 FOV 自適應：未傳 responsiveCamera 時完全不介入鏡頭
+    let layoutObserver = null, onWinResize = null;
     function fitResponsive() {
-      if (!o.responsiveCamera || userDragging) return;
+      if (!o.responsiveCamera || userDragging || disposed) return;
       const rect = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
       const w = rect && rect.width || host.clientWidth || 0;
       const h = rect && rect.height || host.clientHeight || 0;
@@ -373,21 +497,26 @@
       }
       home.copy(controls.target);
     }
-    if (o.responsiveCamera) {
-      fitResponsive();
+    function onHostResize() {
+      if (disposed) return;
+      if (o.responsiveCamera) fitResponsive();
+      if (segTilt) fitTiltSlot();
+    }
+    if (o.responsiveCamera || segTilt) {
+      if (o.responsiveCamera) fitResponsive();
       if (typeof ResizeObserver !== 'undefined') {
-        respObserver = new ResizeObserver(fitResponsive);
-        respObserver.observe(host);
-      } else if (typeof window !== 'undefined') {
-        onWinResize = fitResponsive;
-        window.addEventListener('resize', onWinResize);
+        layoutObserver = new ResizeObserver(onHostResize);
+        layoutObserver.observe(host);
+      } else if (win && win.addEventListener) {
+        onWinResize = onHostResize;
+        win.addEventListener('resize', onWinResize);
       }
     }
 
     // 畫面中心不可離開場景太遠
     let clamping = false;
     function clamp() {
-      if (clamping || internalChange) return;
+      if (clamping || internalChange || disposed) return;
       const d = controls.target.clone().sub(home);
       const len = d.length();
       if (len <= radius) return;
@@ -410,21 +539,28 @@
       fitResponsive: fitResponsive,
       relabel: apply,
       dispose: function () {
+        disposed = true;
+        tiltOn = false;
         stopTiltLoop();
         unwindAppliedTilt();
         controls.removeEventListener('change', clamp);
         controls.removeEventListener('start', onCtrlStart);
         controls.removeEventListener('end', onCtrlEnd);
-        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisChange);
+        if (doc && doc.removeEventListener) doc.removeEventListener('visibilitychange', onVisChange);
         if (reducedMq && reducedMq.removeEventListener) reducedMq.removeEventListener('change', onReducedChange);
-        if (respObserver) respObserver.disconnect();
-        if (onWinResize) window.removeEventListener('resize', onWinResize);
+        if (layoutObserver) layoutObserver.disconnect();
+        if (onWinResize && win && win.removeEventListener) win.removeEventListener('resize', onWinResize);
         bar.remove();
       }
     };
   }
 
-  const api = { attach: attach, _calcTiltTarget: calcTiltTarget, _calcResponsiveCam: calcResponsiveCam };
+  const api = {
+    attach: attach,
+    _calcTiltTarget: calcTiltTarget,
+    _calcResponsiveCam: calcResponsiveCam,
+    _clampAzimuth: clampAzimuth
+  };
   if (typeof window !== 'undefined') window.LabView3DNav = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

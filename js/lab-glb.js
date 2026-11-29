@@ -6,9 +6,10 @@
  *    首頁與 2D 頁面零額外下載負擔，且不需額外 .wasm 檔。
  * 2. 無縫退路（Zero-crash fallback）：當 ?glb=0、省流／省電模式（saveData）、不支援 WebAssembly、
  *    離線／404／逾時或模型解析失敗時，一律捕捉錯誤並呼叫 fallback(reason) 回傳原有程式幾何體，零白屏、零 pageerror。
- * 3. 版本號防快取：自動讀取頁面既有 ?v= 版本號附加到 .glb 與載入器網址後，避開 GitHub Pages 快取。
- * 4. 直拿／橫拿 3D 鏡頭自適應採明確呼叫（opt-in），不影響全站既有 3D 頁面預設取景。
- * 5. 共用一鍵「爆炸拆解／組回」動畫狀態機：支援中途反向平順折返與 prefers-reduced-motion 瞬時／淡入淡出模式。
+ * 3. 逾時真實取消請求：透過 AbortController 在逾時瞬間中止底層 fetch 與回應串流，不在退回幾何體後繼續背景下載。
+ * 4. 版本號防快取：自動讀取頁面既有 ?v= 版本號附加到 .glb 與載入器網址後，避開 GitHub Pages 快取。
+ * 5. 直拿／橫拿 3D 鏡頭自適應採明確呼叫（opt-in），不影響全站既有 3D 頁面預設取景。
+ * 6. 共用一鍵「爆炸拆解／組回」動畫狀態機：支援中途反向平順折返與 prefers-reduced-motion 瞬時／淡入淡出模式。
  */
 (function () {
   'use strict';
@@ -120,13 +121,33 @@
     return scene.clone(true);
   }
 
+  function disposeTreeResources(root) {
+    if (!root || typeof root.traverse !== 'function') return;
+    root.traverse(function (node) {
+      if (node.geometry && typeof node.geometry.dispose === 'function') node.geometry.dispose();
+      const mats = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        if (!m) continue;
+        if (m.map && typeof m.map.dispose === 'function') m.map.dispose();
+        if (typeof m.dispose === 'function') m.dispose();
+      }
+    });
+  }
+
+  function extractBasePath(url) {
+    const clean = String(url || '').split(/[?#]/)[0];
+    const idx = clean.lastIndexOf('/');
+    return idx >= 0 ? clean.slice(0, idx + 1) : '';
+  }
+
   function runFallback(fallback, reason) {
     const node = typeof fallback === 'function' ? fallback(reason) : null;
     return { scene: node, animations: [], isFallback: true, reason: reason || 'fallback' };
   }
 
   /**
-   * 載入壓縮 .glb 模型；若遇到任何環境限制、逾時或錯誤，自動無縫退回 fallback 程式幾何體。
+   * 載入壓縮 .glb 模型；若遇到任何環境限制、逾時或錯誤，立即中止底層請求並無縫退回 fallback 程式幾何體。
    * @param {Object} opts - { url, fallback, timeoutMs, renderer, castShadow, receiveShadow, ver, noCache, loader }
    * @returns {Promise<{scene: any, animations: Array, isFallback: boolean, reason: string}>}
    */
@@ -144,38 +165,75 @@
     }
 
     const timeoutMs = o.timeoutMs > 0 ? o.timeoutMs : 8000;
-    return ensureLoader(o).then(function (loader) {
-      return new Promise(function (resolve, reject) {
-        let settled = false;
-        const timer = setTimeout(function () {
-          if (settled) return;
-          settled = true;
-          reject(new Error('glb-timeout'));
-        }, timeoutMs);
-        try {
-          loader.load(
-            fullUrl,
-            function (gltf) {
-              if (settled) return;
-              settled = true;
-              clearTimeout(timer);
-              if (!gltf || !gltf.scene) { reject(new Error('empty-gltf-scene')); return; }
-              if (!o.noCache) modelCache.set(fullUrl, { scene: gltf.scene, animations: gltf.animations || [] });
-              const outScene = applySceneProps(cloneGltfScene(gltf.scene), o);
-              resolve({ scene: outScene, animations: (gltf.animations || []).slice(), isFallback: false, reason: '' });
-            },
-            undefined,
-            function (err) {
-              if (settled) return;
-              settled = true;
-              clearTimeout(timer);
-              reject(err || new Error('glb-load-error'));
-            }
-          );
-        } catch (err) {
-          if (!settled) { settled = true; clearTimeout(timer); reject(err); }
+    const AbortCtor = o.AbortController || (typeof AbortController !== 'undefined' ? AbortController : null);
+    const controller = AbortCtor ? new AbortCtor() : null;
+    const fetchFn = o.fetch || (typeof fetch === 'function' ? fetch : null);
+
+    return new Promise(function (resolve, reject) {
+      let settled = false;
+      let activeLoader = null;
+      const timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        if (controller) {
+          try { controller.abort(); } catch (e) { /* 忽略 */ }
         }
-      });
+        if (activeLoader && typeof activeLoader.abort === 'function') {
+          try { activeLoader.abort(); } catch (e) { /* 忽略 */ }
+        }
+        reject(new Error('glb-timeout'));
+      }, timeoutMs);
+
+      function finishOk(gltf) {
+        if (settled) {
+          if (gltf && gltf.scene) disposeTreeResources(gltf.scene);
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        if (!gltf || !gltf.scene) { reject(new Error('empty-gltf-scene')); return; }
+        if (!o.noCache) modelCache.set(fullUrl, { scene: gltf.scene, animations: gltf.animations || [] });
+        const outScene = applySceneProps(cloneGltfScene(gltf.scene), o);
+        resolve({ scene: outScene, animations: (gltf.animations || []).slice(), isFallback: false, reason: '' });
+      }
+
+      function finishErr(err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(err || new Error('glb-load-error'));
+      }
+
+      ensureLoader(o).then(function (loader) {
+        if (settled) return;
+        activeLoader = loader;
+        // 優先使用可受 AbortController 真實中斷的 fetch + loader.parse 管線
+        if (fetchFn && loader && typeof loader.parse === 'function') {
+          const fetchOpts = {};
+          if (controller) fetchOpts.signal = controller.signal;
+          if (loader.withCredentials) fetchOpts.credentials = 'include';
+          fetchFn(fullUrl, fetchOpts).then(function (res) {
+            if (settled) return null;
+            if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 0));
+            return res.arrayBuffer();
+          }).then(function (buf) {
+            if (settled || !buf) return;
+            const resPath = loader.resourcePath || loader.path || extractBasePath(fullUrl);
+            try {
+              loader.parse(buf, resPath, finishOk, finishErr);
+            } catch (err) {
+              finishErr(err);
+            }
+          }).catch(finishErr);
+          return;
+        }
+        // 相容未實作 parse 的自訂測試 loader
+        try {
+          loader.load(fullUrl, finishOk, undefined, finishErr);
+        } catch (err) {
+          finishErr(err);
+        }
+      }).catch(finishErr);
     }).catch(function (err) {
       const msg = err && err.message ? String(err.message) : 'load-failed';
       return runFallback(o.fallback, msg);
