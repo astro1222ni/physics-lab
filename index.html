@@ -38,21 +38,26 @@
 <script>try{if(localStorage.getItem('labHomeSignedIn')==='1')document.documentElement.dataset.homeMember='1';if(Object.keys(JSON.parse(localStorage.getItem('labHist')||'{}')).length)document.documentElement.dataset.homeHistory='1';}catch(e){}</script>
 </head>
 <body data-en-ready class="home-page" data-home-v2><div class="wrap">
+<div class="aurora" aria-hidden="true"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
+<div class="keynote-beam" aria-hidden="true"></div>
+<canvas id="bg-canvas" aria-hidden="true"></canvas>
+
 <header class="top home-top">
   <div class="home-nav-in">
-    <div class="brand-row">
-      <span class="ni-tile ni-sheen" role="img" aria-label="元素週期表的鎳：原子序 28、符號 Ni，也是倪" data-en-aria-label="Nickel on the periodic table: atomic number 28, symbol Ni"><span class="ni-z" aria-hidden="true">28</span><span class="ni-sym" aria-hidden="true">Ni</span><span class="ni-zh" aria-hidden="true"></span></span>
+    <a href="index.html" class="brand-row home-brand-link">
+      <span class="ni-tile ni-medal" role="img" aria-label="元素週期表的鎳：原子序 28、符號 Ni，也是倪" data-en-aria-label="Nickel on the periodic table: atomic number 28, symbol Ni"><span class="ni-zh" aria-hidden="true"></span><span class="ni-z" aria-hidden="true">28</span><span class="ni-sym" aria-hidden="true">Ni</span></span>
       <div class="brand-text">
         <p class="eyebrow brand-ai" title="Astro Ni 的 A 和 I" data-en-title="The A and I in Astro Ni"><span class="ai">A</span>stro N<span class="ai">i</span> Lab</p>
-        <p class="brand-sub" data-en="Hands-on High-School Labs">讓倪動手⚡全科模擬實驗室</p>
+        <p class="brand-sub" data-en="Hands-on High-School Labs">讓倪動手⚡高中全科模擬實驗室</p>
       </div>
-    </div>
+    </a>
+    <nav class="seg-nav" aria-label="主要導覽" data-en-aria-label="Main navigation">
+      <a href="#home-hero-root" class="on" data-en="Stage">首頁舞台</a>
+      <a href="labs.html" data-en="Simulation Lab">全科實驗室</a>
+      <a href="learn.html?view=exam" data-en="Exam Solutions">大考題解</a>
+      <a href="#latest-title" data-en="Just Added">最新上架</a>
+    </nav>
     <div class="home-nav-actions">
-      <button type="button" id="nav-search-jump" class="btn-glass nav-search-btn" aria-label="搜尋全科實驗" data-en-aria-label="Search all labs">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <span data-en="Search">搜尋</span>
-        <kbd aria-hidden="true">/</kbd>
-      </button>
       <a class="site-qr btn-glass" href="https://lab.astroni.org/" data-url="https://lab.astroni.org/" aria-label="本站網址的 QR code，點一下放大投影" data-en-aria-label="QR code for this site — tap to enlarge for projection" title="放大投影 QR" data-en-title="Enlarge QR for projection">
         <svg class="qr-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7M20 20h1"/></svg>
         <span class="site-qr-label" data-en="QR">投影 QR</span>
@@ -60,202 +65,155 @@
     </div>
   </div>
 </header>
-<main>
-<section class="home-hero" aria-label="發表會主舞台與入口" data-en-aria-label="Showcase stage and main entries">
-  <div class="hero-ambient" aria-hidden="true">
-    <div class="hero-spotlight"></div>
-    <div class="hero-orb hero-orb-a"></div>
-    <div class="hero-orb hero-orb-b"></div>
+
+<main class="stage-main">
+<section id="home-hero-root" class="home-hero-sec" aria-label="發表會主舞台與入口" data-en-aria-label="Showcase stage and main entries">
+  <div id="home-telemetry" class="tele-pill" aria-live="polite">
+    <span class="pulse-dot" aria-hidden="true"></span>
+    <span id="tel-live-text" class="mono" data-en="Always open · No install">全天候開放・免安裝</span>
+    <span class="tel-sep" aria-hidden="true">|</span>
+    <span id="tel-labs-meta" class="mono" data-en="17 subjects · 192 labs">17 科 · 192 個實驗</span>
+    <span class="tel-sep tel-hide-sm" aria-hidden="true">|</span>
+    <span id="tel-exams-meta" class="mono tel-hide-sm" data-en="40 animated GSAT solutions">40 題學測動畫詳解</span>
   </div>
-  <div class="home-shell">
-    <div class="hero-grid">
-      <div class="hero-copy">
-        <div id="home-telemetry" class="telemetry-pill" aria-live="polite">
-          <span class="tel-dot" aria-hidden="true"></span>
-          <span id="tel-live-text" data-en="Always open · No install">全天候開放・免安裝</span>
-          <span class="tel-sep" aria-hidden="true">｜</span>
-          <span id="tel-labs-meta" class="tel-meta" data-en="17 subjects · 192 labs">17 科・192 個實驗</span>
-          <span class="tel-sep tel-hide-sm" aria-hidden="true">｜</span>
-          <span id="tel-exams-meta" class="tel-meta tel-hide-sm" data-en="40 animated GSAT solutions">40 題學測動畫詳解</span>
-        </div>
-        <h1 class="hero-headline"><span class="hero-line" data-en="Learn by doing.">動手，才真的懂。</span></h1>
-        <p class="home-intro" data-en="Drag, adjust and watch real physics move — and master GSAT exam questions with interactive animated solutions.">拖一下、調一下，看它怎麼動；考前，用動畫把學測題看懂。</p>
-        <div class="stage-switcher" role="group" aria-label="切換展示實驗" data-en-aria-label="Switch showcased experiment">
-          <button type="button" class="stage-tab is-active" data-slide="0" aria-pressed="true" data-en="GSAT Q25 Slit">114-25 雙狹縫</button>
-          <button type="button" class="stage-tab" data-slide="1" aria-pressed="false" data-en="Kepler Orbit">克卜勒軌道</button>
-          <button type="button" class="stage-tab" data-slide="2" aria-pressed="false" data-en="Votes to Seats">選票變席次</button>
-          <button type="button" class="stage-tab" data-slide="3" aria-pressed="false" data-en="60-Year Gears">干支齒輪</button>
-          <button type="button" id="stage-pause" class="stage-pause" aria-pressed="false" aria-label="暫停自動播放展示" data-en-aria-label="Pause showcase autoplay">❚❚</button>
-        </div>
+
+  <div class="hero-grid">
+    <div class="hero-left">
+      <div class="hero-copy-block">
+        <h1 class="hero-h1" data-en-html="Turn textbooks into <span class='grad'>a living universe</span>">把課本變成<span class="grad">會動的宇宙</span></h1>
+        <p class="home-intro" data-en="Drag charges, shift laser wavelengths right here, or jump straight into all 17 subjects and animated GSAT exam solutions.">滑鼠移過卡片感受立體景深，直接在右側拉動波長滑桿體驗即時物理，或一鍵進全科實驗室與歷屆大考題解。</p>
       </div>
 
-      <div class="hero-stage-col">
-        <div id="hero-stage" class="stage-viewport" data-tilt>
-          <div class="stage-bezel" aria-hidden="true"></div>
-          <canvas id="stage-canvas" aria-hidden="true"></canvas>
-          <div id="stage-thumb-layer" class="stage-thumb-layer" aria-hidden="true">
-            <img class="module-thumb stage-thumb" data-slide="2" data-thumb="election-seats" src="img/thumbs/election-seats-hant-dark.webp" alt="" width="720" height="405">
-            <img class="module-thumb stage-thumb" data-slide="3" data-thumb="sexagenary-cycle" src="img/thumbs/sexagenary-cycle-hant-dark.webp" alt="" width="720" height="405">
-          </div>
-          <div class="stage-glare" aria-hidden="true"></div>
-          <div class="stage-top-bar">
-            <span id="stage-kicker" class="stage-kicker" data-en="2025 GSAT Q25 · Simulation">114 學測第 25 題・模擬</span>
-            <span id="stage-sim-badge" class="stage-sim-badge" data-en="Simulation">模擬</span>
-          </div>
-          <a id="stage-now-link" class="stage-now-link" href="exam-114.html?q=25" data-en="Viewing: 2025 GSAT Q25 →">正在看：114 學測第 25 題 →</a>
-          <div class="stage-progress-track" aria-hidden="true"><span id="stage-progress"></span></div>
+      <div class="search home-search" role="search">
+        <label data-en="What will you try? Search all subjects" for="q" class="sr-only">想試什麼？搜尋全科實驗</label>
+        <div class="search-3d search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="q" type="search" placeholder="搜尋 192 個實驗或關鍵字（按 / 快速搜尋）…" data-en-placeholder="Search 192 labs or keywords (press / to focus)…" autocomplete="off" aria-controls="search-results" aria-describedby="search-status">
+          <button type="button" class="hot-chip hide-m" data-sim-pick="slit" data-en="#DoubleSlit">#雙狹縫</button>
+          <button type="button" class="hot-chip hide-m" data-sim-pick="kepler" data-en="#Kepler">#克卜勒</button>
         </div>
-        <div class="stage-reflection" aria-hidden="true">
-          <canvas id="stage-refl"></canvas>
-          <img class="stage-refl-img" data-slide="2" data-thumb="election-seats" src="img/thumbs/election-seats-hant-dark.webp" alt="">
-          <img class="stage-refl-img" data-slide="3" data-thumb="sexagenary-cycle" src="img/thumbs/sexagenary-cycle-hant-dark.webp" alt="">
+        <p id="search-status" class="search-status" aria-live="polite"></p>
+        <ul id="search-results" class="search-results" hidden></ul>
+      </div>
+
+      <nav class="home-learn-entries entries-stack" aria-label="學習入口" data-en-aria-label="Learning paths">
+        <a href="labs.html" id="entry-labs" class="slab-3d tilt door-labs">
+          <div class="entry-flex">
+            <div class="z-mid door-text-col">
+              <div class="entry-kicker" data-en="SIMULATION LAB · ALL 17 SUBJECTS">SIMULATION LAB · 17 科全領域</div>
+              <strong class="entry-title">
+                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 6h16m-13 0v13L8 37q-2 5 4 5h24q6 0 4-5L29 19V6M15 28h18"/><path d="M21 34h1m5 3h1"/></svg>
+                <span class="entry-name" data-en="Simulation Lab"><span>全科模擬</span><span>實驗室</span></span>
+              </strong>
+              <div class="door-meta">
+                <span id="entry-lab-count" data-en="192 labs">192 個實驗</span>
+                <small id="entry-lab-stars" data-en="Hands-on experiments">動手做實驗</small>
+              </div>
+              <div class="door-btn-row">
+                <span class="entry-go btn-hero z-hi" aria-hidden="true" data-en="Enter 17-Subject Lab →">進入 17 科實驗室 →</span>
+              </div>
+            </div>
+            <img class="module-thumb float-thumb z-hi" data-thumb="slit-interference" src="img/thumbs/slit-interference-hant-dark.webp" alt="" width="240" height="150">
+          </div>
+        </a>
+
+        <div class="entry-exam slab-3d slab-exam tilt door-exam">
+          <a href="learn.html?view=exam" id="entry-learn">
+            <div class="entry-flex">
+              <div class="z-mid door-text-col">
+                <div class="entry-kicker kicker-gold" data-en="EXAM SOLUTIONS · ANIMATED BOARD">EXAM SOLUTIONS · 動畫詳解</div>
+                <strong class="entry-title title-gold">
+                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 12Q16 6 5 9v27q11-3 19 3 8-6 19-3V9q-11-3-19 3v27"/><path d="m28 17 8 5-8 5z"/></svg>
+                  <span class="entry-name" data-en="Exam Solutions"><span>大考</span><span>題解</span></span>
+                </strong>
+                <span class="entry-what" data-en="GSAT physics · animated solutions you can play with">學測物理・動畫詳解・能動手的圖</span>
+                <small id="entry-learn-stars" data-en="Answer first, then watch the solution">先作答，再看動畫詳解</small>
+              </div>
+              <img class="module-thumb float-thumb float-thumb-gold z-hi" data-exam-thumb="exam-115-18" data-v="1f65ba55" src="img/thumbs/exam-115-18-hant-dark.webp?v=1f65ba55" alt="" width="240" height="150">
+            </div>
+          </a>
+          <span class="entry-years yr-bar z-hi" aria-label="直接選年度" data-en-aria-label="Jump to a year">
+            <a href="learn.html?view=exam&amp;year=115" class="btn-hero btn-hero-gold yr-btn" data-en="2026 GSAT">115 學測</a>
+            <a href="learn.html?view=exam&amp;year=114" class="yr-btn yr-alt" data-en="2025 GSAT">114 學測</a>
+            <a href="learn.html?view=exam&amp;year=113" class="yr-btn yr-alt" data-en="2024 GSAT">113 學測</a>
+          </span>
+        </div>
+      </nav>
+    </div>
+
+    <div class="conic-frame hero-sim-col">
+      <div class="conic-inner">
+        <div class="sim-head">
+          <div class="sim-head-title">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <strong id="sim-title" data-en="Live Sim: 2025 GSAT Q25 Double-Slit">現場即時模擬：114 學測第 25 題雙狹縫</strong>
+          </div>
+          <div class="sim-head-actions">
+            <button type="button" class="btn-glass sim-mini-btn" id="auto-show-btn" aria-pressed="true" data-en="✨ Auto: ON">✨ 自動演繹：開</button>
+            <button type="button" class="btn-glass sim-mini-btn" id="sim-switch-btn" data-en="Switch: Kepler Orbit ↻">切換：克卜勒軌道 ↻</button>
+          </div>
+        </div>
+        <div class="sim-canvas-wrap">
+          <canvas id="sim-canvas" aria-hidden="true"></canvas>
+          <div class="sim-hud" aria-hidden="true">
+            <span class="hud-tag mono" id="hud-1">λ = 515 nm</span>
+            <span class="hud-tag mono" id="hud-2">d = 0.25 mm · Δy ∝ λ/d</span>
+          </div>
+          <span class="hud-badge" id="hud-badge" data-en="Simulation">模擬</span>
+        </div>
+        <div class="sim-controls">
+          <div class="slider-3d">
+            <label for="sl1"><span id="sl1-name" data-en="Wavelength λ (live spectrum)">雷射波長 λ（即時變色）</span><b class="mono" id="sl1-val">515 nm</b></label>
+            <input id="sl1" type="range" min="380" max="700" value="515">
+          </div>
+          <div class="slider-3d">
+            <label for="sl2"><span id="sl2-name" data-en="Slit separation d">雙狹縫間距 d</span><b class="mono" id="sl2-val">0.25 mm</b></label>
+            <input id="sl2" type="range" min="12" max="50" value="25">
+          </div>
+          <div class="sim-tip">
+            <span id="sim-tip-text" data-en="Slide toward 420 nm violet to watch fringes tighten!">往左拉到 420 nm 變藍紫光，看干涉亮紋怎麼縮緊！</span>
+            <a id="sim-open-link" class="sim-open-link" href="exam-114.html?q=25" data-en="Open Q25 Solution →">看 114-25 完整詳解 →</a>
+          </div>
         </div>
       </div>
     </div>
+  </div>
 
-    <nav class="home-learn-entries" aria-label="學習入口" data-en-aria-label="Learning paths">
-      <a href="labs.html" id="entry-labs" class="glass-door door-labs" data-tilt>
-        <div class="door-body">
-          <strong class="door-title">
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 6h16m-13 0v13L8 37q-2 5 4 5h24q6 0 4-5L29 19V6M15 28h18"/><path d="M21 34h1m5 3h1"/></svg>
-            <span class="entry-name" data-en="Simulation Lab"><span>全科模擬</span><span>實驗室</span></span>
-          </strong>
-          <div class="door-meta">
-            <span id="entry-lab-count" data-en="192 labs">192 個實驗</span>
-            <small id="entry-lab-stars" data-en="Hands-on experiments">動手做實驗</small>
-          </div>
-          <div class="door-thumbs" aria-hidden="true">
-            <img class="module-thumb" data-thumb="slit-interference" src="img/thumbs/slit-interference-hant-dark.webp" alt="" width="160" height="90">
-            <img class="module-thumb" data-thumb="electric-field" src="img/thumbs/electric-field-hant-dark.webp" alt="" width="160" height="90">
-            <img class="module-thumb" data-thumb="kepler" src="img/thumbs/kepler-hant-dark.webp" alt="" width="160" height="90">
-          </div>
-        </div>
-        <span class="entry-go btn-hero" aria-hidden="true" data-en="Enter Lab →">進入實驗室 →</span>
-      </a>
-
-      <div class="entry-exam glass-door door-exam" data-tilt>
-        <a href="learn.html?view=exam" id="entry-learn">
-          <div class="door-head-row">
-            <strong class="door-title">
-              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 12Q16 6 5 9v27q11-3 19 3 8-6 19-3V9q-11-3-19 3v27"/><path d="m28 17 8 5-8 5z"/></svg>
-              <span class="entry-name" data-en="Exam Solutions"><span>大考</span><span>題解</span></span>
-            </strong>
-            <img class="module-thumb door-exam-thumb" data-exam-thumb="exam-115-18" data-v="1f65ba55" src="img/thumbs/exam-115-18-hant-dark.webp?v=1f65ba55" alt="" width="144" height="81">
-          </div>
-          <span class="entry-what" data-en="GSAT physics · animated solutions you can play with">學測物理・動畫詳解・能動手的圖</span>
-          <small id="entry-learn-stars" data-en="Answer first, then watch the solution">先作答，再看動畫詳解</small>
-          <span class="entry-go btn-hero btn-hero-gold" aria-hidden="true" data-en="Open →">進入 →</span>
-        </a>
-        <span class="entry-years" aria-label="直接選年度" data-en-aria-label="Jump to a year">
-          <a href="learn.html?view=exam&amp;year=115" class="year-chip" data-en="2026 GSAT">115 學測</a>
-          <a href="learn.html?view=exam&amp;year=114" class="year-chip" data-en="2025 GSAT">114 學測</a>
-          <a href="learn.html?view=exam&amp;year=113" class="year-chip" data-en="2024 GSAT">113 學測</a>
-        </span>
-      </div>
-    </nav>
+  <div class="kn-metrics kn-reveal" aria-label="站台關鍵數據" data-en-aria-label="Platform highlights">
+    <a href="labs.html" class="slab-3d tilt kn-stat">
+      <div class="big-n mono" data-count-key="labs" data-count="192">192</div>
+      <div class="lbl" data-en="Interactive browser simulations">個瀏覽器即開即玩實驗</div>
+    </a>
+    <a href="labs.html" class="slab-3d tilt kn-stat">
+      <div class="big-n mono" data-count-key="subjects" data-count="17">17</div>
+      <div class="lbl" data-en="High-school subjects, one URL">科跨領域・同一個網址</div>
+    </a>
+    <a href="learn.html?view=exam" class="slab-3d slab-exam tilt kn-stat gold">
+      <div class="big-n mono" data-count-key="exams" data-count="40">40</div>
+      <div class="lbl" data-en="Animated GSAT solutions (+3 textbook units)">題學測動畫詳解・含課本自學</div>
+    </a>
+    <a href="learn.html?view=textbook" class="slab-3d tilt kn-stat">
+      <div class="big-n mono" id="kn-ops-val" data-en="0ms">100%</div>
+      <div class="lbl" data-en="Interactions · Pure browser physics">累計操作・純前端免安裝</div>
+    </a>
   </div>
 </section>
 
-<div class="home-shell home-below">
-  <div class="search home-search" role="search">
-    <label data-en="What will you try? Search all subjects" for="q" class="search-label">想試什麼？搜尋全科實驗</label>
-    <div class="search-box">
-      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2"/></svg>
-      <input id="q" type="search" placeholder="輸入主題、關鍵字或實驗名稱（按 / 快速搜尋）" data-en-placeholder="Type a topic, keyword or lab name (press / to focus)" autocomplete="off" aria-controls="search-results" aria-describedby="search-status">
-    </div>
-    <p id="search-status" class="search-status" aria-live="polite"></p>
-    <ul id="search-results" class="search-results" hidden></ul>
-  </div>
-
+<div class="home-below">
   <div class="home-personal">
-    <section class="my-status" aria-labelledby="my-status-title"><h2 id="my-status-title" data-en="My progress">我的狀態</h2><div id="home-status" class="status-body" aria-busy="true"><div class="status-skeleton" aria-hidden="true"></div></div></section>
-    <section class="daily-banner" aria-labelledby="daily-title"><div class="daily-meta"><span data-en="Daily missions">每日任務</span><a id="daily-peek" href="daily.html" data-en="Take a look →">先看看 →</a></div><div class="treasure-fan" aria-hidden="true"><!-- TREASURE-BEGIN（工具產生） -->
+    <section class="my-status slab-3d" aria-labelledby="my-status-title"><h2 id="my-status-title" data-en="My progress">我的狀態</h2><div id="home-status" class="status-body" aria-busy="true"><div class="status-skeleton" aria-hidden="true"></div></div></section>
+    <section class="daily-banner slab-3d slab-exam" aria-labelledby="daily-title"><div class="daily-meta"><span data-en="Daily missions">每日任務</span><a id="daily-peek" href="daily.html" data-en="Take a look →">先看看 →</a></div><div class="treasure-fan" aria-hidden="true"><!-- TREASURE-BEGIN（工具產生） -->
 <span data-treasure="cu"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><radialGradient id="dl1" cx="34%" cy="28%" r="78%"><stop offset="0" stop-color="#f8c9a4"/><stop offset=".55" stop-color="#c47a45"/><stop offset="1" stop-color="#6e3818"/></radialGradient></defs><ellipse cx="32" cy="57" rx="20" ry="3.2" fill="#000" opacity=".18"/><circle cx="32" cy="33.6" r="26" fill="#6e3818"/><circle cx="32" cy="31" r="26" fill="url(#dl1)"/><circle cx="32" cy="31" r="20.5" fill="none" stroke="#6e3818" stroke-opacity=".5" stroke-width="1.6"/><circle cx="32" cy="31" r="24.2" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1" stroke-dasharray="1.4 2.2"/><text x="32" y="38.6" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="20" fill="#6e3818" fill-opacity=".9">Cu</text><path d="M15.5 21.5A20 20 0 0 1 27 12.2" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/></svg></span><span data-treasure="ag"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><radialGradient id="dl2" cx="34%" cy="28%" r="78%"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#c6ced5"/><stop offset="1" stop-color="#5f6a74"/></radialGradient></defs><ellipse cx="32" cy="57" rx="20" ry="3.2" fill="#000" opacity=".18"/><circle cx="32" cy="33.6" r="26" fill="#5f6a74"/><circle cx="32" cy="31" r="26" fill="url(#dl2)"/><circle cx="32" cy="31" r="20.5" fill="none" stroke="#5f6a74" stroke-opacity=".5" stroke-width="1.6"/><circle cx="32" cy="31" r="24.2" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1" stroke-dasharray="1.4 2.2"/><text x="32" y="38.6" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="20" fill="#5f6a74" fill-opacity=".9">Ag</text><path d="M15.5 21.5A20 20 0 0 1 27 12.2" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/></svg></span><span data-treasure="au"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><radialGradient id="dl3" cx="34%" cy="28%" r="78%"><stop offset="0" stop-color="#fff4b0"/><stop offset=".55" stop-color="#e3ad1d"/><stop offset="1" stop-color="#7f5300"/></radialGradient></defs><ellipse cx="32" cy="57" rx="20" ry="3.2" fill="#000" opacity=".18"/><circle cx="32" cy="33.6" r="26" fill="#7f5300"/><circle cx="32" cy="31" r="26" fill="url(#dl3)"/><circle cx="32" cy="31" r="20.5" fill="none" stroke="#7f5300" stroke-opacity=".5" stroke-width="1.6"/><circle cx="32" cy="31" r="24.2" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1" stroke-dasharray="1.4 2.2"/><text x="32" y="38.6" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="20" fill="#7f5300" fill-opacity=".9">Au</text><path d="M15.5 21.5A20 20 0 0 1 27 12.2" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3" stroke-linecap="round"/></svg></span><span data-treasure="dia"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><ellipse cx="32" cy="59" rx="14" ry="2.6" fill="#000" opacity=".16"/><g stroke="#075985" stroke-width="1.1" stroke-linejoin="round"><polygon points="9,24 21,11 15.5,24" fill="#bae6fd"/><polygon points="21,11 32,24 15.5,24" fill="#e0f2fe"/><polygon points="21,11 43,11 32,24" fill="#f8fdff"/><polygon points="43,11 48.5,24 32,24" fill="#bae6fd"/><polygon points="43,11 55,24 48.5,24" fill="#7dd3fc"/><polygon points="9,24 15.5,24 32,56" fill="#0ea5e9"/><polygon points="15.5,24 32,24 32,56" fill="#38bdf8"/><polygon points="32,24 48.5,24 32,56" fill="#0284c7"/><polygon points="48.5,24 55,24 32,56" fill="#0369a1"/></g><path d="M47 4l1.4 3.6L52 9l-3.6 1.4L47 14l-1.4-3.6L42 9l3.6-1.4z" fill="#fff"/><text x="32" y="21.6" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="9" fill="#075985" fill-opacity=".75">C</text></svg></span><span data-treasure="key"><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="dl5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset=".45" stop-color="#c026d3"/><stop offset="1" stop-color="#581c87"/></linearGradient><radialGradient id="dl5h" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e879f9" stop-opacity=".55"/><stop offset="1" stop-color="#e879f9" stop-opacity="0"/></radialGradient></defs><circle cx="32" cy="32" r="30" fill="url(#dl5h)"/><circle cx="18.5" cy="32" r="10.5" fill="none" stroke="url(#dl5)" stroke-width="6.5"/><circle cx="18.5" cy="32" r="3.4" fill="#fdf4ff" stroke="#a21caf" stroke-width="1.2"/><path d="M28.5 28.6H57.6a2.2 2.2 0 0 1 2.2 2.2v2.4a2.2 2.2 0 0 1-2.2 2.2H56V44h-6.4v-8.6h-3V41.5h-5.4v-6.1H28.5z" fill="url(#dl5)" stroke="#4a044e" stroke-opacity=".5" stroke-width="1"/><path d="M12.6 25.2a8 8 0 0 1 6.2-3.4" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2.2" stroke-linecap="round"/><path d="M31 30.2H55" stroke="#fff" stroke-opacity=".55" stroke-width="1.4" stroke-linecap="round"/></svg></span>
 <!-- TREASURE-END --></div><h2 id="daily-title" data-en="Today’s 10 missions">今天的十個任務</h2><div id="daily-content"><div class="daily-member-skeleton" aria-hidden="true"></div><p class="daily-description daily-guest-description" data-en="Ten new missions every day at 00:00. Earn stars and a chance at treasure.">每天 00:00 換新十個。完成拿星星，還有機會掉寶物。</p></div><div id="daily-actions"><button type="button" class="daily-primary home-cta" disabled data-en="Sign in to start">登入，開始每日任務</button></div></section>
   </div>
 
-  <section class="keynote-deck" aria-label="站台亮點發表" data-en-aria-label="Platform highlights">
-    <article class="kn-slide kn-slide-labs kn-reveal" data-tilt>
-      <div class="kn-copy">
-        <p class="kn-kicker" data-en="INTERACTIVE SIMULATION">互動模擬實驗室</p>
-        <h2 class="kn-title"><span class="kn-num" data-count-key="labs" data-count="192">192</span> <span data-en="live experiments you can touch.">個會動的實驗。</span></h2>
-        <p class="kn-desc" data-en="Not static diagrams. Drag charges, shift slits, tune harmonics, and see textbook laws respond in real time right inside your browser.">不是靜態插圖。拖動電荷、改變縫寬、撥動弦長，課本上的公式在你的手指下立刻活起來。</p>
-        <div class="kn-cta-row">
-          <a href="labs.html" class="btn-hero" data-en="Explore all labs →">探索全部實驗 →</a>
-          <a href="kepler.html" class="btn-glass" data-en="Try Kepler Orbit">試玩克卜勒軌道</a>
-        </div>
-      </div>
-      <div class="kn-visual kn-triptych">
-        <a href="electric-field.html" class="kn-shot"><img class="module-thumb" data-thumb="electric-field" src="img/thumbs/electric-field-hant-dark.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Electric Field">電場與等位線</span></a>
-        <a href="chemical-equilibrium.html" class="kn-shot"><img class="module-thumb" data-thumb="chemical-equilibrium" src="img/thumbs/chemical-equilibrium-hant-dark.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Chemical Equilibrium">化學平衡</span></a>
-        <a href="harmonic-series.html" class="kn-shot"><img class="module-thumb" data-thumb="harmonic-series" src="img/thumbs/harmonic-series-hant-dark.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Harmonic Series">泛音列與音色</span></a>
-      </div>
-    </article>
-
-    <article class="kn-slide kn-slide-subjects kn-reveal" data-tilt>
-      <div class="kn-copy">
-        <p class="kn-kicker" data-en="ONE UNIFIED CAMPUS">跨學科同一套體驗</p>
-        <h2 class="kn-title"><span class="kn-num" data-count-key="subjects" data-count="17">17</span> <span data-en="subjects, one URL.">科，一個網址。</span></h2>
-        <p class="kn-desc" data-en="From Physics, Chemistry and Earth Science to Music, Math, CS, History and Civics — open straight from any phone, tablet or classroom projector.">從物理、化學、地科、生物，到數學、資訊、音樂與人文社會，不用裝 App，手機、平板、教室大螢幕打開就用。</p>
-      </div>
-      <div class="kn-pill-wall" aria-label="快速直達各科" data-en-aria-label="Quick jump to subjects">
-        <a class="kn-pill" href="physics.html" style="--p:var(--d-phys)" data-en="Physics">物理</a>
-        <a class="kn-pill" href="chemistry.html" style="--p:var(--d-chem)" data-en="Chemistry">化學</a>
-        <a class="kn-pill" href="biology.html" style="--p:var(--d-bio)" data-en="Biology">生物</a>
-        <a class="kn-pill" href="earth-science.html" style="--p:var(--d-earth)" data-en="Earth Science">地球科學</a>
-        <a class="kn-pill" href="mathematics.html" style="--p:var(--d-math)" data-en="Mathematics">數學</a>
-        <a class="kn-pill" href="information-technology.html" style="--p:var(--d-info)" data-en="Info Tech">資訊科技</a>
-        <a class="kn-pill" href="geography.html" style="--p:var(--d-geog)" data-en="Geography">地理</a>
-        <a class="kn-pill" href="music.html" style="--p:var(--d-music)" data-en="Music">音樂</a>
-        <a class="kn-pill" href="chinese.html" style="--p:var(--d-chn)" data-en="Chinese">國文</a>
-        <a class="kn-pill" href="english.html" style="--p:var(--d-eng)" data-en="English">英文</a>
-        <a class="kn-pill" href="history.html" style="--p:var(--d-hist)" data-en="History">歷史</a>
-        <a class="kn-pill" href="civics.html" style="--p:var(--d-civ)" data-en="Civics">公民與社會</a>
-        <a class="kn-pill" href="health.html" style="--p:var(--d-health)" data-en="Health">健康與護理</a>
-        <a class="kn-pill" href="physical-education.html" style="--p:var(--d-pe)" data-en="P.E.">體育</a>
-        <a class="kn-pill" href="visual-arts.html" style="--p:var(--d-art)" data-en="Visual Arts">美術</a>
-        <a class="kn-pill" href="defense-education.html" style="--p:var(--d-def)" data-en="Defense Ed">全民國防</a>
-        <a class="kn-pill" href="career-planning.html" style="--p:var(--d-career)" data-en="Career">生涯規劃</a>
-      </div>
-    </article>
-
-    <article class="kn-slide kn-slide-exam kn-reveal" data-tilt>
-      <div class="kn-copy">
-        <p class="kn-kicker kn-kicker-gold" data-en="EXAM SOLUTIONS">大考題解</p>
-        <h2 class="kn-title"><span class="kn-num kn-num-gold" data-count-key="exams" data-count="40">40</span> <span data-en="GSAT problems, each with animated solutions.">題學測，每一題都有動畫詳解。</span></h2>
-        <p class="kn-desc" data-en="Try the problem first, compare with national answer distributions, then play Dr. Ni’s sentence-by-sentence board and interactive diagrams.">先自行作答、比對全國作答分布，再點開倪老師逐句板書與能親手動手的互動詳解圖。</p>
-        <div class="kn-cta-row">
-          <a href="learn.html?view=exam" class="btn-hero btn-hero-gold" data-en="Open Exam Solutions →">開啟大考題解 →</a>
-          <a href="learn.html?view=textbook" class="btn-glass" data-en="Textbook self-study (3 units)">課本實驗自學（3 單元）</a>
-        </div>
-      </div>
-      <div class="kn-year-deck">
-        <a href="learn.html?view=exam&amp;year=115" class="kn-year-card">
-          <span class="kn-year-num">115</span>
-          <strong data-en="2026 GSAT Science">115 學測自然</strong>
-          <span data-en="14 physics problems · interactive">物理 14 題・互動詳解</span>
-        </a>
-        <a href="learn.html?view=exam&amp;year=114" class="kn-year-card kn-year-featured">
-          <span class="kn-year-num">114</span>
-          <strong data-en="2025 GSAT Science">114 學測自然</strong>
-          <span data-en="14 physics problems · voice & board">物理 14 題・語音板書</span>
-        </a>
-        <a href="learn.html?view=exam&amp;year=113" class="kn-year-card">
-          <span class="kn-year-num">113</span>
-          <strong data-en="2024 GSAT Science">113 學測自然</strong>
-          <span data-en="12 physics problems · animated">物理 12 題・動畫圖解</span>
-        </a>
-      </div>
-    </article>
-  </section>
-
   <section class="home-entries kn-reveal" aria-labelledby="latest-title">
     <div class="entries-head">
       <div>
-        <p class="kn-kicker" data-en="JUST SHIPPED">今天剛上架</p>
+        <p class="entry-kicker" data-en="JUST SHIPPED">最新上線實驗與題解</p>
         <h2 id="latest-title" data-en="Just added">最新上架</h2>
       </div>
-      <a href="labs.html" class="btn-glass entries-all-link" data-en="View all 192 labs →">瀏覽全部實驗 →</a>
+      <a href="labs.html" class="btn-glass entries-all-link" data-en="Explore all 192 labs →">瀏覽全部 192 個實驗 →</a>
     </div>
     <div class="entry-grid" id="latest-labs">
 <!-- LATEST-BEGIN（工具產生） -->
@@ -274,7 +232,7 @@
   </section>
 </div>
 </main>
-<div class="home-shell home-foot-shell">
+<div class="stage-main home-foot-shell">
   <div id="site-totals"></div>
   <footer class="site"><span data-en="Astro Ni Lab · a static website — every calculation happens in your browser.">讓倪動手⚡高中全科模擬實驗室・純前端靜態網頁，所有運算都在你的瀏覽器中完成。</span>　<a href="about.html" data-en="About">關於本站</a>　<a href="privacy.html" data-en="Privacy">隱私說明</a><br><span class="ai-egg" data-en="The A and I in Astro Ni: AI helped the teacher build this lab — the experiments are yours to do.">Astro Ni 的 A 和 I：AI 幫老師蓋實驗室，實驗由你親手做。</span></footer>
 </div>
@@ -283,7 +241,7 @@
 <script src="js/thumbs.js?v=202611290752"></script>
 <script src="js/home.js?v=202611290752"></script>
 <script src="js/search.js?v=202611290752"></script>
-<script src="js/home-stage.js?v=202611290910"></script>
+<script src="js/home-stage.js?v=202611290940"></script>
 <script src="vendor/katex/katex.min.js"></script>
 <script src="vendor/katex/contrib/auto-render.min.js"></script>
 <script src="js/math.js?v=202611290752"></script>
