@@ -1668,8 +1668,8 @@ html.has-subjbar .branch, html.has-subjbar .chapter { scroll-margin-top: calc(74
 .status-main,.status-recent { min-width:0; }
 .status-main .guest-title { display:block; font-size:calc(17px * var(--fs,1)); font-weight:600; line-height:1.25; }
 .status-main p { font-size:calc(15px * var(--fs,1)); color:var(--muted); margin:2px 0 0; line-height:1.5; }
-.status-recent > small { display:block; font-size:calc(12px * var(--fs,1)); font-weight:600; line-height:1.5; color:var(--muted); }
-.status-recent p { font-size:calc(13px * var(--fs,1)); line-height:1.5; margin:0; color:var(--muted); }
+.status-recent > small { display:block; font-size:calc(14px * var(--fs,1)); font-weight:600; line-height:1.5; color:var(--muted); }
+.status-recent p { font-size:calc(14px * var(--fs,1)); line-height:1.5; margin:0; color:var(--muted); }
 .status-summary { display:block; text-decoration:none; color:var(--text); border-radius:8px; }
 .status-summary:hover { background:var(--accent-soft); }
 .status-nickname { display:block; font-size:calc(15px * var(--fs,1)); line-height:1.25; }
@@ -1684,14 +1684,14 @@ html.has-subjbar .branch, html.has-subjbar .chapter { scroll-margin-top: calc(74
 .recent-lab .module-thumb { width:48px; height:48px; border-radius:6px; margin:0; object-fit:cover; flex:none; }
 .recent-lab > span { min-width:0; }
 .recent-lab strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:calc(15px * var(--fs,1)); font-weight:600; line-height:1.25; }
-.recent-lab small { display:block; font-size:calc(13px * var(--fs,1)); line-height:1.5; color:var(--muted); }
+.recent-lab small { display:block; font-size:calc(14px * var(--fs,1)); line-height:1.5; color:var(--muted); }
 .recent-pills { display:flex; gap:6px; overflow:hidden; }
 .status-recent.has-pills { display:flex; align-items:center; gap:6px; }
-.status-recent.has-pills > small { flex:0 0 64px; }
+.status-recent.has-pills > small { flex:0 0 calc(64px * var(--fs,1)); }
 .recent-pills { flex:1; min-width:0; }
 .recent-pills .recent-lab { min-width:0; flex:1; min-height:44px; gap:4px; border-radius:22px; }
 .recent-pills .module-thumb { width:32px; height:32px; border-radius:50%; }
-.recent-pills strong { display:block; white-space:nowrap; text-overflow:ellipsis; font-size:calc(12px * var(--fs,1)); }
+.recent-pills strong { display:block; white-space:nowrap; text-overflow:ellipsis; font-size:calc(14px * var(--fs,1)); }
 .home-cta { display:flex; justify-content:center; align-items:center; gap:8px; min-height:44px; border:0; border-radius:22px; font-size:calc(15px * var(--fs,1)); font-weight:600; line-height:1.25; text-decoration:none; padding:8px 12px; text-align:center; width:100%; }
 .status-primary { color:var(--surface); background:var(--accent); padding-inline:8px; gap:6px; }
 .google-icon { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:#fff; color:#285ea8; font:bold 16px Arial; flex:none; }
@@ -1710,7 +1710,7 @@ html.has-subjbar .branch, html.has-subjbar .chapter { scroll-margin-top: calc(74
 :root[data-home-member="1"] #daily-peek { display:none; }
 .daily-banner { position:relative; padding:16px; border:1px solid var(--daily-border); border-radius:16px; background:linear-gradient(125deg,var(--gold-50),var(--surface)); min-width:0; display:flex; flex-direction:column; }
 .daily-meta { display:flex; align-items:center; gap:12px; padding-right:112px; min-height:20px; }
-.daily-meta > span { font-size:calc(12px * var(--fs,1)); font-weight:600; line-height:1.5; color:var(--muted); }
+.daily-meta > span { font-size:calc(14px * var(--fs,1)); font-weight:600; line-height:1.5; color:var(--muted); }
 #daily-peek { font-size:calc(14px * var(--fs,1)); min-height:44px; display:inline-flex; align-items:center; white-space:nowrap; }
 #daily-peek[hidden] { display:none; }
 .home-page .daily-banner h2 { font-size:calc(20px * var(--fs,1)); font-weight:700; line-height:1.25; margin:2px 0 6px; }
@@ -1719,7 +1719,7 @@ html.has-subjbar .branch, html.has-subjbar .chapter { scroll-margin-top: calc(74
 .daily-dots { display:flex; gap:4px; }
 .daily-dots i { width:8px; height:8px; border:1px solid var(--muted); border-radius:50%; }
 .daily-dots .done { background:var(--daily-gold); border-color:var(--daily-ink); }
-.daily-countdown { font-size:calc(13px * var(--fs,1)); line-height:1.5; margin:4px 0 10px; color:var(--muted); }
+.daily-countdown { font-size:calc(14px * var(--fs,1)); line-height:1.5; margin:4px 0 10px; color:var(--muted); }
 #daily-actions { margin-top:auto; }
 .daily-primary { background:var(--daily-gold); color:var(--daily-ink); }
 .treasure-fan { display:flex; position:absolute; right:16px; top:22px; pointer-events:none; }
@@ -1918,33 +1918,33 @@ html.has-subjbar .branch, html.has-subjbar .chapter { scroll-margin-top: calc(74
 @media (max-width:719px) {
   .home-page .home-personal { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; margin-bottom:16px; align-items:stretch; }
   .home-page .my-status, .home-page .daily-banner { padding:10px 10px 10px; border-radius:14px; display:flex; flex-direction:column; min-height:calc(168px * var(--fs,1)); }
-  .home-page .my-status > h2, .home-page .daily-meta > span { font-size:calc(12px * var(--fs,1)); line-height:1.3; }
+  .home-page .my-status > h2, .home-page .daily-meta > span { font-size:calc(14px * var(--fs,1)); line-height:1.3; }
   .home-page .status-body { display:flex; flex-direction:column; gap:4px; flex:1; }
   .home-page .status-recent, .home-page .status-links { display:none; }
   .home-page .status-skeleton > .status-recent, .home-page .status-skeleton > .status-links { display:none; }
   .home-page .status-summary { padding:0; }
-  .home-page .status-nickname { font-size:calc(13px * var(--fs,1)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .home-page .status-nickname { font-size:calc(14px * var(--fs,1)); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .home-page .status-score-row { display:block; }
   .home-page .status-stars { display:block; font-size:calc(22px * var(--fs,1)); line-height:1.2; }
-  .home-page .rank-cache { display:block; font-size:calc(12px * var(--fs,1)); line-height:1.4; }
-  .home-page .status-treasures { gap:2px 6px; margin-top:2px; }
-  .home-page .treasure-count { gap:1px; font-size:calc(12px * var(--fs,1)); line-height:1.3; }
-  .home-page .treasure-count svg, .home-page .treasure-placeholder { width:15px; height:15px; }
+  .home-page .rank-cache { display:block; font-size:calc(14px * var(--fs,1)); line-height:1.4; }
+  .home-page .status-treasures { gap:3px 8px; margin-top:2px; }
+  .home-page .treasure-count { gap:2px; font-size:calc(14px * var(--fs,1)); line-height:1.35; }
+  .home-page .treasure-count svg, .home-page .treasure-placeholder { width:16px; height:16px; }
   .home-page .status-main .guest-title { font-size:calc(14px * var(--fs,1)); }
-  .home-page .status-main p { font-size:calc(12px * var(--fs,1)); line-height:1.4; }
-  .home-page .home-cta { min-height:44px; font-size:calc(13px * var(--fs,1)); padding:6px 8px; gap:4px; border-radius:14px; }
+  .home-page .status-main p { font-size:calc(14px * var(--fs,1)); line-height:1.4; }
+  .home-page .home-cta { min-height:44px; font-size:calc(14px * var(--fs,1)); padding:6px 8px; gap:4px; border-radius:14px; }
   .home-page .status-primary { margin-top:auto; }
   .home-page .status-primary .google-icon { width:16px; height:16px; }
   .home-page .daily-meta { padding-right:0; min-height:0; gap:6px; }
-  .home-page #daily-peek { font-size:calc(12px * var(--fs,1)); min-height:24px; }
+  .home-page #daily-peek { font-size:calc(14px * var(--fs,1)); min-height:44px; }
   .home-page .daily-banner h2 { font-size:calc(15px * var(--fs,1)); margin:2px 0 4px; }
   .home-page .treasure-fan { position:static; margin:6px 0 2px 3px; }
   .home-page .treasure-fan > span { width:18px; height:18px; }
-  .home-page .daily-progress { gap:4px; font-size:calc(12px * var(--fs,1)); }
+  .home-page .daily-progress { gap:6px; font-size:calc(14px * var(--fs,1)); }
   .home-page .daily-dots { gap:3px; }
   .home-page .daily-dots i { width:7px; height:7px; }
-  .home-page .daily-countdown { font-size:calc(12px * var(--fs,1)); margin:2px 0 6px; }
-  .home-page .daily-description { font-size:calc(12px * var(--fs,1)); line-height:1.4; margin:0 0 6px; }
+  .home-page .daily-countdown { font-size:calc(14px * var(--fs,1)); margin:3px 0 6px; }
+  .home-page .daily-description { font-size:calc(14px * var(--fs,1)); line-height:1.4; margin:0 0 6px; }
   .home-page .daily-member-skeleton { height:36px; margin-bottom:6px; }
 }
 
