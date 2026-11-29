@@ -112,6 +112,29 @@
     by('lab-link').href=Q.lab+'.html';by('lab-link').textContent=T('去 Lab 試：','Try the lab: ')+tr(Q.labName)+' ↗';
     by('credit').textContent=T('試題出處：大學入學考試中心 '+year+' 學年度學科能力測驗自然考科第 '+q+' 題；全國資料：大考中心 '+year+' 學測選項分析及答對率統計。','Source: CEEC '+year+' GSAT Natural Sciences, question '+q+'. National data: CEEC '+year+' GSAT option analysis and score statistics.');
   }
+  // 首次登入會同時收到自動暱稱與第一個成就。手機把暱稱放在題號上、成就放在送出鍵旁，
+  // 保留共用元件的關閉鍵、讀屏提示及逾時。暱稱關閉後恢復一般任務通知的位置。
+  function mountLoginNotices(){
+    const slot=make('div');
+    slot.className='exam-login-notices';
+    by('exam-nav').before(slot);
+    // profile 也會在手動改名或公開設定時發出，等共用元件寫入本次暱稱才接手。
+    LabMission.on('profile',profile=>queueMicrotask(()=>{
+      if(!matchMedia('(max-width:600px) and (orientation:portrait)').matches || !by('explanation').hidden)return;
+      const info=document.querySelector('body > .ms-info:not([hidden])');
+      if(!profile.nickname || !info?.querySelector('p')?.textContent.includes(profile.nickname))return;
+      let toasts=by('ac-toasts');
+      if(!toasts){toasts=make('div');toasts.id='ac-toasts';toasts.className='ac-toasts';}
+      slot.append(info);
+      by('exam-answer').append(toasts);
+      // 共用提示框的 DOM 會重用；下一則提示要回到它原本的位置。
+      const release=new MutationObserver(()=>{
+        release.disconnect();
+        document.body.append(info,toasts);
+      });
+      release.observe(info,{attributes:true,attributeFilter:['hidden'],childList:true});
+    }));
+  }
   function sizeAnswerArea(){
     const grid=document.querySelector('.problem-grid');
     const legend=by('exam-answer').querySelector('legend'), send=by('send-answer');
@@ -124,7 +147,7 @@
       grid.style.setProperty('--answer-chrome',Math.ceil(chrome)+'px');
     };
     const observer=new ResizeObserver(fit);
-    for(const el of document.querySelectorAll('.learn-mast,.learn-crumbs,#exam-nav,.exam-heading,.exam-tools'))observer.observe(el);
+    for(const el of document.querySelectorAll('.learn-mast,.learn-crumbs,#exam-nav,.exam-heading,.exam-tools,.exam-login-notices'))observer.observe(el);
     observer.observe(legend);
     observer.observe(send);
     addEventListener('resize',fit);
@@ -299,7 +322,7 @@
     // 頁面照樣滿版不讓出空白；側標籤和解題卡（或提示框）左右重疊的時候縮成細把手，點一下、往左撥照樣打開側板，捲離解題卡就恢復
     const edge=by('edge'),slimCheck=()=>{const e=edge.getBoundingClientRect();if(!e.height)return;
       const full=parseFloat(getComputedStyle(document.body).getPropertyValue('--edge-w'))||34,left=innerWidth-full,hit=el=>{if(!el||el.hidden||!el.getClientRects().length)return false;const r=el.getBoundingClientRect();return r.width>0&&r.right>left+1&&r.top<e.bottom&&r.bottom>e.top;};
-      const protectedAreas=document.querySelectorAll('.problem-grid,#workpad,#lesson-art,#caption,#experiment,.ms-near');
+      const protectedAreas=document.querySelectorAll('.exam-tools,.problem-grid,#workpad,#lesson-art,#caption,#experiment,.ms-near');
       edge.classList.toggle('edge-slim',Array.from(protectedAreas).some(hit));};
     let slimQ=0;const slimSoon=()=>{if(!slimQ)slimQ=requestAnimationFrame(()=>{slimQ=0;slimCheck();});};
     const watchLayout=new ResizeObserver(slimSoon);
@@ -316,7 +339,7 @@
     setSide('steps',wide()&&saved!=='0',false);badge(); // 手機、窄螢幕一律先收成把手，不蓋題目
   }
   document.addEventListener('DOMContentLoaded',()=>{
-    buildProblem();feedback(true);buildSide();sizeAnswerArea();
+    buildProblem();feedback(true);buildSide();mountLoginNotices();sizeAnswerArea();
     by('exam-answer').onsubmit=check;by('explain').onclick=()=>openSolution(true);
     by('class-mode').onclick=()=>{const url=new URL(location.href);if(params.get('class')==='1')url.searchParams.delete('class');else url.searchParams.set('class','1');location.assign(url.href);};
     by('class-mode').setAttribute('aria-pressed',String(params.get('class')==='1'));

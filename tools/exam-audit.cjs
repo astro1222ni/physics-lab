@@ -227,6 +227,10 @@ const IN = {
     if (!wp || !wp.getClientRects().length) return { none: true };
     const out = { sentences: document.querySelectorAll('#sentence option').length, scene: sc ? Math.round(sc.getBoundingClientRect().width) : 0, wp: Math.round(wp.getBoundingClientRect().width) };
     const top = wp.getBoundingClientRect().top + scrollY, h = wp.getBoundingClientRect().height;
+    const board = document.getElementById('board');
+    if (innerWidth >= 1024 && innerHeight > 600 && board.getClientRects().length) {
+      out.boardGap = Math.round(tr.getBoundingClientRect().top - board.getBoundingClientRect().bottom);
+    }
     if (h > innerHeight + 4 && tr) {
       scrollTo(0, top + Math.min(300, h - innerHeight)); await new Promise(r => setTimeout(r, 250));
       const t = tr.getBoundingClientRect(); out.stuck = t.top >= -1 && t.bottom <= innerHeight + 1; out.tr = Math.round(t.top) + '–' + Math.round(t.bottom);
@@ -240,6 +244,32 @@ const IN = {
     for (const sel of ['.exam-paper', '#workpad', '#exam-nav']) { const e = document.querySelector(sel); if (!e || !e.getClientRects().length) continue; const q = e.getBoundingClientRect(); if (q.width && Math.min(r.right, q.right) > Math.max(r.left, q.left) + 2 && Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top) + 2) hits.push(sel + ' 重疊 ' + Math.round(Math.min(r.right, q.right) - Math.max(r.left, q.left)) + 'px'); }
     const paper = document.querySelector('.exam-paper');
     return { open: true, hits, paperW: paper ? Math.round(paper.getBoundingClientRect().width) : 0 };
+  },
+  // 真正把兩組按鍵捲進視窗，避免整張卡剛好在側板上下方而漏判。
+  sideControls: async () => {
+    const side = document.getElementById('study-side'), graph = document.getElementById('experiment');
+    const wasOpen = graph.open, savedY = scrollY, hits = [];
+    try {
+      for (const selector of ['.transport-buttons', '.sim-controls']) {
+        if (selector === '.sim-controls') graph.open = true;
+        const row = document.querySelector(selector);
+        if (!row) continue;
+        row.scrollIntoView({block:'center', behavior:'instant'});
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const panel = side.getBoundingClientRect();
+        for (const button of row.querySelectorAll('button,input,select')) {
+          const r = button.getBoundingClientRect();
+          if (Math.min(panel.right,r.right) > Math.max(panel.left,r.left) &&
+              Math.min(panel.bottom,r.bottom) > Math.max(panel.top,r.top)) {
+            hits.push(button.id || button.innerText || button.type);
+          }
+        }
+      }
+    } finally {
+      graph.open = wasOpen;
+      scrollTo(0, savedY);
+    }
+    return hits;
   },
   // 整頁沉浸換題用：外層與 iframe 狀態
   immState: () => {
@@ -255,6 +285,45 @@ async function answerAndExplain(page) {
   if (await page.locator('[name=choice]').count()) { await page.click('#send-answer').catch(() => {}); await page.waitForTimeout(1200); }
   await page.evaluate(() => { const e = document.getElementById('explain'); if (e && document.getElementById('explanation').hidden) { e.hidden = false; e.click(); } });
   await page.waitForTimeout(1800);
+}
+
+async function mockBackend(ctx, origin) {
+  await ctx.route(u => new URL(u.href).origin !== origin, r => r.abort());
+  if (!ctx.routeWebSocket) throw new Error('這個 Playwright 版本不能攔 WebSocket，請更新');
+  await ctx.routeWebSocket(u => new URL(u.href).origin.replace(/^ws/, 'http') !== origin, ws => ws.close());
+  await ctx.addInitScript({ path: path.join(ROOT, 'tools/mock-backend.js') });
+}
+
+async function firstLoginAudit(browser, base, width, height, font) {
+  const ctx = await browser.newContext({viewport:{width,height}, hasTouch:true, locale:'zh-TW', serviceWorkers:'block'});
+  const tag = '首次登入 ' + width + '×' + height;
+  try {
+    await mockBackend(ctx, new URL(base).origin);
+    await ctx.addInitScript(fs => {
+      localStorage.setItem('lab-welcome-v1','skip');
+      localStorage.setItem('lab-settings',JSON.stringify({lang:'zh-Hant', fs, sound:false}));
+    }, font);
+    const page = await ctx.newPage();
+    await page.goto(base + 'exam-114.html?q=49');
+    await page.locator('.lab-account').click();
+    await page.locator('.ms-info:not([hidden])').waitFor();
+    await page.locator('.ac-toast').first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const mast = (await page.evaluate(IN.basic)).mast;
+    if (mast.length) fail(tag, '頂列重疊 ' + mast.join('、'));
+    if (width === 412) {
+      const hits = await page.evaluate(() => {
+        const rect = s => document.querySelector(s).getBoundingClientRect();
+        return ['.ms-info','.ac-toast'].filter(s => ['#answer-fields','#send-answer'].some(k => {
+          const a = rect(s), b = rect(k);
+          return Math.min(a.right,b.right) > Math.max(a.left,b.left) && Math.min(a.bottom,b.bottom) > Math.max(a.top,b.top);
+        }));
+      });
+      if (hits.length) fail(tag, '通知蓋住作答區 ' + hits.join('、'));
+      const fit = await page.evaluate(IN.fit);
+      if (fit && fit.sendBottom > height) fail(tag, '通知出現時送出鍵底在 ' + fit.sendBottom + 'px');
+    }
+  } finally { await ctx.close(); }
 }
 
 async function layoutAudit() {
@@ -274,10 +343,7 @@ async function layoutAudit() {
     for (const sideOpen of S.w >= 1240 ? [false, true] : [false]) {
       const ctx = await browser.newContext({ viewport: { width: S.w, height: S.h }, colorScheme: S.scheme, deviceScaleFactor: 1, hasTouch: S.mobile, locale: 'zh-TW' });
       try {
-      await ctx.route(u => new URL(u.href).origin !== origin, r => r.abort());
-      if (!ctx.routeWebSocket) throw new Error('這個 Playwright 版本不能攔 WebSocket，請更新');
-      await ctx.routeWebSocket(u => new URL(u.href).origin.replace(/^ws/, 'http') !== origin, ws => ws.close());
-      await ctx.addInitScript({ path: path.join(ROOT, 'tools/mock-backend.js') });
+      await mockBackend(ctx, origin);
       await ctx.addInitScript(o => { if (!sessionStorage.getItem('ea-seeded')) { sessionStorage.setItem('ea-seeded', '1'); localStorage.setItem('lab-settings', JSON.stringify({ lang: 'zh-Hant', theme: 'auto', fs: 1, sound: false })); localStorage.setItem('lab-welcome-v1', 'skip'); localStorage.setItem('exam-side-open', o.side ? '1' : '0'); } }, { side: sideOpen });
       const page = await ctx.newPage(); let errs = [], miss = [];
       page.on('pageerror', e => errs.push(e.message.slice(0, 140)));
@@ -315,6 +381,7 @@ async function layoutAudit() {
           const n = TR[y][q].length;
           if (so.sentences !== n) fail(tag, '逐句下拉 ' + so.sentences + ' 句，旁白表 ' + n + ' 句');
           if (so.scene < 80) fail(tag, '解題畫面寬只有 ' + so.scene + 'px');
+          if (so.boardGap > 16) fail(tag, '板書與播放列相隔 ' + so.boardGap + 'px');
           if (!so.stuck) fail(tag, '播放列沒黏住（捲進解題卡後在 ' + so.tr + '，視窗高 ' + S.h + '）');
           hit = await page.evaluate(IN.near); if (hit.length) fail(tag, '解答中提示框蓋到 ' + hit.join('、'));
           b = await page.evaluate(IN.basic); if (b.hscroll) fail(tag + ' 開解答', '左右捲動 ' + b.hscroll + 'px');
@@ -324,6 +391,8 @@ async function layoutAudit() {
             const sd = await page.evaluate(IN.side);
             if (!sd.open) fail(tag, '設成打開側板，但側板沒開');
             else { if (sd.hits.length) fail(tag, '側板蓋到 ' + sd.hits.join('、')); if (sd.paperW < 500) fail(tag, '側板開時試卷只剩 ' + sd.paperW + 'px 寬'); }
+            const buttons = await page.evaluate(IN.sideControls);
+            if (buttons.length) fail(tag, '側板蓋到按鍵 ' + buttons.join('、'));
           } else {
             const ed = await page.evaluate(IN.edge); if (ed.length) fail(tag, '側標籤蓋到 ' + ed.slice(0, 4).join('、') + (ed.length > 4 ? ' 等 ' + ed.length + ' 處' : ''));
             // 逐句走完（只在手機直放，或只量一種尺寸時）
@@ -385,6 +454,10 @@ async function layoutAudit() {
       }
       } finally { await ctx.close().catch(() => {}); }
     }
+  }
+  if (!opt.sizes && !opt.q && !opt.year && !opt.site) {
+    await firstLoginAudit(browser, base, 412, 780, 1);
+    await firstLoginAudit(browser, base, 820, 1180, 1.3);
   }
   // 拼圖：每種尺寸一格
   if (shotDir && tiles.length) {

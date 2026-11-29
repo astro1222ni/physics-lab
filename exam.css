@@ -172,6 +172,24 @@ html:not(.learn-immersive) body.exam-page #workpad>.transport{position:sticky;bo
 html.learn-immersive body.exam-page #workpad>.transport{transition:opacity .35s ease}
 html.learn-immersive.learn-imm-idle body.exam-page #workpad>.transport{opacity:.4}
 @media(min-width:601px) and (max-width:1000px){.exam-page .mast-tools{gap:6px}.exam-page .mast-btn{padding:4px 8px}.exam-page .course-name{display:none}} /* 平板、手機橫放：課程名稱收起來（麵包屑已有），讓三鍵和「上課模式」一行放得下 */
+/* 帳號寬度已由 --head-reserve 預留。工具組放不下才整組換行。 */
+@media (min-width:601px) and (max-width:1000px) and (orientation:portrait) {
+  .exam-page .learn-mast { flex-wrap:wrap; height:auto; min-height:58px; gap:4px 10px; padding-block:6px; }
+}
+.exam-login-notices:empty { display:none; }
+@media (max-width:600px) and (orientation:portrait) {
+  .exam-login-notices .ms-info, #exam-answer > .ac-toasts {
+    position:static; width:auto !important; transform:none !important; margin:0;
+  }
+  .exam-login-notices .ms-info { padding-block:4px; }
+  #exam-answer:has(> .ac-toasts:not(:empty)) {
+    display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 8px; align-items:center;
+  }
+  #exam-answer:has(> .ac-toasts:not(:empty)) fieldset { grid-column:1 / -1; }
+  #exam-answer > .ac-toasts { min-width:0; align-items:flex-start; }
+  #exam-answer .ac-toast { max-width:100%; padding:4px 8px; gap:6px; }
+  #exam-answer .ac-ico { width:30px; height:30px; }
+}
 .exam-page #class-mode{white-space:nowrap}
 /* 全螢幕中換題：新題目在全螢幕裡的 iframe 載入（11/23 站長：「換題的時候，不可以跳出沉浸模式。」） */
 html.exam-imm-framed{overflow:hidden}
@@ -191,16 +209,33 @@ html.exam-imm-page body.exam-page .response-column{top:var(--mast-h,0px)}
   #passage{-webkit-box-decoration-break:clone;box-decoration-break:clone}
   .response-column{position:sticky;top:var(--exam-top,0px);align-self:start;max-height:calc(100dvh - var(--exam-top,0px));overflow-y:auto;overscroll-behavior:contain}
   html.exam-imm-page body.exam-page .response-column{--exam-top:var(--mast-h,0px)}
-  html:not(.learn-immersive) body.exam-page #workpad{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-areas:"head head" "scene text" "scene board" "scene ." "scene transport";grid-template-rows:auto auto auto minmax(0,1fr) auto}
-  html:not(.learn-immersive) body.exam-page #workpad>.page-heading{grid-area:head}
+  /* 左圖維持比例，右邊的逐句選單、板書與按鍵組成一張隨內容收尾的卡。 */
+  html:not(.learn-immersive) body.exam-page #workpad {
+    display:grid;
+    grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);
+    grid-template-areas:"scene head" "scene text" "scene board" "scene transport" "scene .";
+    grid-template-rows:auto auto auto auto minmax(0,1fr);
+    column-gap:12px;
+    background:transparent; border:0; box-shadow:none;
+  }
+  html:not(.learn-immersive) body.exam-page #workpad>.page-heading{grid-area:head;min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:14px 14px 0 0}
   html:not(.learn-immersive) body.exam-page #workpad>.visual-column{display:contents} /* 解題畫面在左；字幕、板書算式、播放列在右 */
-  html:not(.learn-immersive) body.exam-page #scene{grid-area:scene;min-width:0;border-right:1px solid var(--border)}
+  html:not(.learn-immersive) body.exam-page #scene{grid-area:scene;min-width:0;border-radius:14px}
   html:not(.learn-immersive) body.exam-page #board{grid-area:board;min-width:0;align-self:start;max-height:none}
   .exam-paper{display:grid;grid-template-columns:minmax(0,1fr) auto}.exam-heading{grid-column:1;grid-row:1}.problem-grid{grid-column:1/-1} /* 分享鍵放到標題列右邊，不再自己佔一列 */
   .exam-tools{grid-column:2;grid-row:1;display:flex;align-items:center;padding-right:16px;border-bottom:1px solid var(--border)}.exam-page .exam-tools .lab-tools{margin:0}
   html:not(.learn-immersive) body.exam-page #workpad>.lesson-text{grid-area:text;min-width:0}
-  html:not(.learn-immersive) body.exam-page #workpad>.transport{grid-area:transport;min-width:0}
+  /* 預留兩行字幕，常見的一、二行換句時按鍵留在原位。 */
+  html:not(.learn-immersive) body.exam-page #caption { min-height:2.84em; }
+  html:not(.learn-immersive) body.exam-page #workpad>.transport{grid-area:transport;min-width:0;border:1px solid var(--border);border-radius:0 0 14px 14px;box-shadow:none}
   html:not(.learn-immersive) body.exam-page #scene{max-height:min(60dvh,600px)}
+  .experiment-body {
+    grid-template-columns:minmax(0,1fr);
+    max-width:min(100%, max(620px, 105vh));
+    margin-inline:auto;
+    gap:6px;
+  }
+  .experiment-body canvas { grid-row:auto; }
 }
 @media(min-width:1024px) and (max-width:1239px) and (min-height:601px){#exam-nav{gap:2px}#exam-nav a{padding:0 6px}}
 @media(min-width:1240px){body.exam-page.side-open #learn-unit{padding-right:clamp(16px,2vw,36px)}}
