@@ -3,7 +3,7 @@
   const K=ExamScene.kit,{T,label,line,arrow,sci,box,mark,seg,clamp}=K,C=K.colors,D=Exam113Draw,P=Exam113Core;
   const F4=[['strong','強力','Strong','#ff8a80'],['em','電磁力','Electromagnetic','#7fb6ff'],['weak','弱力','Weak','#c7a4ff'],['grav','重力','Gravity','#ffd17e']];
   function galaxy(g,x,y,R,t){
-    for(let i=0;i<260;i++){const arm=i%2,u=i/260,a=u*7+arm*Math.PI+t*.15,r=R*u;const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r*.55;K.dot(g,px,py,1.4-u*.7,u<.15?'#fff2c4':i%7?'#c1d5ff':'#ffd9a8');}
+    for(let i=0;i<260;i++){const arm=i%2,u=i/260,a=u*7+arm*Math.PI-t*.28,r=R*u;const px=x+Math.cos(a)*r,py=y+Math.sin(a)*r*.55;K.dot(g,px,py,1.4-u*.7,u<.15?'#fff2c4':i%7?'#c1d5ff':'#ffd9a8');}
     const gl=g.createRadialGradient(x,y,1,x,y,R*.35);gl.addColorStop(0,'#fff6d8');gl.addColorStop(1,'#fff6d800');g.fillStyle=gl;g.beginPath();g.arc(x,y,R*.35,0,Math.PI*2);g.fill();
   }
   function proton(g,x,y,r=11){D.ball(g,x,y,r,'#e8705f');label(g,'p',x,y+5,'#fff',13,'center');}
@@ -17,11 +17,16 @@
     if(s.row==='wrong'){
       if(i<=1){galaxy(g,150,128,110,s.t);label(g,T('A：只有重力能到無窮遠？','A: only gravity reaches infinity?'),440,40,C.red,15,'right');label(g,'21%',440,66,C.red,22,'right');
         if(i===1){label(g,T('星系：真的是重力聚起來的','Galaxies: really gravity'),440,120,C.gold,15,'right');label(g,T('錯在「只有」','The error: “only”'),440,160,C.white,18,'right');}return;}
-      if(i===2){const {X,Y}=D.axes(g,{x:60,y:212,w:330,h:170,xmin:-15,xmax:-1,ymin:-66,ymax:6,xt:[],xl:T('距離 r（對數）','Distance r (log)'),yl:T('力（對數）','Force (log)')});
-        for(const [key,,,col] of [F4[1],F4[3]]){const f=r=>Math.log10(P.forces(10**r)[key]);D.curve(g,f,-15,-1-14*(1-seg(k,0,.7)),X,Y,col,2.6);}
-        label(g,T('電力','Electric'),X(-6),Y(Math.log10(P.forces(1e-6).em))-8,C.blue,15);label(g,T('重力','Gravity'),X(-6),Y(Math.log10(P.forces(1e-6).grav))-8,C.gold,15);
-        if(k>.6){sci(g,'F ∝ 1/r^{2}',250,46,C.white,20);arrow(g,X(-2),Y(Math.log10(P.forces(1e-2).em)),X(-1)+20,Y(Math.log10(P.forces(1e-1).em))+6,C.blue,2,9);label(g,'→ ∞',440,240,C.faint,15,'right');}
-        for(const e of [-15,-10,-5])sci(g,'10^{'+e+'}',X(e),232,C.faint,13,'center');return;}
+      if(i===2){const bx={x:68,y:206,w:332,h:164},{X,Y}=D.axes(g,{...bx,xmin:0,xmax:4.5,ymin:0,ymax:1.12,xt:[[1,'r₀'],[2,'2r₀'],[3,'3r₀'],[4,'4r₀']],yt:[[0,'0'],[1/9,'1/9'],[.25,'1/4'],[1,'1']],xl:T('距離 r','Distance r'),yl:T('力（F / F₀）','Force (F / F₀)')});
+        const rmax=1.22+3.23*seg(k,0,.65);
+        for(const [rv,fv] of [[1,1],[2,.25],[3,1/9]])if(rmax>=rv){line(g,X(rv),bx.y,X(rv),Y(fv),'#ffffff30',1,[3,3]);line(g,bx.x,Y(fv),X(rv),Y(fv),'#ffffff30',1,[3,3]);}
+        for(const [dy,col] of [[-1.6,C.blue],[1.6,C.gold]])D.curve(g,r=>1/(r*r),0.94,rmax,X,v=>Y(v)+dy,col,2.5);
+        for(const [rv,fv] of [[1,1],[2,.25],[3,1/9]])if(rmax>=rv)K.dot(g,X(rv),Y(fv),3.8,C.white);
+        sci(g,'F ∝ 1 / r^{2}',318,48,C.white,21,'center');
+        line(g,234,80,262,80,C.blue,3);sci(g,T('電力 F_{e} ∝ 1/r^{2}','Electric F_{e} ∝ 1/r^{2}'),270,85,C.blue,15);
+        line(g,234,108,262,108,C.gold,3);sci(g,T('重力 F_{g} ∝ 1/r^{2}','Gravity F_{g} ∝ 1/r^{2}'),270,113,C.gold,15);
+        if(k>.55){arrow(g,X(4.45),Y(1/(4.45*4.45)),X(4.45)+34,Y(1/(4.45*4.45))+1,C.teal,2.2,8);label(g,'→ ∞',448,194,C.teal,15,'right');label(g,T('越遠越小但 > 0，可達無窮遠','Approaches 0 (> 0) → reaches ∞'),444,148,C.teal,14,'right');}
+        return;}
       // i===3 電中性
       const n=6;for(let a=0;a<n;a++)for(let b=0;b<4;b++){const x=50+a*28,y=70+b*34;D.ball(g,x,y,9,(a+b)%2?'#7fb6ff':'#ff8a80');label(g,(a+b)%2?'−':'+',x,y+5,'#fff',14,'center');}
       label(g,T('正負電抵消','Charges cancel'),120,226,C.blue,15,'center');
