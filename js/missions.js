@@ -867,7 +867,7 @@
   function showInfo(title, body, link, node) {
     if (!infoBox) {
       infoBox = el('div', 'ms-near ms-info'); infoBox.setAttribute('role', 'status'); infoBox.setAttribute('aria-live', 'polite');
-      document.body.appendChild(infoBox);
+      (document.querySelector('[data-mission-notices]') || document.body).appendChild(infoBox);
     }
     if (nearBox) nearBox.hidden = true;
     infoBox.innerHTML = '';
@@ -906,7 +906,7 @@
     if (infoBox && !infoBox.hidden) return; // 剛說明過為什麼沒有星星，先不疊另一個提示
     if (!nearBox) {
       nearBox = el('div', 'ms-near'); nearBox.setAttribute('role', 'status'); nearBox.setAttribute('aria-live', 'polite');
-      document.body.appendChild(nearBox);
+      (document.querySelector('[data-mission-notices]') || document.body).appendChild(nearBox);
     }
     nearBox.innerHTML = '';
     const head = el('div', 'ms-near-head');
@@ -986,7 +986,7 @@
     gain.appendChild(el('span', null, '+' + (m.gained || starsOf(m)) + T(' 顆倪的星星', ' Ni stars')));
     box.appendChild(gain);
     ov.appendChild(box);
-    document.body.appendChild(ov);
+    (document.querySelector('[data-mission-notices]') || document.body).appendChild(ov);
     const S = window.LabSound;
     if (S && S.enabled()) {
       [784, 988, 1175, 1568].forEach(function (f, i) { S.tone({ freq: f, dur: 0.16, gain: 0.45, delay: i * 0.09, type: 'triangle' }); });

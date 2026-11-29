@@ -209,7 +209,8 @@
     ['pointerdown','pointermove','keydown','touchstart'].forEach(ev=>document.addEventListener(ev,wake,{passive:true}));
     new MutationObserver(()=>{labels();const on=root.classList.contains('learn-immersive');if(on&&!idle&&!root.classList.contains('learn-imm-idle'))idle=setTimeout(sleep,3000);if(!on){clearTimeout(idle);idle=0;if(root.classList.contains('learn-imm-idle'))root.classList.remove('learn-imm-idle');}}).observe(root,{attributes:true,attributeFilter:['class']});
     addEventListener('lab:settingschange',labels);
-    labels();guardNear();
+    labels();
+    if(!document.body.classList.contains('exam-page'))guardNear();
     {const mast=document.querySelector('.learn-mast');if(mast&&window.ResizeObserver)new ResizeObserver(()=>root.style.setProperty('--mast-h',mast.offsetHeight+'px')).observe(mast);}
   }
   // 任務提示框（.ms-near，例如「星星還沒有記錄」）讓位（11/23 站長選 A：提示框蓋住解答播放列）：

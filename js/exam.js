@@ -136,22 +136,26 @@
   // 首次登入會同時收到自動暱稱與第一個成就。手機把暱稱放在題號上、成就放在送出鍵旁，
   // 保留共用元件的關閉鍵、讀屏提示及逾時。暱稱關閉後恢復一般任務通知的位置。
   function mountLoginNotices(){
+    // 一般任務與成就回饋排在題卷後面，作答與逐句解題都不會被浮框遮住。
+    const notices=make('div');
+    notices.dataset.missionNotices='';
+    document.querySelector('.exam-paper').after(notices);
+    const toasts=by('ac-toasts')||make('div');
+    toasts.id='ac-toasts';toasts.className='ac-toasts';notices.append(toasts);
     const slot=make('div');
     slot.className='exam-login-notices';
     by('exam-nav').before(slot);
     // profile 也會在手動改名或公開設定時發出，等共用元件寫入本次暱稱才接手。
     LabMission.on('profile',profile=>queueMicrotask(()=>{
       if(!matchMedia('(max-width:600px) and (orientation:portrait)').matches || !by('explanation').hidden)return;
-      const info=document.querySelector('body > .ms-info:not([hidden])');
+      const info=notices.querySelector('.ms-info:not([hidden])');
       if(!profile.nickname || !info?.querySelector('p')?.textContent.includes(profile.nickname))return;
-      let toasts=by('ac-toasts');
-      if(!toasts){toasts=make('div');toasts.id='ac-toasts';toasts.className='ac-toasts';}
       slot.append(info);
       by('exam-answer').append(toasts);
       // 共用提示框的 DOM 會重用；下一則提示要回到它原本的位置。
       const release=new MutationObserver(()=>{
         release.disconnect();
-        document.body.append(info,toasts);
+        notices.append(info,toasts);
       });
       release.observe(info,{attributes:true,attributeFilter:['hidden'],childList:true});
     }));

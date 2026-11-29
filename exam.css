@@ -177,6 +177,10 @@ html.learn-immersive.learn-imm-idle body.exam-page #workpad>.transport{opacity:.
   .exam-page .learn-mast { flex-wrap:wrap; height:auto; min-height:58px; gap:4px 10px; padding-block:6px; }
 }
 .exam-login-notices:empty { display:none; }
+.exam-page [data-mission-notices] > :is(.ms-near,.ac-toasts,.ms-celebrate) {
+  position:static; width:auto; max-width:100%; transform:none; margin:0;
+}
+.exam-page [data-mission-notices] .ms-celebrate { overflow:hidden; }
 @media (max-width:600px) and (orientation:portrait) {
   .exam-login-notices .ms-info, #exam-answer > .ac-toasts {
     position:static; width:auto !important; transform:none !important; margin:0;
