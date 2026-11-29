@@ -50,20 +50,30 @@ const latest = [...index.matchAll(/<a class="entry-card(?: entry-learn)?" href="
 assert.equal(latest.length, 10); assert.equal(new Set(latest.map(x => x.key)).size, 10);
 assert(latest.every((x, i) => !i || latest[i-1].date >= x.date));
 // 再核對本次首頁分支有沒有連帶更動科學內容、任務清單或資料庫規則。
-const base = process.env.HOME_REVIEW_BASE || git('merge-base', 'HEAD', 'origin/main').trim();
+const head = git('rev-parse', 'HEAD').trim();
+const base = process.env.HOME_REVIEW_BASE
+  ? git('rev-parse', '--verify', '--end-of-options', process.env.HOME_REVIEW_BASE + '^{commit}').trim()
+  : git('merge-base', 'HEAD', 'origin/main').trim();
+assert.notEqual(base, head, '比對基準等於 HEAD。請用 HOME_REVIEW_BASE 指定這批改動發布前的 commit。');
 const verification = /<meta name="google-site-verification" content="[^"]+"[^>]*>/;
 assert.match(index, verification);
 assert.equal(index.match(verification)[0], git('show', base + ':index.html').match(verification)[0]);
-const changed = new Set(git('diff', '--name-only', base).trim().split(/\r?\n/));
+const changed = new Set(git('diff', '--name-only', base, '--', '.', ':(exclude)tools/page-updated.json').trim().split(/\r?\n/));
 for (const f of ['firebase/database.rules.json', 'js/missions/index.js', 'js/chapter-map.js']) assert(!changed.has(f), '首頁分支連帶更動 ' + f);
-const clean = html => html.replace(/\s*<!-- SEO-BEGIN[\s\S]*?<!-- SEO-END -->/, '').replace(/<nav class="crumbs"[\s\S]*?<\/nav>/, '');
+const clean = html => html.replace(/\s*<!-- SEO-BEGIN[\s\S]*?<!-- SEO-END -->/, '').replace(/<nav class="crumbs"[\s\S]*?<\/nav>/, '')
+  .replace(/^[ \t]*<meta name="lab-updated" content="[^"]*">\r?\n/gm, '')
+  .replace(/(\b(?:href|src)=["'](?:[\w.-]+\/)*[\w.-]+\.(?:css|js))\?v=[\w-]+(?=["'])/g, '$1');
+let comparedPages = 0;
 for (const slug of pages) {
   const f = slug + '.html';
-  if (changed.has(f)) assert.equal(clean(read(f)), clean(git('show', base + ':' + f)), '實驗頁有非導覽或 SEO 變動 ' + f);
+  if (changed.has(f)) {
+    assert.equal(clean(read(f)), clean(git('show', base + ':' + f)), '實驗頁有非導覽或 SEO 變動 ' + f);
+    comparedPages++;
+  }
 }
 const files = Object.fromEntries(['index', 'labs', ...subjects.map(s => s.page)].map(slug => [slug + '.html', Buffer.byteLength(read(slug + '.html'))]));
 const out = process.env.HOME_REVIEW_OUT || path.join(ROOT, '.shots/home-v2-r2');
 fs.mkdirSync(out, { recursive: true });
-fs.writeFileSync(path.join(out, 'source-audit.json'), JSON.stringify({at: new Date().toISOString(), base, subjects: subjects.length, labs: seen.size, moduleHTMLPages: pages.size,
+fs.writeFileSync(path.join(out, 'source-audit.json'), JSON.stringify({at: new Date().toISOString(), head, base, comparedPages, subjects: subjects.length, labs: seen.size, moduleHTMLPages: pages.size,
   extraModules: [...pages].filter(s => !seen.has(s)), latest, files}, null, 2));
 console.log('來源稽核通過：' + subjects.length + ' 科，' + seen.size + ' 張實驗卡，最新上架 ' + latest.length + ' 張。');
