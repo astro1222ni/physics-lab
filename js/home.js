@@ -8,7 +8,8 @@
   if ('serviceWorker' in navigator && navigator.onLine) {
     navigator.serviceWorker.register('home-offline.js?' + version).then(() => navigator.serviceWorker.ready).then(reg => {
       function prepareOfflineHome() {
-        const urls = [...document.querySelectorAll('script[src], link[rel="stylesheet"], #latest-labs img[src]')].map(el => el.src || el.href);
+        if (!navigator.onLine) return;
+        const urls = [...document.querySelectorAll('script[src], link[rel="stylesheet"], .hero-grid img.module-thumb[src], #latest-labs img.module-thumb[src]')].map(el => el.src || el.href);
         const settings = new URL(document.querySelector('script[src*="js/settings.js"]').src);
         for (const file of ['home-core', 'catalog']) urls.push(new URL('js/' + file + '.js?' + version, document.baseURI).href);
         for (const file of ['hans-map', 'classroom']) urls.push(new URL('js/' + file + '.js' + settings.search, document.baseURI).href);
@@ -17,6 +18,7 @@
       }
       if (document.readyState === 'complete') prepareOfflineHome();
       else window.addEventListener('load', prepareOfflineHome, {once: true});
+      window.addEventListener('lab:themechange', prepareOfflineHome);
     }).catch(() => {});
   }
   function load(file) { return new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'js/' + file + '?' + version; s.onload = resolve; s.onerror = reject; document.head.appendChild(s); }); }
