@@ -647,14 +647,15 @@
   function subText(c, base, sub, x, y, color, px, align) {
     c.font = fnt(px, 600);
     const bw = c.measureText(base).width;
-    c.font = fnt(px * 0.75, 600);
+    const subFont = fnt(Math.max(9, px * 0.75), 600);
+    c.font = subFont;
     const sw = c.measureText(sub).width;
     let x0 = x;
     if (align === 'right') x0 = x - bw - sw;
     else if (align === 'center') x0 = x - (bw + sw) / 2;
     c.fillStyle = color; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     c.font = fnt(px, 600); c.fillText(base, x0, y);
-    c.font = fnt(px * 0.75, 600); c.fillText(sub, x0 + bw, y + px * 0.28);
+    c.font = subFont; c.fillText(sub, x0 + bw, y + px * 0.28);
     return x0;
   }
   function drawSpectrum(inf) {

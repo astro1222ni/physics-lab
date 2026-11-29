@@ -841,7 +841,15 @@
   function frame() {
     raf = 0;
     const now = performance.now();
-    if (state.play && state.play.kind === 'pluck' && (now - state.play.t0) / 1000 > state.play.life) { state.play = null; updateStopBtn(); }
+    const p = state.play;
+    if (p && p.kind === 'pluck') {
+      const elapsed = (now - p.t0) / 1000;
+      const envelope = p.amps.reduce(function (sum, amp, i) {
+        return sum + Math.abs(amp) * Math.exp(-elapsed / p.taus[i]);
+      }, 0);
+      // 模態相位暫時抵消不算衰減完畢。用位移上界確認整條弦都低於半個 CSS 像素。
+      if (envelope * p.boost * Lo.strH * 0.36 <= 0.5) { state.play = null; updateStopBtn(); }
+    }
     if (!stage.classList.contains('is3d')) draw(now); else drawSpectrum(now);
     if (view3 && view3.active) view3.frame();
     if (state.play || state.pull) raf = requestAnimationFrame(frame);
@@ -880,13 +888,13 @@
     const inf = info(false);
     const taus = [];
     for (let n = 1; n <= inf.a.length; n++) taus.push(S.decayTau(n, inf.f1, inf.inst));
-    const life = Math.min(9, 5 * taus[0]);
-    state.play = { kind: 'pluck', t0: performance.now(), inf: inf, amps: inf.a.map(function (a) { return a * h; }), taus: taus, h: h, life: life };
+    const audioDur = Math.min(9, 5 * taus[0]);
+    state.play = { kind: 'pluck', t0: performance.now(), inf: inf, amps: inf.a.map(function (a) { return a * h; }), taus: taus, h: h };
     state.play.boost = boostOf(state.play.amps);
     let off = false;
     if (!inf.silent) {
       if (MA.enabled()) {
-        MA.modal({ modes: pluckModes(inf, h), gain: Math.min(0.9, 0.45 + 0.45 * h) * (inf.hand === 'touch' ? Math.max(0.4, inf.peak) : 1), dur: life, attack: 0.004 });
+        MA.modal({ modes: pluckModes(inf, h), gain: Math.min(0.9, 0.45 + 0.45 * h) * (inf.hand === 'touch' ? Math.max(0.4, inf.peak) : 1), dur: audioDur, attack: 0.004 });
       } else off = soundOffHint();
     }
     if (!off) say(describePlay(inf, false));
@@ -1592,6 +1600,7 @@
     $('view3d').setAttribute('aria-pressed', String(mode === '3d'));
   }
   function setView(mode) {
+    if (state.play && state.play.kind === 'pluck' && (mode === '3d') !== !!(view3 && view3.active)) stopAll(false);
     if (mode === '3d') {
       if (view3 && view3.active) return;
       const token = ++loadToken;
@@ -1678,5 +1687,6 @@
     new ResizeObserver(function () { if (cv.clientWidth !== lastW || cv2.clientWidth !== lastW2) { lastW = cv.clientWidth; lastW2 = cv2.clientWidth; resize(); } }).observe(stage);
   } else window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', function () { if (document.hidden) stopAll(false); });
+  window.addEventListener('pagehide', function () { stopAll(false); });
   resize();
 })();

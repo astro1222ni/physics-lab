@@ -6,6 +6,8 @@
 'use strict';
 const ROOT = require('path').resolve(__dirname, '..', '..') + '/';
 const TC = require(ROOT + 'js/temperament-core.js');
+const fs = require('node:fs');
+const vm = require('node:vm');
 const missions = [];
 global.window = { LabMission: { register: (id, list) => list.forEach(m => missions.push(Object.assign({ mem: {} }, m))) } };
 global.LabMission = global.window.LabMission;
@@ -84,7 +86,7 @@ expect('1', [stackListen('pythagorean', 0, 12)], true, '五度相生疊 12 個�
 expect('1', [stackListen('just', 0, 12)], true, '純律也疊純五度');
 expect('1', [stackListen('pythagorean', 0, 11)], false, '只疊 11 個');
 expect('1', [stackListen('equal', 0, 12)], false, '十二平均律的五度不是純五度');
-expect('2', [compare('pythagorean', 0, 0, [60, 64])], true, '選 C4–E4，按「比較三種音律」');
+expect('2', [compare('pythagorean', 0, 0, [60, 64])], true, '選 C4–E4，開音效並完整播放三種音律');
 expect('2', [compare('pythagorean', 0, 0, [60, 67])], false, '五度不算');
 expect('2', [listen('pythagorean', 0, 0, [60, 64])], false, '只按播放不算');
 {
@@ -267,6 +269,56 @@ console.log('\n亂按模擬（2000 回 × 80 步隨機操作；滑桿隨機拖�
   const risky = missions.filter(m => m.level >= 6 && (counts[m.id] || 0) / 2000 > 0.05);
   if (risky.length) { fail++; console.log('  ✗ 6 級以上的任務亂按就完成的比例超過 5%：' + risky.map(m => m.id).join('、')); }
   else console.log('  ✓ 6 級以上的任務亂按完成的比例都不到 5%');
+}
+
+// ---------- 用實驗頁的按鍵處理與畫格迴圈，驗證事件送出的時機 ----------
+{
+  const src = fs.readFileSync(ROOT + 'js/temperament.js', 'utf8');
+  const section = (start, end) => {
+    const a = src.indexOf(start), b = src.indexOf(end, a + start.length);
+    if (a < 0 || b < 0) throw Error('找不到音律比較的驗證區段');
+    return src.slice(a, b);
+  };
+  const buttons = {}, events = [], phases = [], scheduled = [];
+  const audio = { state: 'running', currentTime: 0 };
+  let wall = 0, sound = false;
+  const state = { kind: 'pythagorean', tonic: 0, w: 0, notes: [60, 64], held: {} };
+  const noOp = () => {};
+  const env = {
+    TC, state, AU: { enabled: () => sound, context: () => audio, stopAll: noOp, playing: () => false,
+      tone: o => { scheduled.push(o); return {}; } },
+    performance: { now: () => wall }, GAIN: 0.5, raf: 0,
+    $: id => ({ addEventListener: (name, fn) => { buttons[id] = fn; } }),
+    soundCheck: () => sound, requestDraw: noOp, updateCanvasLabels: noOp, comparePhase: i => phases.push(i), say: noOp,
+    stopAuto: noOp, T: a => a, view3: null, cv: {}, cvB: {},
+    analysis: (k, notes, from) => analysis(k, state.tonic, state.w, notes, from),
+    emit: (type, data) => events.push({ type, data })
+  };
+  vm.createContext(env);
+  vm.runInContext(
+    section('const CMP_SEG', '\n') + '\n' +
+    section('  function playNotes', "  $('play').addEventListener") +
+    section("  $('compare').addEventListener", '  function comparePhase') +
+    section('  function busy()', '  AU.onChange(updateStop);') +
+    section('  function frame()', '  // =====================================================================') +
+    '\nthis.frame = frame;', env
+  );
+  function advance(seconds) { wall += seconds * 1000; if (sound) audio.currentTime += seconds; env.frame(); }
+  function check(ok, note) { console.log('  ' + (ok ? '✓ ' : '✗ ') + note); if (!ok) fail++; }
+  check(events.length === 0, '預設載入沒有比較事件');
+  buttons.compare(); advance(7);
+  check(events.length === 0 && scheduled.length === 0, '靜音示範結束沒有比較事件');
+  sound = true;
+  buttons.compare();
+  advance(0.1); advance(2); advance(2);
+  check(events.length === 0, '三段都已出現，最後一段仍在播放時沒有比較事件');
+  buttons.stop(); advance(3);
+  check(events.length === 0, '中途停止後仍沒有比較事件');
+  phases.length = 0;
+  buttons.compare(); advance(0.1); advance(2); advance(2); advance(2); advance(1);
+  check(events.length === 1 && events[0].type === 'compare' && phases.join(',') === '0,1,2', '三段完整播完只送一次比較事件');
+  expect('2', events, true, '實驗頁的比較完成事件能達成公開任務');
+  check(missions.filter(m => m.hidden).every(m => events.every(e => !m.check(e, {}))), '比較完成事件沒有順帶達成隱藏任務');
 }
 
 // ---------- 總覽 ----------

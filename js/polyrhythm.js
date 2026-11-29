@@ -279,6 +279,7 @@
     a.voices.forEach(function (v, i) { setHTML('vr' + i, voiceHTML(v)); });
     const span = a.L;
     setHTML('rdU', a.nActive ? '<span class="pat">' + (span <= 64 ? a.union : a.union.slice(0, 64) + '…') + '</span>' : '—');
+    $('cycleEnd').hidden = a.mode !== 'step' || a.nActive < 2 || a.periodSec <= MAX_PLAY;
     let per = a.L + T(' 格', ' boxes') + ' <small>(' + secTxt(a.periodSec) + ')</small>';
     if (a.nActive >= 2) per = 'lcm = ' + per;
     if (a.Pmin < a.L) per += '<br><small>' + T('節奏本身每 ' + a.Pmin + ' 格就重複', 'the rhythm itself repeats every ' + a.Pmin + ' boxes') + '</small>';
@@ -332,13 +333,14 @@
   const seq = AU.sequencer({ tick: tick, onRebase: function (delta) {
     // 音訊環境晚一步才開始跑：排程器把時鐘換到音訊時鐘，這裡的錨點跟著平移（畫面用的頁面時鐘 pA 不動）
     const p = state.play;
-    if (p) { p.tA += delta; p.lastT1 += delta; }
+    if (p && !p.preview) { p.tA += delta; p.lastT1 += delta; }
   } });
   /** 現在的「聲部 1 第幾格」（畫面用；頁面時鐘，不受音訊時鐘換基準影響） */
   function beatNow() {
     const p = state.play;
     if (!p) return 0;
-    return p.b0 + (performance.now() / 1000 - p.pA) / p.step;
+    const beat = p.b0 + (performance.now() / 1000 - p.pA) / p.step;
+    return p.preview ? Math.min(p.preview.end, beat) : beat;
   }
   function gOfBeat(b) { const a = analysis(); return a.mode === 'cycle' ? b * a.L / state.voices[0].n : b; }
   /** 排程器：把 [t0, t1) 之間的細格排出聲音 */
@@ -371,6 +373,7 @@
   /** 速度、對齊、格數改了：從目前已排到的時刻接著排（不重複、不漏） */
   function retime() {
     const p = state.play;
+    if (p && p.preview) { stopEverything(); return; }
     if (!p || !p.tA) return;
     const t = Math.max(p.lastT1, AU.now());
     const b = p.b0 + (t - p.tA) / p.step;
@@ -390,16 +393,21 @@
     const c = on ? AU.context() : null;
     if (c && c.state !== 'running' && c.resume) {
       // 音訊環境還沒開始跑：等它開始再排程（否則時鐘基準會換掉）
-      let done = false;
-      const go = function () { if (done || !state.play) return; done = true; startSeq(0); updateStop(); };
+      const p = state.play;
+      const go = function () {
+        if (state.play !== p || !p.resumeTimer) return;
+        clearTimeout(p.resumeTimer); p.resumeTimer = 0;
+        startSeq(0); updateStop();
+      };
+      p.resumeTimer = setTimeout(go, 400);
       c.resume().then(go, go);
-      setTimeout(go, 400);
     } else startSeq(0);
     updateStop(); requestDraw();
     return on;
   }
   function endPlay(reason) {
     if (!state.play) return;
+    clearTimeout(state.play.resumeTimer);
     state.play = null;
     seq.stop();
     AU.stopAll(0.06);
@@ -418,11 +426,23 @@
     emit('play', { src: 'play' });
     if (on) say(T('播放：', 'Playing: ') + combinedSentence());
   });
+  $('cycleEnd').addEventListener('click', function () {
+    stopEverything(true);
+    const a = analysis();
+    const now = performance.now() / 1000;
+    const lead = Math.floor(3 / a.stepSec);
+    state.play = { pA: now, b0: a.L - lead, step: a.stepSec, lastVis: -1,
+      preview: { end: a.L, arrive: now + lead * a.stepSec, shown: false } };
+    say(T('靜音預覽：從第 ' + (a.L - lead + 1) + ' 格接著走到共同循環起點。',
+      'Silent preview: from box ' + (a.L - lead + 1) + ' to the start of the next combined cycle.'));
+    updateStop(); requestDraw();
+  });
   $('stop').addEventListener('click', function () { stopEverything(); say(T('已停止。', 'Stopped.')); });
   function updateStop() { $('stop').disabled = !(state.play || AU.playing()); }
   AU.onChange(function () { updateStop(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.play) endPlay('stop'); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) stopEverything(); });
+  window.addEventListener('pagehide', function () { stopEverything(); });
 
   // ---------- 狀態列、音效開關 ----------
   let sayTimer = 0;
@@ -444,9 +464,10 @@
     if (!ev.detail || ev.detail.name !== 'sound') return;
     updateSoundButton();
     // 播放中打開音效：在這次點擊裡建立音訊環境，從目前的位置接著排程（音訊時鐘換了基準）
-    if (ev.detail.value && state.play) {
+    if (ev.detail.value && state.play && !state.play.preview) {
       const c = AU.context();
-      const go = function () { if (state.play && state.play.tA) startSeq(beatNow()); };
+      const p = state.play;
+      const go = function () { if (state.play === p && p.tA) startSeq(beatNow()); };
       if (c && c.state !== 'running' && c.resume) c.resume().then(go, go); else go();
     }
     updateStop();
@@ -831,13 +852,14 @@
     const now = performance.now();
     let more = false;
     const p = state.play;
-    if (p && !p.tA) more = true;   // 等音訊環境開始跑
+    if (p && !p.tA && !p.preview) more = true;   // 等音訊環境開始跑
     else if (p) {
-      if (!seq.running) { endPlay('stop'); }   // 被 Esc、關音效或切到背景停掉
+      if (!p.preview && !seq.running) { endPlay('stop'); }   // 被 Esc、關音效或切到背景停掉
       else {
         // 音訊時鐘換了基準（例如播放中才建立音訊環境）：從目前位置重新排程
         if (p.tA && seq.running && Math.abs((AU.now() - p.tA) - (now / 1000 - p.pA)) > 0.3) startSeq(beatNow());
-        if ((now - p.startPerf) / 1000 > MAX_PLAY) endPlay('time');
+        if (p.preview && p.preview.shown && now / 1000 >= p.preview.shown + 0.65) endPlay('stop');
+        else if ((now - p.startPerf) / 1000 > MAX_PLAY) endPlay('time');
         else {
           const g = gOfBeat(beatNow()), gi = Math.floor(g + 1e-9);
           if (p.lastVis < 0) p.lastVis = gi - 1;
@@ -853,6 +875,12 @@
             if (a.nActive >= 2 && who.length === a.nActive) state.flashes.push({ v: -1, cell: -1, t: now, sync: true });
           }
           p.lastVis = gi;
+          if (p.preview && !p.preview.shown && now / 1000 >= p.preview.arrive) {
+            p.preview.shown = now / 1000;
+            say(a.hits[0].length === a.nActive
+              ? T('回到共同循環起點：各聲部的重音再次同時響應。', 'Back at the combined cycle start: all voices accent this box again.')
+              : T('回到共同循環起點：各聲部回到第 1 格。', 'Back at the combined cycle start: every voice returns to box 1.'));
+          }
           state.flashes = state.flashes.filter(function (f) { return now - f.t < 460; });
           more = true;
         }
@@ -914,6 +942,7 @@
     $('view3d').setAttribute('aria-pressed', String(mode === '3d'));
   }
   function setView(mode) {
+    if (state.play && state.play.preview && (mode === '3d') !== !!(view3 && view3.active)) stopEverything();
     if (mode === '3d') {
       if (view3 && view3.active) return;
       const token = ++loadToken;

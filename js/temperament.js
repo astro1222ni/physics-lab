@@ -133,6 +133,7 @@
 
   // ---------- 選音 ----------
   function setSelection(list, src) {
+    if (state.play && state.play.mode === 'compare') stopEverything();
     const seen = [];
     list.forEach(function (m) { if (m >= TC.KEY_LO && m <= NOTE_HI && seen.indexOf(m) < 0) seen.push(m); });
     state.order = seen.slice(-MAXN);
@@ -382,7 +383,8 @@
     const w = Math.max(0, Math.min(TC.W_MAX, val(elW)));
     if (w === state.w) { renderNarrow(); return; }
     state.w = w;
-    if (state.kind !== 'regular') { stopEverything(); state.kind = 'regular'; }
+    if (state.kind !== 'regular' || (state.play && state.play.mode === 'compare')) stopEverything();
+    state.kind = 'regular';
     refreshAll();
   });
   elW.addEventListener('change', function () {
@@ -405,8 +407,8 @@
   }
   function playNotes(kind, notes, at, dur) {
     const g = GAIN / Math.sqrt(Math.max(1, notes.length));
-    notes.forEach(function (m) {
-      AU.tone({ f0: TC.freq(kind, state.tonic, m, state.w), partials: TC.partials(), dur: dur, gain: g, attack: 0.04, release: 0.45, at: at });
+    return notes.map(function (m) {
+      return AU.tone({ f0: TC.freq(kind, state.tonic, m, state.w), partials: TC.partials(), dur: dur, gain: g, attack: 0.04, release: 0.45, at: at });
     });
   }
   function beginVisual(o) {
@@ -430,12 +432,16 @@
     state.beatSrc = 'sel';
     const kinds = TC.BASIC.slice();
     if (state.kind === 'regular') kinds.push('regular');
-    const t0 = AU.now() + 0.05, seg = CMP_SEG + CMP_GAP;
-    if (on) kinds.forEach(function (k, i) { playNotes(k, state.notes, t0 + i * seg, CMP_SEG - 0.35); });
-    beginVisual({ mode: 'compare', kinds: kinds, seg: seg, total: kinds.length * seg });
+    const audio = on ? AU.context() : null;
+    const t0 = audio ? audio.currentTime + 0.05 : 0, seg = CMP_SEG + CMP_GAP;
+    const voices = audio ? kinds.map(function (k, i) {
+      return playNotes(k, state.notes, t0 + i * seg, CMP_SEG - 0.35);
+    }) : [];
     const results = {};
     kinds.forEach(function (k) { results[k] = analysis(k, state.notes, 'compare'); });
-    emit('compare', { kind: state.kind, notes: state.notes.slice(), tonic: state.tonic, w: state.w, count: state.notes.length, results: results });
+    const comparison = voices.length && voices.every(function (part) { return part.every(Boolean); })
+      ? { kind: state.kind, notes: state.notes.slice(), tonic: state.tonic, w: state.w, count: state.notes.length, results: results } : null;
+    beginVisual({ mode: 'compare', kinds: kinds, seg: seg, total: kinds.length * seg, audio: audio, audioStart: t0, comparison: comparison, shown: 0 });
   });
   function comparePhase(i) {
     const k = state.play.kinds[i];
@@ -513,7 +519,7 @@
   });
   $('clear').addEventListener('click', function () {
     stopAuto();
-    if (state.play && state.play.mode === 'stack') stopEverything();
+    if (state.play && (state.play.mode === 'stack' || state.play.mode === 'compare')) stopEverything();
     state.stack = 0; state.anim = null;
     if (state.beatSrc === 'stack') state.beatSrc = 'sel';
     renderStack(); updateCanvasLabels(); rebuild3D(); requestDraw();
@@ -535,6 +541,7 @@
   AU.onChange(updateStop);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && busy()) stopEverything(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) stopEverything(); });
+  window.addEventListener('pagehide', stopEverything);
 
   // =====================================================================
   // 狀態列、音效開關
@@ -555,7 +562,10 @@
     updateSoundButton();
   });
   window.addEventListener('lab:settingschange', function (ev) {
-    if (ev.detail && ev.detail.name === 'sound') { updateSoundButton(); updateStop(); }
+    if (ev.detail && ev.detail.name === 'sound') {
+      if (!ev.detail.value && state.play && state.play.mode === 'compare') stopEverything();
+      updateSoundButton(); updateStop();
+    }
   });
 
   // =====================================================================
@@ -934,12 +944,24 @@
     let more = false;
     if (state.anim) { if (now - state.anim.t0 >= STACK_ANIM * 1000 || D.reducedMotion()) state.anim = null; else more = true; }
     if (state.play) {
-      const el = (now - state.play.t0) / 1000;
-      if (el >= state.play.total) { state.play = null; updateStop(); updateCanvasLabels(); }
-      else {
+      const p = state.play;
+      const wall = (now - p.t0) / 1000;
+      const audioRunning = p.audio && p.audio.state === 'running';
+      const el = audioRunning ? Math.max(0, p.audio.currentTime - p.audioStart) : wall;
+      if (p.audio && !audioRunning && p.shown) p.comparison = null;
+      if (el >= p.total) {
+        state.play = null; updateStop(); updateCanvasLabels();
+        if (audioRunning && AU.enabled() && p.comparison && p.shown === p.kinds.length) {
+          emit('compare', p.comparison);
+        } else if (p.audio && !audioRunning) AU.stopAll(0.08);
+      } else {
         more = true;
-        const idx = Math.min(state.play.kinds.length - 1, Math.floor(el / state.play.seg));
-        if (idx !== state.play.idx) { state.play.idx = idx; if (state.play.mode === 'compare') { comparePhase(idx); updateCanvasLabels(); } }
+        const idx = Math.min(p.kinds.length - 1, Math.floor(el / p.seg));
+        if (idx !== p.idx) {
+          p.idx = idx;
+          if (p.mode === 'compare') { comparePhase(idx); updateCanvasLabels(); }
+        }
+        if (audioRunning && p.audio.currentTime >= p.audioStart && idx === p.shown) p.shown++;
       }
     }
     if (Object.keys(state.held).length && !D.reducedMotion()) more = true;
@@ -996,6 +1018,7 @@
     $('view3d').setAttribute('aria-pressed', String(mode === '3d'));
   }
   function setView(mode) {
+    if (state.play && state.play.mode === 'compare' && (mode === '3d') !== !!(view3 && view3.active)) stopEverything();
     if (mode === '3d') {
       if (view3 && view3.active) return;
       const token = ++loadToken;

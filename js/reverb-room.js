@@ -179,6 +179,7 @@
     b.addEventListener('click', function () {
       const f = b.getAttribute('data-formula');
       if (f === state.cfg.formula) return;
+      if (state.play && state.play.kind === 'clap') stopAll(false);
       state.cfg.formula = f;
       recompute(); syncUI(); requestDraw();
       say(T('使用', 'Using ') + (f === 'eyring' ? T('艾林公式：T60 = ', 'Eyring’s formula: T60 = ') + secs(an.te) : T('賽賓公式：T60 = ', 'Sabine’s formula: T60 = ') + secs(an.ts)) + T('。', '.'));
@@ -187,17 +188,18 @@
   });
   document.querySelectorAll('#orderSeg button').forEach(function (b) {
     b.addEventListener('click', function () {
+      if (state.play && state.play.kind === 'clap') stopAll(false);
       state.cfg.order = +b.getAttribute('data-order') === 1 ? 1 : 2;
       recompute(); syncUI(); requestDraw();
     });
   });
-  $('wetOn').addEventListener('click', function () { state.dry = false; syncUI(); });
-  $('dryOn').addEventListener('click', function () { state.dry = true; syncUI(); });
+  $('wetOn').addEventListener('click', function () { if (state.dry && state.play && state.play.kind === 'clap') stopAll(false); state.dry = false; syncUI(); });
+  $('dryOn').addEventListener('click', function () { if (!state.dry && state.play && state.play.kind === 'clap') stopAll(false); state.dry = true; syncUI(); });
 
   /** 改了任何房間設定 */
   function changed() {
     markCustom();
-    if (state.play) { MA.stopAll(0.08); state.play = null; }
+    if (state.play) stopAll(false);
     recompute();
     syncUI();
     requestDraw();
@@ -595,7 +597,7 @@
     const a = an;
     const x0 = ox + 46, x1 = ox + w - 14, y0 = oy + 26, y1 = oy + h - 30;
     const Ts = [a.ts, a.te].concat(state.log.map(function (l) { return l.T; })).filter(function (t) { return t > 0 && isFinite(t); });
-    let tmax = Math.max(0.3, Math.min(14, Math.max.apply(null, Ts.length ? Ts : [1]) * 1.15));
+    let tmax = Math.max(0.3, Math.max(Math.min(14, Math.max.apply(null, Ts.length ? Ts : [1]) * 1.15), a.T * 70 / 60));
     const tstep = niceStep(tmax, 5);
     tmax = Math.ceil(tmax / tstep) * tstep;
     const TX = function (t) { return x0 + (x1 - x0) * t / tmax; };
@@ -651,14 +653,15 @@
     }
     D.pill(c, T('賽賓 ', 'Sabine ') + secs(a.ts), x0 + 4, y0 - 4, COL['rv-sab'], 'left', fnt(11, 700));
     D.pill(c, T('艾林 ', 'Eyring ') + secs(a.te), x1, y0 - 4, COL['rv-eyr'], 'right', fnt(11, 700));
-    // 播放時的游標（真實時間）
+    // 播放時的游標以圖上的物理時間為準，長尾段加速顯示。
     const p = state.play;
     if (p && p.kind === 'clap' && p.T > 0) {
-      const t = (now - p.t0) / 1000;
-      if (t <= Math.min(tmax, p.T * 70 / 60)) {
+      const t = Math.min(p.T * 70 / 60, (now - p.t0) / 1000 * p.decaySpeed);
+      if (t <= tmax) {
         const db = -60 * t / p.T;
         D.ball(c, TX(t), DY(db), 5.5, COL.accent, { glow: 0.4 });
-        D.pill(c, num(db, 0) + ' dB', TX(t) + 8, DY(db) - 6, COL.accent, 'left', fnt(11, 700));
+        const right = TX(t) > x1 - 75;
+        D.pill(c, num(db, 0) + ' dB', TX(t) + (right ? -8 : 8), DY(db) - 6, COL.accent, right ? 'right' : 'left', fnt(11, 700));
       }
     }
     c.restore();
@@ -785,12 +788,20 @@
   function say(msg) { const el = $('status'); clearTimeout(sayTimer); sayTimer = setTimeout(function () { el.textContent = msg || ''; }, 30); }
   let rv = null;
   /** 迴響效果器（全頁共用一個）；直達聲與迴響的比例依臨界距離：迴響能量 ÷ 直達聲能量 = (r0/rc)² */
+  function audioT60(t60) { return Math.max(0.05, Math.min(8, t60)); }
   function reverbFor(t60) {
     const wet = Math.max(0.08, Math.min(0.9, an.r0 / (an.r0 + Math.max(0.05, an.rc))));
-    const tt = Math.max(0.05, Math.min(8, t60));
+    const tt = audioT60(t60);
     if (!rv) rv = MA.reverb({ t60: tt, wet: wet, predelay: 0.012 });
     else rv.set(tt, wet);
     return rv;
+  }
+  function decaySummary(t60) {
+    const theory = T('理論 T60 ' + secs(t60), 'Model T60 ' + secs(t60));
+    if (t60 <= 0.02) return theory + T('，示範無迴響尾音。', '; the demo has no reverberation tail.');
+    const heard = audioT60(t60);
+    const tail = Math.min(8, heard * 1.1 + 0.012);
+    return theory + T('，音效 T60 ' + secs(heard) + '，迴響尾音約 ' + secs(tail) + '。', '; audio T60 ' + secs(heard) + ', reverberation tail about ' + secs(tail) + '.');
   }
   function slowFactor() {
     const diag = Math.hypot(state.cfg.L, state.cfg.W);
@@ -799,7 +810,10 @@
   function clap() {
     MA.stopAll(0.03);
     const a = an, Tp = a.T;
-    state.play = { kind: 'clap', t0: performance.now(), T: Tp, slow: slowFactor(), life: Math.max(ANIM + 0.2, Math.min(9.5, Tp * 70 / 60 + 0.3)) };
+    const decayTime = Tp * 70 / 60;
+    const decaySpeed = Math.max(1, decayTime / 9.2);
+    state.play = { kind: 'clap', t0: performance.now(), T: Tp, slow: slowFactor(),
+      decaySpeed: decaySpeed, life: Math.max(ANIM + 0.2, Math.min(decayTime, 9.2) + 0.3) };
     let off = false;
     if (MA.enabled()) {
       const t0 = MA.now() + 0.04;
@@ -814,9 +828,12 @@
         });
       }
     } else off = soundOffHint();
-    if (!off) say(state.dry ? T('乾聲的拍手：只有直達聲，沒有房間。', 'A dry clap: the direct sound only, no room.')
-      : T('拍手：直達聲 ' + num(a.t0 * 1000, 1) + ' ms 後到，第一個反射再晚 ' + num(a.itdg, 1) + ' ms；迴響 ' + secs(Tp) + ' 後降低 60 分貝。',
-        'Clap: the direct sound arrives after ' + num(a.t0 * 1000, 1) + ' ms, the first reflection ' + num(a.itdg, 1) + ' ms later; the reverberation drops 60 dB in ' + secs(Tp) + '.'));
+    const speed = decaySpeed > 1
+      ? T('衰減圖以 ' + num(decaySpeed, 1) + ' 倍速播放。', 'The decay cursor runs at ' + num(decaySpeed, 1) + '× speed.') : '';
+    if (off) say(MA.offHint() + ' ' + speed);
+    else if (state.dry) say(T('乾聲的拍手：只有直達聲。衰減圖顯示房間的理論迴響。', 'Dry clap: direct sound only. The plot shows the room’s predicted decay.') + ' ' + speed);
+    else say(T('直達聲 ' + num(a.t0 * 1000, 1) + ' ms 後到，第一個反射再晚 ' + num(a.itdg, 1) + ' ms。 ',
+      'Direct sound arrives after ' + num(a.t0 * 1000, 1) + ' ms; the first reflection arrives ' + num(a.itdg, 1) + ' ms later. ') + decaySummary(Tp) + ' ' + speed);
     emitPlay('clap');
     updateStopBtn();
     requestDraw();
@@ -841,7 +858,7 @@
       });
     } else off = soundOffHint();
     if (!off) say(state.dry ? T('〈小星星〉，乾聲（沒有房間的迴響）。', '“Twinkle, Twinkle”, dry (no room).')
-      : T('〈小星星〉在' + presetName(state.preset) + '裡：迴響 ' + secs(Tp) + '。注意音和音之間有沒有連在一起。', '“Twinkle, Twinkle” in this room: reverberation ' + secs(Tp) + '. Listen whether the notes run into each other.'));
+      : T('〈小星星〉在' + presetName(state.preset) + '裡。', '“Twinkle, Twinkle” in this room. ') + decaySummary(Tp) + T('注意音和音之間有沒有連在一起。', ' Listen whether the notes run into each other.'));
     emitPlay('melody');
     updateStopBtn();
     requestDraw();
@@ -1048,6 +1065,7 @@
   }
   function setPressed(mode) { $('view2d').setAttribute('aria-pressed', String(mode === '2d')); $('view3d').setAttribute('aria-pressed', String(mode === '3d')); }
   function setView(mode) {
+    if (state.play && state.play.kind === 'clap' && (mode === '3d') !== !!(view3 && view3.active)) stopAll(false);
     if (mode === '3d') {
       if (view3 && view3.active) return;
       const token = ++loadToken;
@@ -1140,5 +1158,6 @@
     new ResizeObserver(function () { if (cv.clientWidth !== lastW || cv2.clientWidth !== lastW2) { lastW = cv.clientWidth; lastW2 = cv2.clientWidth; resize(); } }).observe(stage);
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden) stopAll(false); else requestDraw(); });
+  window.addEventListener('pagehide', function () { stopAll(false); });
   resize();
 })();

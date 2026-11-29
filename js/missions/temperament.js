@@ -30,7 +30,7 @@
     {
       id: 'temperament-2', level: 2,
       title: { zh: '三種音律比一比', en: 'Three tunings side by side' },
-      desc: { zh: '選一個大三度（例如 C 和 E），按「比較三種音律」，依序聽五度相生、純律、十二平均律。', en: 'Pick a major third (C and E, say) and press “Compare tunings” to hear it in Pythagorean, just and equal temperament in turn.' },
+      desc: { zh: '打開音效，選一個大三度（例如 C 和 E），按「比較三種音律」，依序聽完五度相生、純律、十二平均律。', en: 'Turn the sound on, pick a major third (C and E, say) and press “Compare tunings”. Listen to it in Pythagorean, just and equal temperament in turn.' },
       check: function (ev) { const d = ev.data; return ev.type === 'compare' && d.results && d.results.just && d.results.just.pairs.some(function (p) { return p.semis === 4; }); }
     },
     {

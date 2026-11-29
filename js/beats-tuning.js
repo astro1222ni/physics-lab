@@ -40,7 +40,7 @@
     fRef: Core.REF_DEFAULT, coarse: Core.OFFSET_DEFAULT, fine: 0,
     iv: 'unison', target: 'just', mode: 'rich',
     touched: false,          // 學生轉過調音旋鈕
-    play: null,              // 正在播放：{ t0, deadline, voices, timer, last }
+    play: null,              // 音訊截止時間與畫面觀察起點各自計算
     ph1: 0, ph2: 0, tPlay: 0,  // 播放中累積的基頻相位與經過時間
     taps: [], tapRes: null, tapFlash: -1e9,
     records: []
@@ -159,7 +159,10 @@
   function changed(final, src) {
     analyze();
     const key = [state.fRef, an.f2, state.iv, state.mode, state.target].join('|');
-    if (key !== lastKey) { lastKey = key; resetTaps(); }
+    if (key !== lastKey) {
+      lastKey = key; resetTaps();
+      if (state.play) state.play.observeFrom = state.tPlay;
+    }
     renderButtons(); renderOutputs(); renderReadouts(); updateVoices(); update3D(true); requestDraw(); scheduleLabel();
     if (final) {
       emit('tune', evData(src));
@@ -185,8 +188,8 @@
   mdBtns.forEach(function (b) {
     b.addEventListener('click', function () {
       if (state.mode === b.dataset.mode) { changed(true, 'mode'); return; }
+      stopEverything();
       state.mode = b.dataset.mode;
-      retimbre();
       changed(true, 'mode');
     });
   });
@@ -202,7 +205,6 @@
   }
   function partialList() { return Core.partials(state.mode).map(function (p) { return { k: p.k, a: p.a }; }); }
   function limit() { return state.mode === 'pure' ? PURE_LIMIT : RICH_LIMIT; }
-  function voiceEnded() { if (state.play) setTimeout(function () { endPlay('time'); }, 0); }
   function buildVoices() {
     const p = state.play;
     p.voices = [];
@@ -211,7 +213,7 @@
     if (remain <= 0.05) return;
     const parts = partialList();
     [state.fRef, an.f2].forEach(function (f) {
-      const h = AU.sustain({ f0: f, partials: parts, gain: GAIN, attack: 0.04, maxDur: remain, onEnd: voiceEnded });
+      const h = AU.sustain({ f0: f, partials: parts, gain: GAIN, attack: 0.04, maxDur: remain, onEnd: function () { finishAudio(p); } });
       if (h) p.voices.push(h);
     });
   }
@@ -221,25 +223,27 @@
     p.voices[0].set({ f0: state.fRef }, 0.03);
     p.voices[1].set({ f0: an.f2 }, 0.03);
   }
-  function retimbre() {
-    const p = state.play;
-    if (!p) return;
-    if (state.mode === 'pure') {
-      const dl = performance.now() + PURE_LIMIT * 1000;
-      if (dl < p.deadline) { p.deadline = dl; clearTimeout(p.timer); p.timer = setTimeout(function () { endPlay('time'); }, PURE_LIMIT * 1000); }
+  function finishAudio(p) {
+    if (state.play !== p || !p.timer) return;
+    clearTimeout(p.timer);
+    p.timer = 0;
+    stopVoices(0.25);
+    p.voices = [];
+    if (state.tPlay - p.observeFrom < an.period && isFinite(an.period)) {
+      say(T('聲音示範已結束，畫面繼續走完一拍。', 'The sound has ended. The display continues through a full beat.'));
     }
-    const parts = partialList();
-    p.voices.forEach(function (v) { v.set({ partials: parts }); });
   }
   function stopVoices(fade) { if (state.play) state.play.voices.forEach(function (v) { v.stop(fade == null ? 0.12 : fade); }); }
   function startPlay() {
     const now = performance.now(), lim = limit();
-    state.play = { t0: now, deadline: now + lim * 1000, voices: [], timer: 0, last: now, short: lim === PURE_LIMIT };
+    const p = state.play = { deadline: now + lim * 1000, voices: [], timer: 0, last: now, observeFrom: 0 };
     state.ph1 = 0; state.ph2 = 0; state.tPlay = 0;
     resetTaps();
     const on = soundCheck();
-    if (on) buildVoices();
-    state.play.timer = setTimeout(function () { endPlay('time'); }, lim * 1000);
+    if (on) {
+      buildVoices();
+      p.timer = setTimeout(function () { finishAudio(p); }, lim * 1000);
+    }
     updateStop(); update3D(true); requestDraw();
     return on;
   }
@@ -249,9 +253,7 @@
     clearTimeout(p.timer);
     stopVoices(0.25);
     state.play = null;
-    if (reason === 'time') say(p.short && AU.enabled()
-      ? T('純音最多響 ' + PURE_LIMIT + ' 秒（保護聽力）。按「▶ 播放」可以再聽一次。', 'Pure tones play for at most ' + PURE_LIMIT + ' seconds (hearing protection). Press “▶ Play” to hear them again.')
-      : T('播放結束。按「▶ 播放」可以再聽一次。', 'Finished. Press “▶ Play” to hear it again.'));
+    if (reason === 'time') say(T('示範結束。按「▶ 播放」可以再看一次。', 'The demonstration is complete. Press “▶ Play” to see it again.'));
     updateStop(); update3D(true); requestDraw();
   }
   $('play').addEventListener('click', function () {
@@ -283,16 +285,18 @@
   });
 
   // ---------- 停止 ----------
-  function updateStop() { $('stop').disabled = !(AU.playing() || state.play); }
+  function updateStop() { $('stop').disabled = !(AU.playing() || state.play); updateClear(); }
   function stopEverything() {
     if (state.play) { clearTimeout(state.play.timer); stopVoices(0.08); state.play = null; }
     AU.stopAll(0.08);
+    state.tapFlash = -Infinity;
     updateStop(); update3D(true); requestDraw();
   }
   $('stop').addEventListener('click', function () { stopEverything(); say(T('已停止。', 'Stopped.')); });
   AU.onChange(updateStop);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.play) stopEverything(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) stopEverything(); });
+  window.addEventListener('pagehide', stopEverything);
 
   // ---------- 狀態列、音效開關 ----------
   let sayTimer = 0;
@@ -315,7 +319,7 @@
   });
 
   // ---------- 調音紀錄 ----------
-  function updateClear() { $('clear').disabled = !(state.records.length || state.taps.length || state.tapRes); }
+  function updateClear() { $('clear').disabled = !(state.play || state.records.length || state.taps.length || state.tapRes); }
   function renderRecords() {
     const body = $('recBody');
     $('recTable').hidden = !state.records.length;
@@ -335,6 +339,7 @@
     say(T('記下了：', 'Logged: ') + ivName(a.iv) + T('，', ', ') + (a.hasPair ? fx(a.beat, 2) + T(' 拍／秒', ' beats/s') : T('沒有拍', 'no beats')) + T('。', '.'));
   });
   $('clear').addEventListener('click', function () {
+    stopEverything();
     state.records = []; state.taps = []; state.tapRes = null;
     renderRecords(); renderReadouts(); requestDraw();
     say(T('已清除調音紀錄與數拍。', 'Cleared the log and the tap count.'));
@@ -796,13 +801,17 @@
     let more = false;
     const p = state.play;
     if (p) {
-      const dt = Math.min(0.1, Math.max(0, (now - p.last) / 1000));
+      const dt = Math.max(0, (now - p.last) / 1000);
       p.last = now;
       state.tPlay += dt;
       state.ph1 = (state.ph1 + TAU * state.fRef * dt) % TAU;
       state.ph2 = (state.ph2 + TAU * an.f2 * dt) % TAU;
-      more = true;
-      if (view3 && view3.active) view3.frame();
+      const period = Number.isFinite(an.period) ? an.period : 0;
+      if (now >= p.deadline && state.tPlay - p.observeFrom >= period) endPlay('time');
+      else {
+        more = true;
+        if (view3 && view3.active) view3.frame();
+      }
     }
     if (now - state.tapFlash < 500) more = true;
     if (!view3 || !view3.active) draw(now);
@@ -867,6 +876,7 @@
     $('view3d').setAttribute('aria-pressed', String(mode === '3d'));
   }
   function setView(mode) {
+    if (state.play && (mode === '3d') !== !!(view3 && view3.active)) stopEverything();
     if (mode === '3d') {
       if (view3 && view3.active) return;
       const token = ++loadToken;

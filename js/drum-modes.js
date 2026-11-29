@@ -137,6 +137,7 @@
   function sortedKeys() { return info().modes.slice().sort(function (p, q) { return p.f - q.f; }).map(function (o) { return o.key; }); }
   function selectMode(key, via) {
     if (key !== 'all' && !C.mode(info(), key)) return;
+    if (key !== state.sel && state.hit) stopAll(false);
     state.sel = key;
     $('modeSel').value = key;
     gridKey = '';
@@ -562,7 +563,14 @@
   function frame() {
     raf = 0;
     const now = performance.now();
-    if (state.hit && (now - state.hit.t0) / 1000 > state.hit.life) state.hit = null;
+    const hit = state.hit;
+    if (hit) {
+      const elapsed = (now - hit.t0) / 1000;
+      const bound = hit.coef.reduce(function (sum, q) {
+        return sum + q.peak * Math.exp(-elapsed / (VIS_DECAY * q.tau));
+      }, 0);
+      if (bound <= 0.02 * hit.scale) { state.hit = null; updateStopBtn(); }
+    }
     if (cv.clientWidth) draw(now);
     if (cv2.clientWidth) drawSpectrum(now);
     if (view3 && view3.active) view3.frame();
@@ -606,7 +614,10 @@
       }
     }
     const longest = coef.reduce(function (m, q) { return Math.max(m, q.tau); }, 0.2);
-    state.hit = { t0: performance.now(), info: inf, coef: coef, peakD: 1, scale: Math.max(0.05, sc), life: Math.min(25, VIS_DECAY * longest * 4) };
+    coef.forEach(function (q) {
+      q.peak = Math.abs(q.D) * shapes[q.key].reduce(function (m, v) { return Math.max(m, Math.abs(v)); }, 0);
+    });
+    state.hit = { t0: performance.now(), info: inf, coef: coef, peakD: 1, scale: Math.max(0.05, sc) };
     let offMsg = false;
     if (!inf.silent) {
       if (MA.enabled()) {
@@ -836,6 +847,7 @@
   }
   function setPressed(mode) { $('view2d').setAttribute('aria-pressed', String(mode === '2d')); $('view3d').setAttribute('aria-pressed', String(mode === '3d')); }
   function setView(mode) {
+    if (state.hit && (mode === '3d') !== !!(view3 && view3.active)) stopAll(false);
     if (mode === '3d') {
       if (view3 && view3.active) return;
       const token = ++loadToken;
@@ -916,5 +928,6 @@
   window.addEventListener('resize', resize);
   plotView.addEventListener('change', resize);
   document.addEventListener('visibilitychange', function () { if (document.hidden) stopAll(false); else requestDraw(); });
+  window.addEventListener('pagehide', function () { stopAll(false); });
   resize();
 })();
