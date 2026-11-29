@@ -1,37 +1,69 @@
 #!/usr/bin/env node
-/* 搬遷來源稽核：只允許實驗頁的導覽與 SEO 改變。 */
+/* 逐張比對首頁、科目頁、目錄、任務登錄及實體頁面。 */
 'use strict';
-const fs = require('fs'), path = require('path'), crypto = require('crypto'), assert = require('assert/strict'), { execFileSync } = require('child_process');
-const { ROOT, subjects, W, read } = require('./home-data.cjs');
-const invariant = JSON.parse(read('tools/home-v2-invariants.json'));
-const git = f => execFileSync('git', ['show', invariant.sourceCommit + ':' + f], { cwd: ROOT, encoding: 'utf8', windowsHide: true, maxBuffer: 16 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
-const hash = s => crypto.createHash('sha256').update(s).digest('hex');
-const old = git('index.html'), index = read('index.html'), source = subjects.map(s => read(s.page + '.html')).join('\n');
-const C = {}; new Function('window', read('js/catalog.js'))(C);
-const cardMap = html => new Map([...html.matchAll(/<a class="module live"[^>]*data-module="([^"]+)"[^>]*>[\s\S]*?<\/a>/g)].map(m => [m[1], m[0]]));
-const before = cardMap(old), after = cardMap(source);
-assert.equal(after.size, invariant.count); assert.equal(before.size, after.size);
-assert.equal((source.match(/class="module live"/g) || []).length, invariant.count);
-for (const [s, card] of before) assert.equal(after.get(s), card, '實驗卡片內容變動 ' + s);
-assert.equal(hash(read('js/chapter-map.js')), invariant.chapterSHA256);
-const baseRegistry = {}; new Function('window', git('js/missions/index.js'))(baseRegistry);
-for (const k of ['LAB_LIVE_MODULES', 'LAB_MISSION_MODULES', 'LAB_MODULE_BRANCH']) assert.deepEqual(W[k], baseRegistry[k]);
-assert.equal(read('firebase/database.rules.json'), git('firebase/database.rules.json'));
-const clean = s => s.replace(/\s*<!-- SEO-BEGIN[\s\S]*?<!-- SEO-END -->/, '').replace(/<nav class="crumbs"[\s\S]*?<\/nav>/, '');
-const modules = new Set(W.LAB_LIVE_MODULES);
-for (const s of subjects) for (const b of JSON.parse(read('docs/directory/' + s.id + '.json')).branches) for (const c of b.chapters) for (const m of c.modules) if (fs.existsSync(path.join(ROOT, m + '.html'))) modules.add(m);
-for (const s of modules) assert.equal(clean(read(s + '.html')), clean(git(s + '.html')), '實驗頁有非導覽／SEO 變更 ' + s);
-assert.equal(index.match(/<meta name="google-site-verification"[^>]+>/)[0], old.match(/<meta name="google-site-verification"[^>]+>/)[0]);
+const fs = require('fs'), path = require('path'), assert = require('assert/strict');
+const { ROOT, subjects, W, read, readCatalogText } = require('./home-data.cjs');
+const { execFileSync } = require('child_process');
+const git = (...args) => execFileSync('git', args, {cwd: ROOT, encoding: 'utf8', windowsHide: true});
+const index = read('index.html'), hall = read('labs.html');
+const catalog = {};
+new Function('window', read('js/catalog.js'))(catalog);
+const bySlug = new Map(catalog.LAB_CATALOG.map(x => [x.s, x]));
+assert.equal(bySlug.size, catalog.LAB_CATALOG.length, '目錄有重複實驗');
+const seen = new Set(), hallSubjects = [...hall.matchAll(/<a class="subject-card[^"]*" href="([^"]+)"/g)].map(m => m[1]);
+assert.deepEqual(hallSubjects.sort(), subjects.map(s => s.page + '.html').sort());
+const sitemap = read('sitemap.xml'), pages = new Set();
+for (const subject of subjects) {
+  const html = read(subject.page + '.html');
+  assert(html.includes('CollectionPage') && html.includes('BreadcrumbList') && html.includes('hreflang="en"') && html.includes('og:image'));
+  assert(sitemap.includes('https://lab.astroni.org/' + subject.page + '.html'));
+  const dir = JSON.parse(read('docs/directory/' + subject.id + '.json'));
+  const chapters = new Map(dir.branches.flatMap(b => b.chapters.flatMap(c => c.modules.map(m => [m, [b.id, c.id]]))));
+  for (const slug of chapters.keys()) if (fs.existsSync(path.join(ROOT, slug + '.html'))) pages.add(slug);
+  for (const [, href, slug, body] of html.matchAll(/<a class="module live" href="([^"]+)" data-module="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    assert(!seen.has(slug), '重複實驗 ' + slug); seen.add(slug);
+    const x = bySlug.get(slug);
+    assert.equal(href, slug + '.html'); assert(fs.existsSync(path.join(ROOT, href)), href);
+    assert.equal(x?.d, subject.dom, slug); assert.equal(W.LAB_SUBJECT_OF(slug), subject.id, slug);
+    assert.deepEqual(chapters.get(slug), [x.b, x.c], slug);
+    const title = body.match(/<h4 data-en(?:-html)?="([^"]*)">([\s\S]*?)<\/h4>/);
+    assert.equal(readCatalogText(title[1]), x.en, slug);
+    assert.equal(readCatalogText(title[2]), x.zh, slug);
+  }
+}
+assert.deepEqual([...seen].sort(), [...W.LAB_LIVE_MODULES].sort());
+assert.deepEqual([...seen].sort(), [...bySlug.keys()].sort());
+assert(index.includes('id="entry-labs"') && index.includes('id="entry-learn"'));
 assert(Buffer.byteLength(index) < 60 * 1024);
 for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.html'))) assert(!/href=(?:"|&quot;)index\.html#/.test(read(f)), '殘留舊連結 ' + f);
-const latest = [...index.matchAll(/class="entry-card" href="([^"]+)\.html"/g)].map(m => C.LAB_CATALOG.find(x => x.s === m[1]));
-assert.equal(latest.length, 4); for (let i = 1; i < latest.length; i++) assert(latest[i - 1].l >= latest[i].l);
-for (const s of subjects) assert(latest.filter(x => x.d === s.dom).length <= 2);
-for (const s of subjects) {
-  const html = read(s.page + '.html'); assert(html.includes('CollectionPage') && html.includes('BreadcrumbList') && html.includes('hreflang="en"') && html.includes('og:image'));
-  assert(read('sitemap.xml').includes('https://lab.astroni.org/' + s.page + '.html'));
-  assert(C.LAB_CATALOG.filter(x => x.d === s.dom).every(x => W.LAB_SUBJECT_OF(x.s) === s.id));
+const latest = [...index.matchAll(/<a class="entry-card(?: entry-learn)?" href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g)].map(([, href, attrs, body]) => {
+  const unit = attrs.match(/data-learn-unit="([^"]+)"/)?.[1];
+  const slug = href.replace(/\.html$/, ''), date = body.match(/data-listed="(\d{4}-\d{2}-\d{2})"/)?.[1];
+  assert(date, href);
+  if (unit) {
+    const registered = W.LAB_LEARN_UNITS.find(u => u.id === unit || u.file === unit);
+    assert(registered, unit);
+    assert.equal(href, registered.file === unit ? 'learn.html?view=exam' : registered.href, unit);
+  } else assert.equal(bySlug.get(slug)?.l, date, slug);
+  return { key: unit || slug, date };
+});
+assert.equal(latest.length, 10); assert.equal(new Set(latest.map(x => x.key)).size, 10);
+assert(latest.every((x, i) => !i || latest[i-1].date >= x.date));
+// 再核對本次首頁分支有沒有連帶更動科學內容、任務清單或資料庫規則。
+const base = process.env.HOME_REVIEW_BASE || git('merge-base', 'HEAD', 'origin/main').trim();
+const verification = /<meta name="google-site-verification" content="[^"]+"[^>]*>/;
+assert.match(index, verification);
+assert.equal(index.match(verification)[0], git('show', base + ':index.html').match(verification)[0]);
+const changed = new Set(git('diff', '--name-only', base).trim().split(/\r?\n/));
+for (const f of ['firebase/database.rules.json', 'js/missions/index.js', 'js/chapter-map.js']) assert(!changed.has(f), '首頁分支連帶更動 ' + f);
+const clean = html => html.replace(/\s*<!-- SEO-BEGIN[\s\S]*?<!-- SEO-END -->/, '').replace(/<nav class="crumbs"[\s\S]*?<\/nav>/, '');
+for (const slug of pages) {
+  const f = slug + '.html';
+  if (changed.has(f)) assert.equal(clean(read(f)), clean(git('show', base + ':' + f)), '實驗頁有非導覽或 SEO 變動 ' + f);
 }
-const result = { at: new Date().toISOString(), labs: before.size, moduleHTMLPages: modules.size, extraModules: [...modules].filter(s => !W.LAB_LIVE_MODULES.includes(s)), exactCards: true, exactModuleHTMLExceptCrumbsSEO: true, unchangedMissionLists: true, chapterSHA256: hash(read('js/chapter-map.js')), googleVerification: true, noOldHrefs: true, latest: latest.map(x => ({ s: x.s, d: x.d, l: x.l })), files: Object.fromEntries(['index', ...subjects.map(s => s.page)].map(s => [s + '.html', fs.statSync(path.join(ROOT, s + '.html')).size])) };
-fs.mkdirSync(path.join(ROOT, '.shots/home-v2-r2'), { recursive: true }); fs.writeFileSync(path.join(ROOT, '.shots/home-v2-r2/source-audit.json'), JSON.stringify(result, null, 1));
-console.log('來源稽核通過：' + before.size + ' 張原卡逐字相同、' + modules.size + ' 實驗頁僅導覽／SEO 變更、任務清單與章制霸不變、舊連結 0 處。');
+const files = Object.fromEntries(['index', 'labs', ...subjects.map(s => s.page)].map(slug => [slug + '.html', Buffer.byteLength(read(slug + '.html'))]));
+const out = process.env.HOME_REVIEW_OUT || path.join(ROOT, '.shots/home-v2-r2');
+fs.mkdirSync(out, { recursive: true });
+fs.writeFileSync(path.join(out, 'source-audit.json'), JSON.stringify({at: new Date().toISOString(), base, subjects: subjects.length, labs: seen.size, moduleHTMLPages: pages.size,
+  extraModules: [...pages].filter(s => !seen.has(s)), latest, files}, null, 2));
+console.log('來源稽核通過：' + subjects.length + ' 科，' + seen.size + ' 張實驗卡，最新上架 ' + latest.length + ' 張。');

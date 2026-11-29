@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), assert = require('assert/strict');
 const H = require('./home-browser.cjs'), { ROOT, W, read } = require('./home-data.cjs');
-const OUT = path.join(ROOT, '.shots/home-v2-r2'), RAW = path.join(OUT, 'raw');
+const OUT = process.env.HOME_REVIEW_OUT || path.join(ROOT, '.shots/home-v2-r2'), RAW = path.join(OUT, 'raw');
 const LANG = { 'zh-Hant': '繁體', 'zh-Hans': '簡體', en: 'English' };
 const NAME = { index: '首頁', labs: '全科模擬實驗室', ...Object.fromEntries(H.subjects.map(s => [s.page, s.zh])) };
 const STATE = { guest: '未登入', member: '已登入', admin: '管理員', history: '有本機紀錄' };
@@ -28,7 +28,7 @@ function label(s) { return `${NAME[s.slug]}／${STATE[s.state] || '未登入'}�
 async function shot(page, file, fullPage) { await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); try { await page.screenshot({ path: file, fullPage }); } catch (e) { await page.waitForTimeout(300); await page.screenshot({ path: file, fullPage }); } }
 async function main() {
   fs.mkdirSync(RAW, { recursive: true });
-  const { srv, base } = await H.server(), browser = await require('G:/physics-lab/tools/browser.cjs').launch();
+  const { srv, base } = await H.server(), browser = await require('./browser.cjs').launch();
   const results = [], redirects = [], additional = {};
   try {
     for (const [i, s] of specs.entries()) {
@@ -49,11 +49,15 @@ async function main() {
       if (s.slug === 'index' || s.slug === 'labs') assert.equal(r.smallText.length,0,label(s)+' 字級小於12 × fs：'+JSON.stringify(r.smallText));
       if (s.slug === 'index') {
         assert.equal(r.cards.length, 0, label(s) + ' 首頁不該再有科目鍵');
-        if (!s.mode && s.w === 390 && !s.fs) { assert((await page.locator('#entry-labs').boundingBox()).y < 844, label(s) + ' 實驗室入口卡未進入首屏'); assert((await page.locator('.daily-banner').boundingBox()).y + (await page.locator('.daily-banner').boundingBox()).height <= 844, label(s) + ' 每日橫幅未完整進入首屏'); }
+        if (!s.mode && s.w === 390 && !s.fs) {
+          assert.deepEqual(r.entries.map(e => e.href), ['labs.html', 'learn.html?view=exam', ...[115,114,113].map(y => 'learn.html?view=exam&year=' + y)]);
+          assert(r.entries.every(e => e.width > 0 && e.top >= 0 && e.bottom <= 844), label(s) + ' 首屏雙入口或年度鍵未完整顯示');
+        }
       }
       if (s.slug === 'labs') {
         await page.evaluate(() => document.querySelectorAll('details.subject-group').forEach(d => { d.open = true; })); const open = await H.inspect(page);
-        assert(open.mutedContrast>=4.5,label(s)+' 次要字對比不足'); assert.equal(open.cards.length, H.subjects.length);
+        r.mutedContrast = await H.branchContrast(page);
+        assert(r.mutedContrast >= 4.5, label(s) + ' 科目說明對比 ' + r.mutedContrast); assert.equal(open.cards.length, H.subjects.length);
       }
       if (!s.mode || !['sticky', 'switch', 'redirect', 'recommend', 'cold'].includes(s.mode)) await page.evaluate(() => scrollTo(0, 0));
       await shot(page, path.join(RAW, id + '.png'), s.kind !== 'interaction');
@@ -104,7 +108,7 @@ async function main() {
       await ctx.close();
     }
   } finally { await browser.close(); srv.close(); }
-  for (const w of [390, 1280]) results.push({ id: 'before-' + w, slug: 'index', w, theme: 'light', lang: 'zh-Hant', state: 'guest', kind: 'before', label: '改版前首頁／未登入／' + w + 'px／淺色／繁體', raw: '../home-v2/before-' + w + '.png', viewport: '../home-v2/before-' + w + '-viewport.png' });
+  for (const w of [390, 1280]) if (['', '-viewport'].every(suffix => fs.existsSync(path.resolve(OUT, '../home-v2/before-' + w + suffix + '.png')))) results.push({ id: 'before-' + w, slug: 'index', w, theme: 'light', lang: 'zh-Hant', state: 'guest', kind: 'before', label: '改版前首頁／未登入／' + w + 'px／淺色／繁體', raw: '../home-v2/before-' + w + '.png', viewport: '../home-v2/before-' + w + '-viewport.png' });
   fs.writeFileSync(path.join(OUT, 'review.json'), JSON.stringify({ at: new Date().toISOString(), results, redirects, additional }, null, 1));
   assert(Object.values(additional).every(Boolean), JSON.stringify(additional));
   console.log('審稿原圖 ' + results.length + ' 張；相容、快取、純本機紀錄與無 JS 入口已驗證。');

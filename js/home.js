@@ -52,7 +52,7 @@
       if (hasPast) { right.classList.add('has-pills'); right.appendChild(copy('small', '', '最近玩過', 'Recently played')); const pills = el('div', 'recent-pills'); for (let i = 0; i < 3; i++) { const pill = el('span', 'recent-lab'); pill.append(el('span', 'module-thumb'), el('strong', '', '…')); pills.appendChild(pill); } right.appendChild(pills); }
       else right.appendChild(copy('p', 'no-history', '還沒玩過，點上面的實驗室挑一科。', 'Your first lab is waiting. Open the Simulation Lab above.'));
     }
-    const cta = el('button', 'status-primary home-cta'); cta.disabled = true; cta.append(el('span', member ? 'star-icon' : 'google-icon', member ? '★' : 'G'), copy('span', '', member ? '我的星星與成就 →' : '登入，看我的星星與成就', member ? 'My stars & achievements →' : 'Sign in to see my stars & achievements'));
+    const cta = el(member ? 'a' : 'button', 'status-primary home-cta'); if (!member) cta.disabled = true; cta.append(el('span', member ? 'star-icon' : 'google-icon', member ? '★' : 'G'), copy('span', '', member ? '我的星星與成就 →' : '登入，看我的星星與成就', member ? 'My stars & achievements →' : 'Sign in to see my stars & achievements'));
     const footer = el('div', 'status-links'); footer.appendChild(copy('span', 'skeleton-board', '全站排行榜 →', 'Leaderboard →'));
     shell.append(left, right, cta, footer); status.replaceChildren(shell);
     if (member) {

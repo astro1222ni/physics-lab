@@ -2,11 +2,31 @@
 /* 修改清單的帳號、每日、導覽與可操作性驗收；僅用假後端、僅允許本機請求。 */
 'use strict';
 const assert=require('assert/strict'),fs=require('fs'),path=require('path'),H=require('./home-browser.cjs');
-const SKELETON=process.argv.includes('--skeleton'),OUT=path.join(__dirname,'../.shots/home-v2-r2/'+(SKELETON?'skeleton.json':'behavior.json'));
+const SKELETON=process.argv.includes('--skeleton'),OUT=path.join(process.env.HOME_REVIEW_OUT || path.join(__dirname,'../.shots/home-v2-r2'),(SKELETON?'skeleton.json':'behavior.json'));
 async function main(){
-  const {srv,base}=await H.server(),browser=await require('G:/physics-lab/tools/browser.cjs').launch(),checks=[];
+  const {srv,base}=await H.server(),browser=await require('./browser.cjs').launch(),checks=[];
   const pass=(name,data=true)=>{checks.push({name,data});console.log('✓ '+name);};
-  async function visit(opts={}){const ctx=await H.context(browser,base,opts),page=await ctx.newPage();if(opts.clock)await page.clock.install({time:new Date()});await page.goto(base+'index.html');await H.ready(page,'index');return{ctx,page};}
+  async function visit(opts = {}) {
+    const ctx = await H.context(browser, base, opts), page = await ctx.newPage();
+    if (opts.clock) await page.clock.install({time: new Date()});
+    if (SKELETON) {
+      let release;
+      const gate = new Promise(resolve => { release = resolve; });
+      await ctx.route('**/js/home-core.js*', async route => { await gate; await route.continue(); });
+      try {
+        await page.goto(base + 'index.html', {waitUntil: 'domcontentloaded'});
+        await page.waitForSelector('html:not(.lab-converting) .status-skeleton .status-main');
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          window.__statusHeightBefore = document.querySelector('.my-status').getBoundingClientRect().height;
+          window.__dailyHeightBefore = document.querySelector('.daily-banner').getBoundingClientRect().height;
+        });
+      } finally { release(); }
+    } else await page.goto(base + 'index.html');
+    await H.ready(page, 'index');
+    if (SKELETON && ['member','admin'].includes(opts.state)) await page.waitForSelector('.status-nickname:not(.status-skeleton *)');
+    return {ctx, page};
+  }
   try{
     if(SKELETON){
       const cases=[];checks.push({name:'骨架逐組量測',data:cases});
@@ -15,7 +35,7 @@ async function main(){
         const shift=Math.abs(r.statusHeight-r.beforeHeight),dailyShift=Math.abs(r.dailyHeight-r.beforeDailyHeight),label=JSON.stringify(opts);
         cases.push({opts,shift,dailyShift,status:r.statusHeight});
         assert(shift<1,label+' 狀態骨架高度差 '+shift);assert(dailyShift<1,label+' 每日骨架高度差 '+dailyShift);assert.equal(r.sw,r.vw,label+' 橫向溢出');
-        if(w===390&&fs===1){assert(r.statusHeight<=(state==='member'||state==='admin'||state==='member-empty'?270:210),label+' 狀態過高');assert(r.cards[0].y<844,label+' 首屏未見按鍵');}
+        if(w===390&&fs===1){assert(r.statusHeight<=(state==='member'||state==='admin'||state==='member-empty'?270:210),label+' 狀態過高');assert.equal(r.entries.length,5,label+' 雙入口與三個年度按鍵');assert(r.entries.every(e=>e.width>0&&e.top>=0&&e.bottom<=844),label+' 首屏按鍵未完整顯示');}
         await ctx.close();
         if(cases.length%30===0)console.log('骨架 '+cases.length+'/180 組通過');
       }
