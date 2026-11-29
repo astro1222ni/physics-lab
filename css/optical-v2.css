@@ -5,27 +5,30 @@
    嚴守 exam-audit.cjs 全部幾何、黏底（overflow-x: clip）、沉浸與側板避讓契約
    ========================================================================== */
 
+html[data-theme="dark"] { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: only light; }
+
 body.exam-page,
 body.learn-lobby-page {
-  --bg: #050a0e;
-  --surface: rgba(15, 27, 33, 0.88);
-  --surface-hi: rgba(24, 42, 50, 0.92);
-  --text: #f3fafa;
-  --muted: #b4cdd3;
+  --bg: #05090d;
+  --surface: rgba(16, 24, 31, 0.88);
+  --surface-hi: rgba(24, 36, 45, 0.92);
+  --text: #f5f7fa;
+  --muted: #cbd4dc;
   --accent: #3fe3bc;
   --accent-soft: rgba(63, 227, 188, 0.16);
   --border: rgba(110, 215, 196, 0.22);
-  --chalk: #091a22;
+  --chalk: #091820;
   --lesson-gold: #ffe082;
   --star: #f6c44f;
   --probe: #34d399;
-  --ov2-glass: linear-gradient(150deg, rgba(24, 42, 50, 0.84) 0%, rgba(10, 18, 23, 0.93) 60%, rgba(15, 27, 34, 0.89) 100%);
-  --ov2-glass-gold: linear-gradient(150deg, rgba(46, 37, 20, 0.84) 0%, rgba(15, 14, 11, 0.93) 60%, rgba(28, 22, 12, 0.89) 100%);
+  --ov2-glass: linear-gradient(150deg, rgba(22, 34, 42, 0.86) 0%, rgba(10, 16, 21, 0.94) 60%, rgba(15, 24, 31, 0.90) 100%);
+  --ov2-glass-gold: linear-gradient(150deg, rgba(46, 37, 20, 0.86) 0%, rgba(15, 14, 11, 0.94) 60%, rgba(28, 22, 12, 0.90) 100%);
   --ov2-slab-shadow: 0 24px 54px -16px rgba(0, 0, 0, 0.78), 0 8px 20px -6px rgba(0, 0, 0, 0.52), inset 0 1.5px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.62);
-  --ov2-chip-bg: linear-gradient(180deg, rgba(34, 52, 60, 0.92), rgba(15, 25, 30, 0.96));
-  --ov2-chip-rim: #060c0f;
+  --ov2-chip-bg: linear-gradient(180deg, rgba(32, 46, 54, 0.92), rgba(15, 22, 27, 0.96));
+  --ov2-chip-rim: #060b0e;
   --ov2-bevel: rgba(255, 255, 255, 0.28);
-  --ov2-choice-bg: linear-gradient(160deg, rgba(24, 40, 48, 0.78), rgba(12, 21, 26, 0.90));
+  --ov2-choice-bg: linear-gradient(160deg, rgba(22, 34, 42, 0.80), rgba(12, 19, 24, 0.92));
   background-color: var(--bg);
   color: var(--text);
   overflow-x: clip;
@@ -33,25 +36,25 @@ body.learn-lobby-page {
 
 html[data-theme="light"] body.exam-page,
 html[data-theme="light"] body.learn-lobby-page {
-  --bg: #edf3f2;
-  --surface: rgba(255, 255, 255, 0.94);
+  --bg: #f4f6f9;
+  --surface: rgba(255, 255, 255, 0.96);
   --surface-hi: #ffffff;
-  --text: #0f2228;
-  --muted: #355057;
-  --accent: #0d856a;
-  --accent-soft: rgba(13, 133, 106, 0.13);
-  --border: rgba(15, 65, 72, 0.17);
-  --chalk: #0e242c;
+  --text: #14181f;
+  --muted: #424b54;
+  --accent: #0b7d62;
+  --accent-soft: rgba(11, 125, 98, 0.12);
+  --border: rgba(15, 23, 42, 0.14);
+  --chalk: #0e2028;
   --lesson-gold: #ffd970;
-  --star: #c9820a;
-  --probe: #0d856a;
-  --ov2-glass: linear-gradient(150deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 247, 245, 0.90) 60%, rgba(255, 255, 255, 0.98) 100%);
-  --ov2-glass-gold: linear-gradient(150deg, rgba(255, 251, 240, 0.97) 0%, rgba(250, 241, 216, 0.91) 60%, rgba(255, 253, 246, 0.98) 100%);
-  --ov2-slab-shadow: 0 20px 46px -16px rgba(12, 42, 46, 0.18), 0 6px 16px -6px rgba(12, 42, 46, 0.10), inset 0 2px 0 #ffffff, inset 0 -1.5px 0 rgba(14, 52, 58, 0.08);
-  --ov2-chip-bg: linear-gradient(180deg, #ffffff, #e4eeec);
-  --ov2-chip-rim: #b7cbc7;
-  --ov2-bevel: rgba(255, 255, 255, 0.95);
-  --ov2-choice-bg: linear-gradient(180deg, #ffffff, #f2f7f6);
+  --star: #b87300;
+  --probe: #0b7d62;
+  --ov2-glass: linear-gradient(150deg, #ffffff 0%, #f7f9fc 60%, #ffffff 100%);
+  --ov2-glass-gold: linear-gradient(150deg, #fffdf7 0%, #fbf3dc 60%, #fffefb 100%);
+  --ov2-slab-shadow: 0 20px 46px -16px rgba(15, 23, 42, 0.15), 0 6px 16px -6px rgba(15, 23, 42, 0.08), inset 0 0 0 1px rgba(15, 23, 42, 0.08), inset 0 2px 0 #ffffff;
+  --ov2-chip-bg: linear-gradient(180deg, #ffffff, #eaeef2);
+  --ov2-chip-rim: #c2cbd4;
+  --ov2-bevel: rgba(255, 255, 255, 0.98);
+  --ov2-choice-bg: linear-gradient(180deg, #ffffff, #f6f8fa);
 }
 
 /* --- 無 DOM 侵入之全域極光與 Keynote 舞台體積聚光頂光 --- */
@@ -236,10 +239,11 @@ html[data-theme="light"] .exam-page #exam-nav a:hover {
   background: #ffffff;
 }
 .exam-page #exam-nav a[aria-current="page"] {
-  color: #03221b;
-  border-color: transparent;
-  background: linear-gradient(180deg, #62f4cf 0%, #22c29d 58%, #129173 100%);
-  box-shadow: 0 3.5px 0 #084537, 0 8px 20px rgba(63, 227, 188, 0.42), inset 0 1.5px 0 rgba(255, 255, 255, 0.78);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 24, 18, 0.48);
+  border-color: rgba(110, 247, 214, 0.55);
+  background: linear-gradient(180deg, #16a887 0%, #0d7f65 56%, #085c49 100%);
+  box-shadow: 0 3.5px 0 #04382c, 0 8px 20px rgba(36, 204, 166, 0.38), inset 0 1.5px 0 rgba(186, 255, 238, 0.68);
 }
 
 /* ==========================================================================
@@ -393,50 +397,52 @@ html[data-theme="light"] .exam-page .numeric-field select {
   box-shadow: inset 0 2px 4px rgba(15, 50, 56, 0.08);
 }
 
-/* 「送出作答」：4.5px 厚底翡翠綠 3D 發光主按鈕 */
+/* 「送出作答」：4.5px 厚底翡翠寶石 3D 發光主按鈕（純白字免疫三星反轉） */
 .exam-page #send-answer {
   position: relative;
   overflow: hidden;
-  border: 0;
+  border: 1px solid rgba(110, 247, 214, 0.52);
   border-radius: 999px;
   padding: 6px 22px;
   font-weight: 900;
   letter-spacing: 0.02em;
-  color: #03221b;
-  background: linear-gradient(180deg, #62f4cf 0%, #22c29d 58%, #129173 100%);
-  box-shadow: 0 4.5px 0 #084537, 0 12px 26px rgba(63, 227, 188, 0.38), inset 0 1.5px 0 rgba(255, 255, 255, 0.76);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 24, 18, 0.48);
+  background: linear-gradient(180deg, #16a887 0%, #0d7f65 56%, #085c49 100%);
+  box-shadow: 0 4.5px 0 #04382c, 0 12px 26px rgba(36, 204, 166, 0.36), inset 0 1.5px 0 rgba(186, 255, 238, 0.68);
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
 }
 .exam-page #send-answer:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 6.5px 0 #084537, 0 18px 34px rgba(63, 227, 188, 0.50), inset 0 2px 0 rgba(255, 255, 255, 0.86);
+  box-shadow: 0 6.5px 0 #04382c, 0 18px 34px rgba(36, 204, 166, 0.50), inset 0 2px 0 rgba(210, 255, 244, 0.86);
 }
 .exam-page #send-answer:active:not(:disabled) {
   transform: translateY(2.5px);
-  box-shadow: 0 1.5px 0 #084537, 0 4px 10px rgba(63, 227, 188, 0.30);
+  box-shadow: 0 1.5px 0 #04382c, 0 4px 10px rgba(36, 204, 166, 0.30);
 }
 
-/* 「看解答（#explain）」：4.5px 厚底琥珀金 3D 發光主按鈕（短片導流段重點入口！） */
+/* 「看解答（#explain）」：4.5px 厚底皇家琥珀金 3D 發光主按鈕（短片導流段重點入口！） */
 .exam-page #explain {
   position: relative;
   overflow: hidden;
-  border: 0;
+  border: 1px solid rgba(255, 224, 130, 0.62);
   border-radius: 999px;
   padding: 6px 22px;
   font-weight: 900;
   letter-spacing: 0.02em;
-  color: #261600;
-  background: linear-gradient(180deg, #ffe388 0%, #f1b636 58%, #cf8b12 100%);
-  box-shadow: 0 4.5px 0 #6b4502, 0 12px 28px rgba(246, 196, 79, 0.40), inset 0 1.5px 0 rgba(255, 255, 255, 0.80);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(42, 22, 0, 0.52);
+  background: linear-gradient(180deg, #c67f0d 0%, #9b5e05 56%, #754502 100%);
+  box-shadow: 0 4.5px 0 #422600, 0 12px 28px rgba(246, 196, 79, 0.38), inset 0 1.5px 0 rgba(255, 240, 190, 0.72);
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
 }
 .exam-page #explain:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6.5px 0 #6b4502, 0 18px 34px rgba(246, 196, 79, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.90);
+  box-shadow: 0 6.5px 0 #422600, 0 18px 34px rgba(246, 196, 79, 0.52), inset 0 2px 0 rgba(255, 246, 212, 0.88);
 }
 .exam-page #explain:active {
   transform: translateY(2.5px);
-  box-shadow: 0 1.5px 0 #6b4502, 0 4px 10px rgba(246, 196, 79, 0.30);
+  box-shadow: 0 1.5px 0 #422600, 0 4px 10px rgba(246, 196, 79, 0.30);
 }
 
 .exam-page #result {
@@ -525,11 +531,12 @@ html.learn-immersive body.exam-page #workpad > .transport {
   box-shadow: 0 3px 0 #060d10, 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 .exam-page .transport-buttons button#play {
-  border: 0;
-  color: #241400;
+  border: 1px solid rgba(255, 224, 130, 0.62);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(42, 22, 0, 0.52);
   font-weight: 900;
-  background: linear-gradient(180deg, #ffe388 0%, #f1b636 58%, #cf8b12 100%);
-  box-shadow: 0 3.5px 0 #6b4502, 0 8px 20px rgba(246, 196, 79, 0.42), inset 0 1.5px 0 rgba(255, 255, 255, 0.80);
+  background: linear-gradient(180deg, #c67f0d 0%, #9b5e05 56%, #754502 100%);
+  box-shadow: 0 3.5px 0 #422600, 0 8px 20px rgba(246, 196, 79, 0.38), inset 0 1.5px 0 rgba(255, 240, 190, 0.72);
 }
 .exam-page .transport-buttons button#sound.on,
 .exam-page .transport-buttons button#immersive[aria-pressed="true"] {
@@ -610,9 +617,11 @@ html[data-theme="light"] .exam-page .stat-track { background: rgba(15, 50, 56, 0
   box-shadow: 0 30px 64px -14px rgba(0, 0, 0, 0.80), 0 0 38px -8px rgba(246, 196, 79, 0.30);
 }
 .learn-lobby-page .door-tile.exam {
-  background: linear-gradient(145deg, #f0b636, #9e6206);
-  color: #211200;
-  box-shadow: 0 6px 0 #593500, 0 14px 26px rgba(246, 196, 79, 0.35), inset 0 1.5px 0 rgba(255, 255, 255, 0.72);
+  background: linear-gradient(145deg, #c67f0d, #754502);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(42, 22, 0, 0.52);
+  border: 1px solid rgba(255, 224, 130, 0.58);
+  box-shadow: 0 6px 0 #422600, 0 14px 26px rgba(246, 196, 79, 0.35), inset 0 1.5px 0 rgba(255, 240, 190, 0.72);
 }
 .learn-lobby-page .study-link {
   border-radius: 16px;
@@ -627,11 +636,12 @@ html[data-theme="light"] .exam-page .stat-track { background: rgba(15, 50, 56, 0
   box-shadow: 0 18px 36px -10px rgba(0, 0, 0, 0.68), 0 0 24px -6px rgba(63, 227, 188, 0.28);
 }
 .learn-lobby-page #exam-years button[aria-selected="true"] {
-  color: #261600;
-  border-color: transparent;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(42, 22, 0, 0.52);
+  border-color: rgba(255, 224, 130, 0.62);
   border-radius: 999px;
-  background: linear-gradient(180deg, #ffe388 0%, #f1b636 58%, #cf8b12 100%);
-  box-shadow: 0 3.5px 0 #6b4502, 0 8px 20px rgba(246, 196, 79, 0.36), inset 0 1.5px 0 rgba(255, 255, 255, 0.78);
+  background: linear-gradient(180deg, #c67f0d 0%, #9b5e05 56%, #754502 100%);
+  box-shadow: 0 3.5px 0 #422600, 0 8px 20px rgba(246, 196, 79, 0.36), inset 0 1.5px 0 rgba(255, 240, 190, 0.72);
 }
 
 @media (prefers-reduced-motion: reduce) {

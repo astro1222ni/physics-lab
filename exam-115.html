@@ -2,9 +2,11 @@
 <html lang="zh-Hant" data-lab-mode="learn">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="dark light">
 <meta name="lab-updated" content="2026-11-29 10:54">
   <script>try{window.learnDefaultSound=typeof JSON.parse(localStorage.getItem('lab-settings')||'{}').sound!=='boolean';}catch{window.learnDefaultSound=true;}</script>
   <script src="js/settings.js?v=202611291054"></script>
+  <script>try{var _ls=JSON.parse(localStorage.getItem('lab-settings')||'{}');if(_ls.theme!=='light')document.documentElement.setAttribute('data-theme','dark');if(window.LabSyncColorScheme)LabSyncColorScheme();}catch(e){document.documentElement.setAttribute('data-theme','dark');if(window.LabSyncColorScheme)LabSyncColorScheme();}</script>
   <script>if(window.learnDefaultSound)LabSettings.set('sound',true);</script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-en="115 GSAT science solutions · Astro Ni Lab">115 自然科學測題解・讓倪動手</title>
@@ -32,7 +34,7 @@
   <link rel="stylesheet" href="lab.css?v=202611291054">
   <link rel="stylesheet" href="lab-tools.css?v=202611291054">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="learn.css?v=202611291054"><link rel="stylesheet" href="exam.css?v=202611291054">
+  <link rel="stylesheet" href="learn.css?v=202611291054"><link rel="stylesheet" href="exam.css?v=202611291054"><link rel="stylesheet" href="css/optical-v2.css?v=202611291125">
 </head>
 <body class="learn-page exam-page" data-en-ready >
   <div id="learn-unit">
@@ -90,5 +92,5 @@
   <script src="js/missions/exam-115.js?v=202611291054"></script><script src="js/comments.js?v=202611291054"></script>
   <script src="js/exam/114-core.js?v=202611291054"></script><script src="js/exam/113-core.js?v=202611291054"></script><script src="js/exam/115-core.js?v=202611291054"></script>
   <script src="js/exam/114-scene.js?v=202611291054"></script><script src="js/exam/113-draw.js?v=202611291054"></script><script>if(Exam115.question.file)document.write('<script src="js/exam/115/q'+Exam115.number+'.js?v='+(document.querySelector('script[src*="114-scene.js"]').src.split('v=')[1]||'')+'"><\/script>');</script><script src="js/learn.js?v=202611291054"></script><script src="js/exam.js?v=202611291054"></script>
-  <script src="js/learn-stats.js?v=202611291054"></script>
+  <script src="js/learn-stats.js?v=202611291054"></script><script src="js/optical-v2.js?v=202611291125"></script>
 </body></html>

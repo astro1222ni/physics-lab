@@ -100,9 +100,23 @@
   }
 
   // ---------- 立即套用（在畫面出現前） ----------
+  function syncColorScheme() {
+    let m = document.querySelector && document.querySelector('meta[name="color-scheme"]');
+    if (!m && document.head) {
+      m = document.createElement('meta');
+      m.name = 'color-scheme';
+      document.head.insertBefore(m, document.head.firstChild);
+    }
+    const cur = html.getAttribute('data-theme');
+    const val = cur === 'dark' ? 'dark' : (cur === 'light' ? 'only light' : 'dark light');
+    if (m) m.content = val;
+    html.style.colorScheme = cur === 'dark' ? 'dark' : (cur === 'light' ? 'only light' : '');
+  }
+  window.LabSyncColorScheme = syncColorScheme;
   function applyTheme() {
     if (st.theme === 'auto') html.removeAttribute('data-theme');
     else html.setAttribute('data-theme', st.theme);
+    syncColorScheme();
   }
   function applyFont() { html.style.setProperty('--fs', String(st.fs)); }
   applyTheme();
@@ -121,8 +135,21 @@
     lang: st.lang,
     t: function (zh, en) { return isEn && typeof en === 'string' ? en : zh; }, // 英文可以是空字串
     get: function (name) { return st[name]; },
-    // 目前只開放模組頁面直接切換音效（例如頁面上的喇叭按鈕）
+    // 開放模組頁面直接切換音效與深淺外觀（使頂列主題鈕與齒輪選單 100% 雙向同步）
     set: function (name, value) {
+      if (name === 'theme') {
+        if (['auto', 'light', 'dark'].indexOf(value) < 0) return;
+        st.theme = value;
+        save();
+        applyTheme();
+        document.querySelectorAll('[data-set="theme"]').forEach(function (x) {
+          x.setAttribute('aria-pressed', String(x.getAttribute('data-val') === st.theme));
+        });
+        notify('theme', st.theme);
+        window.dispatchEvent(new Event('lab:themechange'));
+        window.dispatchEvent(new Event('resize'));
+        return;
+      }
       if (name !== 'sound') return;
       st.sound = !!value;
       save();

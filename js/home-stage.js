@@ -33,17 +33,19 @@
   }
   function toggleHomeTheme() {
     var next = isLightTheme() ? 'dark' : 'light';
-    root.setAttribute('data-theme', next);
-    try {
-      var cur = JSON.parse(localStorage.getItem('lab-settings') || '{}');
-      cur.theme = next;
-      localStorage.setItem('lab-settings', JSON.stringify(cur));
-    } catch (e) {}
+    if (window.LabSettings && LabSettings.set) {
+      LabSettings.set('theme', next);
+    } else {
+      root.setAttribute('data-theme', next);
+      if (window.LabSyncColorScheme) LabSyncColorScheme();
+      try { var cur = JSON.parse(localStorage.getItem('lab-settings') || '{}'); cur.theme = next; localStorage.setItem('lab-settings', JSON.stringify(cur)); } catch (e) {}
+      window.dispatchEvent(new Event('lab:themechange'));
+    }
     syncThemeBtnText();
-    window.dispatchEvent(new Event('lab:themechange'));
     if (isReduced) drawOnce();
   }
   if (themeBtn) themeBtn.addEventListener('click', toggleHomeTheme);
+  window.addEventListener('lab:themechange', syncThemeBtnText);
   syncThemeBtnText();
 
   function syncNavReserve() {
@@ -68,7 +70,7 @@
     navMo.observe(body, { childList: true });
   }
 
-  // -------------------- 3. 3D 裸眼景深傾斜（.tilt）＋ 鏡面光斑追蹤 --------------------
+  // 3D 景深傾斜
   var finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (finePointer && !isReduced) {
     var tiltCards = document.querySelectorAll('.tilt');
@@ -92,7 +94,7 @@
     }
   }
 
-  // -------------------- 4. 60fps 全域宇宙引力星塵背景（#bg-canvas） --------------------
+  // 星塵背景
   var bgC = document.getElementById('bg-canvas');
   var bgX = bgC ? bgC.getContext('2d') : null;
   var bw = 0, bh = 0;
@@ -127,7 +129,7 @@
     mouse.active = true;
   }, { passive: true });
 
-  // -------------------- 5. 60fps 現場即時物理模擬儀器（#sim-canvas） --------------------
+  // 即時模擬儀器
   var simC = document.getElementById('sim-canvas');
   var simX = simC ? simC.getContext('2d') : null;
   var sl1 = document.getElementById('sl1');
