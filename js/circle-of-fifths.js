@@ -508,8 +508,9 @@
       H1 = Math.round(2 * R + 40);
       H2 = panelHeight(W2);
     }
-    const R = Math.max(90, Math.min(W1 / 2 - 14, (H1 - 40) / 2, 230));
-    dial = { cx: W1 / 2, cy: wide ? Math.max(R + 26, H1 / 2) : R + 26, R: R };
+    const legendH = (W1 < 305 * fs ? 38 : 22) * fs;
+    const R = Math.min(W1 / 2 - 14, (H1 - 26 - legendH) / 2, 230);
+    dial = { cx: W1 / 2, cy: Math.max(R + 26, (H1 - legendH + 26) / 2), R: R };
     cv.style.height = H1 + 'px'; cv2.style.height = H2 + 'px';
     cv.width = Math.round(W1 * dpr); cv.height = Math.round(H1 * dpr);
     cv2.width = Math.round(W2 * dpr); cv2.height = Math.round(H2 * dpr);
@@ -637,9 +638,14 @@
       c.beginPath(); c.arc(cx, cy, R + 8, 0, TAU); c.stroke(); c.restore();
     }
     // 角落說明
-    if (H1 - (cy + R) > 18 * fs) {
-      c.font = fnt(10.5); c.fillStyle = C.muted; c.textAlign = 'left'; c.textBaseline = 'bottom';
-      c.fillText(T('外圈大調・中圈小調・內圈調號', 'outer: major · middle: minor · inner: signature'), 8, H1 - 6);
+    c.font = fnt(12); c.fillStyle = C.muted; c.textAlign = 'left'; c.textBaseline = 'bottom';
+    const ringLegend = T('外圈大調・中圈小調', 'outer: major · middle: minor');
+    const signature = T('內圈調號', 'inner: signature');
+    if (W1 < 305 * fs) {
+      c.fillText(ringLegend, 8, H1 - 6 - 16 * fs);
+      c.fillText(signature, 8, H1 - 6);
+    } else {
+      c.fillText(ringLegend + T('・', ' · ') + signature, 8, H1 - 6);
     }
   }
   /** 一格裡的兩行字：主要寫法＋另一種寫法（小字） */

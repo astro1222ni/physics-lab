@@ -475,17 +475,19 @@
     const okNow = a.hasPair && a.err <= OK_BEAT;
     const col = !a.hasPair ? C.muted : okNow ? C['bt-ok'] : C.text;
     D.haloText(ctx, big, nx, cy + 2, col, 'left', 'alphabetic', fnt(bf, 700));
-    D.haloText(ctx, T('拍／秒', 'beats/s'), nx, cy + 6 + 13 * fs, C.muted, 'left', 'alphabetic', fnt(11.5, 600));
+    D.haloText(ctx, T('拍／秒', 'beats/s'), nx, cy + 6 + 13 * fs, C.muted, 'left', 'alphabetic', fnt(12, 600));
     // 下面幾行說明
     const lh = 16 * fs;
     let y = Math.max(cy + R + 12 + 10 * fs, cy + 6 + 13 * fs + 8) + lh * 0.6;
     const maxW = r.w - 20;
     function line(text, color, weight) {
-      ctx.font = fnt(11.5, weight || 500);
+      ctx.font = fnt(12, weight || 500);
       let s = text;
-      while (s.length > 6 && ctx.measureText(s).width > maxW) s = s.slice(0, -2);
-      if (s !== text) s += '…';
-      D.haloText(ctx, s, r.x + 10, y, color, 'left', 'alphabetic', fnt(11.5, weight || 500));
+      if (ctx.measureText(s).width > maxW) {
+        while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+        s += '…';
+      }
+      D.haloText(ctx, s, r.x + 10, y, color, 'left', 'alphabetic', fnt(12, weight || 500));
       y += lh;
     }
     if (!a.hasPair) line(T('純音的' + ivName(a.iv) + '：沒有重合的泛音', 'Pure ' + ivName(a.iv).toLowerCase() + ': no overtones meet'), C.muted, 600);

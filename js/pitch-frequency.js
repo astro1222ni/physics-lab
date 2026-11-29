@@ -684,15 +684,18 @@
       if (on) c.restore();
       c.strokeStyle = alpha(col, on ? 0.9 : 0.45); c.lineWidth = 1; c.stroke();
       // 名稱：放在長條目前看得到的部分的左邊
-      const label = instName(ins) + ' ' + letter(ins.lo) + '–' + letter(ins.hi);
-      c.font = fnt(10.5, on ? 700 : 600);
+      const left = Math.max(xa, vis0) + 6, right = Math.min(xb, vis1) - 6;
+      if (xb <= vis0 || xa >= vis1) return;
+      const name = instName(ins);
+      const full = name + ' ' + letter(ins.lo) + '–' + letter(ins.hi);
+      const font = fnt(12, on ? 700 : 600);
+      c.font = font;
+      const label = c.measureText(full).width <= right - left ? full : name;
       const tw = c.measureText(label).width;
-      let lx = Math.max(xa + 6, vis0 + 6);
-      if (lx + tw > Math.min(xb - 6, vis1 - 6)) lx = Math.max(xa + 6, Math.min(xb, vis1) - tw - 6);
-      const inside = lx + tw <= xb - 4 && lx >= xa;
-      if (!inside) lx = xb + 6 + tw < vis1 ? xb + 6 : xa - tw - 6;
+      const inside = left + tw <= right;
+      const lx = inside ? left : Math.max(vis0 + 6, Math.min(left, vis1 - tw - 6));
       if (inside && on) { c.fillStyle = D.dark ? '#0b1220' : '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(label, lx, y + h / 2 + 0.5); }
-      else D.haloText(c, label, lx, y + h / 2 + 0.5, on ? col : C.muted, 'left', 'middle', fnt(10.5, on ? 700 : 600));
+      else D.haloText(c, label, lx, y + h / 2 + 0.5, on ? col : C.muted, 'left', 'middle', font);
     });
     // 分組標題的分隔線
     const sy = rowY(K.nInst) - K.gap / 2 - 1;

@@ -525,7 +525,7 @@
     const wide = W >= 640;
     const staffH = Math.round((wide ? 210 : 188) + (fs - 1) * 40);
     const cardH = wide ? 0 : Math.round(70 * fs + 10);
-    const rulerH = Math.round(124 + (fs - 1) * 44);
+    const rulerH = Math.round(138 + (fs - 1) * 58);
     const ch = A && A.chain;
     const nrefs = ch ? (ch.total && ch.total.q && ch.table ? 1 : 0) + (cmpMain(ch) ? 1 : 0) : 0;
     const stackH = ch ? Math.round((64 + 26 * nrefs) * fs + 18) : Math.round(40 * fs + 8);
@@ -798,9 +798,11 @@
     scaleMax = scaleRange();
     const x0 = r.x + 16, x1 = r.x + r.w - 16;
     const px = function (c) { return x0 + (x1 - x0) * c / scaleMax; };
-    const title = T('音分尺：長度 ∝ 音分（比值相乘 = 長度相接）', 'Cents ruler: length ∝ cents (multiplying ratios = joining lengths)');
-    D.haloText(ctx, title, r.x + 12, r.y + 17 * fs, C.text, 'left', 'alphabetic', fnt(12, 700));
-    ctx.font = fnt(12, 700);
+    const titleFont = fnt(12, 700);
+    ctx.font = titleFont;
+    let title = T('音分尺：長度 ∝ 音分（比值相乘 = 長度相接）', 'Cents ruler: length ∝ cents (multiplying ratios = joining lengths)');
+    if (ctx.measureText(title).width > r.w - 24) title = T('音分尺：長度 ∝ 音分', 'Cents ruler: length ∝ cents');
+    D.haloText(ctx, title, r.x + 12, r.y + 17 * fs, C.text, 'left', 'alphabetic', titleFont);
     const titleEnd = r.x + 12 + ctx.measureText(title).width;
     const yAxis = r.y + r.h - 26 * fs;
     // 八度的垂直參考線
@@ -835,7 +837,7 @@
       ctx.beginPath(); ctx.moveTo(xo + 0.5, yb); ctx.lineTo(xo + 0.5, yb + bh); ctx.stroke(); ctx.setLineDash([]);
     }
     // 轉位（虛框）：從音程的終點接到八度附近
-    const y2 = yb + bh + 10 * fs;
+    const y2 = yb + bh + 24 * fs;
     if (!A.compound && !(A.n === 8 && A.q === 'A') && !(state.anim && u < 1)) {
       const ic = A.tuning === 'just' ? A.inv.centsJ : A.inv.centsE;
       const xs = px(A.cents), xi = px(A.cents + ic);
@@ -845,13 +847,15 @@
       ctx.strokeStyle = C['iv-inv']; ctx.lineWidth = 1.5; ctx.setLineDash([5, 3]); ctx.stroke(); ctx.setLineDash([]);
       ctx.restore();
       const il = T('轉位 ', 'inv. ') + ivShort(A.inv.n, A.inv.q) + (A.tuning === 'just' ? ' ' + rt(A.inv.ratio) : '');
-      ctx.font = fnt(11, 700);
-      if (ctx.measureText(il).width + 10 <= Math.abs(xi - xs)) D.haloText(ctx, il, (xs + xi) / 2, y2 + bh / 2, C['iv-inv'], 'center', 'middle', fnt(11, 700));
-      else D.haloText(ctx, il, xs - 6, y2 + bh / 2, C['iv-inv'], 'right', 'middle', fnt(11, 700));
+      const invFont = fnt(12, 700);
+      ctx.font = invFont;
+      const iw = ctx.measureText(il).width;
+      const center = Math.max(x0 + iw / 2, Math.min(x1 - iw / 2, (xs + xi) / 2));
+      D.haloText(ctx, il, center, y2 + bh / 2, C['iv-inv'], 'center', 'middle', invFont);
       // 合起來和八度比
       if (A.tuning === 'just' && !A.inv.prodTwo) {
         hatch(px(1200), y2 - 2, xi, bh + 4, C['iv-gap']);
-        D.pill(ctx, sg(A.cents + ic - 1200, 2) + T(' 音分 = ', ' cents = ') + rt(A.inv.prodComma && A.inv.prodComma.r), Math.min(x1, Math.max(xi, px(1200)) + 4), y2 - 4, C['iv-gap'], 'right', fnt(11, 700));
+        D.pill(ctx, sg(A.cents + ic - 1200, 2) + T(' 音分 = ', ' cents = ') + rt(A.inv.prodComma && A.inv.prodComma.r), Math.min(x1, Math.max(xi, px(1200)) + 4), y2 - 3 * fs, C['iv-gap'], 'right', invFont);
       }
     } else if (A.compound && !(state.anim && u < 1)) {
       D.haloText(ctx, T('複音程 = ', 'Compound = ') + (A.octPart === 1 ? T('八度', 'an octave') : T(A.octPart + ' 個八度', A.octPart + ' octaves')) + ' + ' + ivName(A.n - 7 * A.octPart, A.q), x0, y2 + bh / 2, C.muted, 'left', 'middle', fnt(11.5, 600));

@@ -665,10 +665,8 @@
           const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = mx - cx, dy = my - cy, dl = Math.hypot(dx, dy) || 1;
           const off = Math.min(16 * fs, dl * 0.5);
           const pxx = mx - dx / dl * off, pyb = my - dy / dl * off + 8 * fs;
-          D.pill(ctx, stepWord(s), pxx, pyb, stepColor(s), 'center', fnt(11, 700));
-          ctx.font = fnt(11, 700);
-          const pw = ctx.measureText(stepWord(s)).width + 12;
-          pillBoxes.push({ x0: pxx - pw / 2, x1: pxx + pw / 2, y0: pyb - 18 * fs, y1: pyb });
+          const box = D.pill(ctx, stepWord(s), pxx, pyb, stepColor(s), 'center', fnt(12, 700));
+          pillBoxes.push({ x0: box.x, x1: box.x + box.w, y0: box.y, y1: box.y + box.h });
         }
       }
     }

@@ -639,8 +639,15 @@
       const inner = g.rings[g.rings.length - 1].R;
       if (inner > 46 * fs) {
         ctx.fillText(a.L + T(' 格', ' boxes'), g.cx, g.cy - 8 * fs);
-        ctx.font = fnt(11); ctx.fillStyle = C.muted;
-        ctx.fillText(a.nActive >= 2 ? T('一起落拍 ', 'together ') + a.nTogether + T(' 次', '×') : T('一個週期', 'one period'), g.cx, g.cy + 9 * fs);
+        ctx.font = fnt(12); ctx.fillStyle = C.muted;
+        const caption = T('一起落拍', 'together'), count = T(a.nTogether + ' 次', a.nTogether + '×');
+        const together = caption + ' ' + count;
+        if (a.nActive >= 2 && ctx.measureText(together).width > 2 * inner - 24) {
+          ctx.fillText(caption, g.cx, g.cy + 9 * fs);
+          ctx.fillText(count, g.cx, g.cy + 24 * fs);
+        } else {
+          ctx.fillText(a.nActive >= 2 ? together : T('一個週期', 'one period'), g.cx, g.cy + 9 * fs);
+        }
       }
     }
     // 圖例：每圈是哪個聲部（左下角）

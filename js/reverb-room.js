@@ -33,8 +33,10 @@
   let an = C.analyze(state.cfg);
   let reducedMotion = D.reducedMotion();
   const COL = {};
+  let fontScale = 1;
   function readColors() {
     const cs = getComputedStyle(document.documentElement);
+    fontScale = parseFloat(cs.getPropertyValue('--fs')) || 1;
     ['canvas-bg', 'text', 'muted', 'border', 'accent', 'surface', 'bg',
       'rv-src', 'rv-lis', 'rv-ray1', 'rv-ray2', 'rv-sab', 'rv-eyr', 'rv-good', 'rv-warn', 'rv-people', 'rv-floor']
       .concat(C.MAT_KEYS.map(function (k) { return 'rv-' + k; }))
@@ -533,8 +535,8 @@
     D.pill(c, tt, cw - P.pad, 26, cfg.formula === 'eyring' ? COL['rv-eyr'] : COL['rv-sab'], 'right', fnt(12.5, 700));
     // 地板與天花板
     const fTxt = T('地板：', 'Floor: ') + matName(cfg.mats.floor), cTxt = T('天花板：', 'Ceiling: ') + matName(cfg.mats.ceiling);
-    c.font = fnt(11);
-    c.fillStyle = COL.muted; c.textAlign = 'left';
+    c.font = fnt(12 * fontScale);
+    c.fillStyle = COL.muted; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const by = ch - 10;
     // 比例尺
     const nice = [0.5, 1, 2, 5, 10, 20];
@@ -543,7 +545,7 @@
     const sw = unit * P.s, sx = cw - P.pad - sw;
     const gap = T('　', '   ');
     if (P.pad + c.measureText(fTxt + gap + cTxt).width < sx - 10) c.fillText(fTxt + gap + cTxt, P.pad, by);
-    else { c.fillText(fTxt, P.pad, by - 14); c.fillText(cTxt, P.pad, by); }
+    else { c.fillText(fTxt, P.pad, by - 16 * fontScale); c.fillText(cTxt, P.pad, by); }
     c.strokeStyle = COL.muted; c.lineWidth = 2;
     c.beginPath(); c.moveTo(sx, by - 4); c.lineTo(sx + sw, by - 4); c.moveTo(sx, by - 8); c.lineTo(sx, by); c.moveTo(sx + sw, by - 8); c.lineTo(sx + sw, by); c.stroke();
     c.textAlign = 'center'; c.fillText(num(unit, unit < 1 ? 1 : 0) + ' m', sx + sw / 2, by - 10);

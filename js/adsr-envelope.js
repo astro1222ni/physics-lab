@@ -817,8 +817,9 @@
     b.className = 'key';
     b.setAttribute('data-key', String(i));
     b.setAttribute('data-share-skip', '');
-    b.setAttribute('aria-label', k.name + T('（電腦鍵盤 ', ' (computer key ') + k.kb.toUpperCase() + T('）', ')'));
-    b.innerHTML = '<b>' + k.name + '</b><small>' + k.kb.toUpperCase() + '</small>';
+    const shortcut = k.kb.toUpperCase();
+    b.setAttribute('aria-keyshortcuts', shortcut);
+    b.innerHTML = '<b>' + k.name + '</b><kbd aria-hidden="true">' + shortcut + '</kbd>';
     kbdEl.appendChild(b);
   });
   const keyBtns = Array.prototype.slice.call(kbdEl.querySelectorAll('button.key'));

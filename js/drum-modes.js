@@ -30,8 +30,10 @@
   };
   let reducedMotion = D.reducedMotion();
   const C2 = {};
+  let fontScale = 1;
   function readColors() {
     const cs = getComputedStyle(document.documentElement);
+    fontScale = parseFloat(cs.getPropertyValue('--fs')) || 1;
     ['canvas-bg', 'text', 'muted', 'border', 'accent', 'surface', 'bg',
       'dm-up', 'dm-down', 'dm-skin', 'dm-node', 'dm-strike', 'dm-bar', 'dm-good', 'dm-warn', 'dm-rim', 'dm-copper', 'dm-shell', 'dm-plate', 'dm-felt']
       .forEach(function (k) { C2[k] = cs.getPropertyValue('--' + k).trim() || '#888888'; });
@@ -481,15 +483,22 @@
     const W = cw2 - padL - padR, H = ch2 - top - bot;
     const maxH = inf.modes.reduce(function (m, o) { return Math.max(m, o.h); }, 1) * 1.06;
     const X = function (h) { return padL + W * h / maxH; };
-    c.font = fnt(11);
+    c.font = fnt(12 * fontScale);
     c.fillStyle = C2.muted; c.strokeStyle = D.alpha(C2.muted, 0.55);
     c.setLineDash([4, 4]); c.lineWidth = 1;
+    const spacing = W / maxH;
+    const minSpacing = c.measureText(String(Math.floor(maxH))).width + 5;
+    const step = Math.max(1, Math.ceil(minSpacing / spacing));
+    let lastRight = -Infinity;
     for (let k = 1; k <= Math.floor(maxH); k++) {
       const x = X(k);
       c.beginPath(); c.moveTo(x, top); c.lineTo(x, top + H); c.stroke();
-      // 刻度太密時只標 1、偶數或 5 的倍數
-      const step = W / maxH < 16 ? (W / maxH < 9 ? 5 : 2) : 1;
-      if (k === 1 || k % step === 0) { c.textAlign = 'center'; c.fillText(String(k), x, top + H + 14); }
+      // 保留基準刻度，其他數字依可用間距取樣
+      const label = String(k), half = c.measureText(label).width / 2;
+      if ((k === 1 || k % step === 0) && x - half >= lastRight + 5 && x + half <= cw2 - 2) {
+        c.textAlign = 'center'; c.fillText(label, x, top + H + 14);
+        lastRight = x + half;
+      }
     }
     c.setLineDash([]);
     c.strokeStyle = C2.border; c.beginPath(); c.moveTo(padL, top + H); c.lineTo(padL + W, top + H); c.stroke();

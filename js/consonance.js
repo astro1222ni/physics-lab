@@ -588,7 +588,7 @@
   // ---------- 不協和曲線 ----------
   function cgeo() {
     const r = L.curve;
-    const px0 = r.x + 34 * fs + 8, px1 = r.x + r.w - 14, py0 = r.y + 34 * fs + 18, py1 = r.y + r.h - (22 * fs + 12);
+    const px0 = r.x + 43 * fs + 8, px1 = r.x + r.w - 14, py0 = r.y + 34 * fs + 18, py1 = r.y + r.h - (22 * fs + 12);
     let m = CV.max;
     state.pins.forEach(function (p) { m = Math.max(m, p.max); });
     const step = niceStep(m * 1.1, 4), ymax = Math.ceil(m * 1.1 / step) * step;
@@ -612,7 +612,7 @@
     const r = L.curve, a = analysis(), g = cgeo();
     panel(r, T('不協和曲線 D(r)', 'Dissonance curve D(r)'), timbreShort(state.timbre, state.f1));
     // 格線：D 的刻度；平均律每個半音一條細線；r = 1、1.25、1.5…的標籤
-    ctx.font = fnt(10); ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    ctx.font = fnt(12); ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
     for (let v = 0; v <= g.ymax + 1e-9; v += g.step) {
       const y = Math.round(g.Y(v)) + 0.5;
       ctx.beginPath(); ctx.moveTo(g.px0, y); ctx.lineTo(g.px1, y); ctx.strokeStyle = alpha(C.text, v === 0 ? 0.3 : 0.07); ctx.lineWidth = 1; ctx.stroke();
@@ -623,13 +623,16 @@
       ctx.beginPath(); ctx.moveTo(x, g.py0); ctx.lineTo(x, g.py1 + 4);
       ctx.strokeStyle = alpha(C.text, k % 12 === 0 ? 0.16 : 0.055); ctx.lineWidth = 1; ctx.stroke();
     }
-    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = fnt(10.5, 600);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = fnt(12, 600);
+    let lastRight = -Infinity;
     [1, 1.25, 1.5, 1.75, 2, 2.25].forEach(function (rv) {
-      const x = g.X(Core.cents(rv));
-      ctx.fillStyle = C.muted; ctx.fillText(String(rv), x, g.py1 + 6);
+      const x = g.X(Core.cents(rv)), text = String(rv), half = ctx.measureText(text).width / 2;
+      if (x - half < lastRight + 4) return;
+      ctx.fillStyle = C.muted; ctx.fillText(text, x, g.py1 + 6);
+      lastRight = x + half;
     });
-    ctx.save(); ctx.translate(g.px0 - 26 * fs - 6, (g.py0 + g.py1) / 2); ctx.rotate(-Math.PI / 2);
-    ctx.font = fnt(10.5, 600); ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('D', 0, 0);
+    ctx.save(); ctx.translate(r.x + 10 * fs, (g.py0 + g.py1) / 2); ctx.rotate(-Math.PI / 2);
+    ctx.font = fnt(12, 600); ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('D', 0, 0);
     ctx.restore();
     // 留下的舊曲線（虛線）
     state.pins.forEach(function (p, i) {

@@ -93,11 +93,17 @@
       box-shadow: 0 3px 0 #b9b9b2, 0 4px 6px rgba(0,0,0,.18); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
       transition: transform .05s, box-shadow .05s; touch-action: none; }
     .kbd button.key b { font-size: calc(14px * var(--fs, 1)); }
-    .kbd button.key small { font-size: calc(11px * var(--fs, 1)); color: #6b7280; }
+    .kbd button.key kbd, .kbd-title .key-hint { display: none; }
+    @media (hover: hover) and (pointer: fine) {
+      .kbd button.key kbd { display: inline-block; font: inherit; font-size: calc(12px * var(--fs, 1));
+        line-height: 1.15; color: #525b69; background: #f5f6f8; border: 1px solid #b4b9c2;
+        border-radius: 4px; min-width: 1.45em; padding: 1px 3px; }
+      .kbd-title .key-hint { display: inline; }
+    }
     .kbd button.key.down { transform: translateY(2px); box-shadow: 0 1px 0 #b9b9b2, 0 1px 2px rgba(0,0,0,.2);
       background: linear-gradient(180deg, #e8eefc 0%, #d9e3fb 100%); }
     .kbd button.key.sel { outline: 2px solid var(--accent); outline-offset: -3px; }
-    @media (max-width: 420px) { .kbd button.key { min-height: 80px; } .kbd button.key small { display: none; } }
+    @media (max-width: 420px) { .kbd button.key { min-height: 80px; } }
     /* 2D／3D 檢視切換 */
     .view-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
     .graph-keys { flex: 1 1 9em; text-align: end; color: var(--muted); font-size: calc(12px * var(--fs, 1)); line-height: 1.35; }
@@ -190,7 +196,7 @@
         <div data-deck-anchor hidden></div>
         <p class="chart-note l2" data-en="Drag the peak for A, the decay end for D and S, the release point for hold time, or the last dot for R. Tap the graph to inspect the waveform.">拖曳頂點調 A、衰減終點調 D 和 S、放開點調按住時間、末點調 R。點圖上其他位置，可在示波器檢視那一刻的波形。</p>
         <div class="kbd-wrap">
-          <div class="kbd-title"><h3 data-en="Keys">琴鍵</h3><span data-en="Hold to play, let go to release · computer keys A–K">按住才響，放開進入釋音・電腦鍵盤 A–K</span></div>
+          <div class="kbd-title"><h3 data-en="Keys">琴鍵</h3><span><span data-en="Hold to play, let go to release">按住才響，放開進入釋音</span><span class="key-hint" data-en=" · computer keys A–K">・電腦鍵盤 A–K</span></span></div>
           <div class="kbd" id="kbd" role="group" aria-label="琴鍵：C4 到 C5。按住發聲，放開進入釋音。" data-en-aria-label="Keys: C4 to C5. Hold to sound, let go to release."></div>
         </div>
         <div class="legend">

@@ -795,7 +795,7 @@
     ctx.font = fnt(12, 700); ctx.fillStyle = C.text; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
     ctx.fillText(T('相對十二平均律的偏差（音分）', 'Offset from equal temperament (cents)'), r.x + 10, r.y + 8);
     const px0 = r.x + 30 * fs + 6, px1 = r.x + r.w - 8, py0 = r.y + 30 * fs + 8;
-    const stagger = (px1 - px0) / 12 < 20 * fs + 5;
+    const stagger = (px1 - px0) / 12 < 22 * fs + 5;
     const py1 = r.y + r.h - (stagger ? 38 : 24) * fs - 6;
     const yz = (py0 + py1) / 2, sc = (py1 - py0) / 2 / range;
     // 格線
@@ -804,7 +804,7 @@
       const y = yz - v * sc;
       ctx.beginPath(); ctx.moveTo(px0, y); ctx.lineTo(px1, y);
       ctx.strokeStyle = alpha(C.text, v === 0 ? 0 : 0.07); ctx.lineWidth = 1; ctx.stroke();
-      if (v % 20 === 0 || range <= 30) { ctx.font = fnt(10); ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(sg(v, 0), px0 - 5, y); }
+      if (v % 20 === 0 || (range <= 30 && 10 * sc >= 16 * fs)) { ctx.font = fnt(12); ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(sg(v, 0), px0 - 5, y); }
     }
     const gw = (px1 - px0) / 12, selPcs = state.notes.map(function (m) { return mod(m, 12); });
     for (let pc = 0; pc < 12; pc++) {
@@ -823,7 +823,7 @@
       });
       const lbl = pcName(pc), isT = pc === state.tonic, sel = selPcs.indexOf(pc) >= 0;
       const ly = py1 + 6 + (stagger && pc % 2 ? 15 * fs : 0);
-      ctx.font = fnt(11, isT || sel ? 700 : 500); ctx.fillStyle = sel ? C.accent : isT ? C['tm-equal'] : C.muted;
+      ctx.font = fnt(12, isT || sel ? 700 : 500); ctx.fillStyle = sel ? C.accent : isT ? C['tm-equal'] : C.muted;
       ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(lbl, gx + gw / 2, ly);
       if (stagger && pc % 2) { ctx.beginPath(); ctx.moveTo(gx + gw / 2, py1 + 3); ctx.lineTo(gx + gw / 2, ly - 1); ctx.strokeStyle = alpha(C.muted, 0.35); ctx.lineWidth = 1; ctx.stroke(); }
       if (isT) { ctx.beginPath(); ctx.arc(gx + gw / 2 + ctx.measureText(lbl).width / 2 + 4, ly + 6 * fs, 2.2, 0, TAU); ctx.fillStyle = C['tm-equal']; ctx.fill(); }
@@ -840,7 +840,10 @@
       selPcs.filter(function (pc, i, a) { return a.indexOf(pc) === i; }).forEach(function (pc) {
         const v = dv[pc]; if (Math.abs(v) < 0.05 || ki < 0) return;
         const gx = px0 + gw * pc, x = gx + gw / 2, y = yz - v * sc;
-        D.pill(ctx, sg(v, 1), Math.max(px0 + 18, Math.min(px1 - 18, x)), v > 0 ? y - 3 : y + 3 + 16 * fs, KC(kind), 'center', fnt(10.5, 700));
+        const font = fnt(12, 700), label = sg(v, 1);
+        ctx.font = font;
+        const half = ctx.measureText(label).width / 2 + 6;
+        D.pill(ctx, label, Math.max(px0 + half, Math.min(px1 - half, x)), v > 0 ? y - 3 : y + 3 + 16 * fs, KC(kind), 'center', font);
       });
     }
   }

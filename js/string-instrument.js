@@ -51,8 +51,10 @@
   // 色彩與文字
   // =====================================================================
   let C = {};
+  let fontScale = 1;
   function readColors() {
     const cs = getComputedStyle(document.documentElement);
+    fontScale = parseFloat(cs.getPropertyValue('--fs')) || 1;
     ['canvas-bg', 'text', 'muted', 'border', 'accent', 'surface', 'bg',
       'si-wave', 'si-pick', 'si-touch', 'si-r18', 'si-good', 'si-warn', 'si-spec', 'si-finger',
       'si-rose', 'si-ebony', 'si-top', 'si-varnish', 'si-rod', 'si-fret']
@@ -169,7 +171,7 @@
     c.fillStyle = g; c.fill();
     c.strokeStyle = alpha(C.border, 0.9); c.lineWidth = 1; c.stroke();
     const narrow = Lo.narrow;
-    const leftW = narrow ? 78 : 104, rightW = narrow ? 92 : 116;
+    const leftW = (narrow ? 78 : 104) * fontScale, rightW = (narrow ? 92 : 116) * fontScale;
     const has = inf.fSound != null;
     const cents = has ? inf.noteCents : null;
     const ok = has && Math.abs(cents) <= 3;
@@ -181,7 +183,7 @@
     c.font = fnt(narrow ? 19 : 22, 700);
     const nm = has ? inf.note : '—';
     c.fillText(nm, x + 10, y + h / 2 - (narrow ? 6 : 7));
-    c.font = fnt(narrow ? 11 : 12, 600);
+    c.font = fnt(12 * fontScale, 600);
     c.fillStyle = col;
     c.fillText(has ? signed(cents, 1) + T(' 音分', ' ¢') : T('幾乎無聲', 'nearly silent'), x + 10, y + h / 2 + (narrow ? 11 : 13));
     // 右：頻率
@@ -189,7 +191,7 @@
     c.fillStyle = C.text;
     c.font = fnt(narrow ? 13 : 15, 700);
     c.fillText(has ? hz(inf.fSound) : '—', x + w - 10, y + h / 2 - (narrow ? 6 : 7));
-    c.font = fnt(narrow ? 10.5 : 11.5);
+    c.font = fnt(12 * fontScale);
     c.fillStyle = C.muted;
     c.fillText(inf.hand === 'touch' && has ? T('第 ' + inf.lowest + ' 泛音', 'harmonic ' + inf.lowest) : T('聽到的音', 'you hear'), x + w - 10, y + h / 2 + (narrow ? 11 : 13));
     // 中：指針表（−50 到 +50 音分）
@@ -205,7 +207,7 @@
         c.moveTo(px, gy - tl); c.lineTo(px, gy + tl);
       }
       c.stroke();
-      c.font = fnt(10); c.fillStyle = C.muted;
+      c.font = fnt(12 * fontScale); c.fillStyle = C.muted;
       [-50, 0, 50].forEach(function (k) { c.textAlign = k < 0 ? 'left' : k > 0 ? 'right' : 'center'; c.fillText((k > 0 ? '+' : k < 0 ? '−' : '') + Math.abs(k), G(k), y + 9); });
       if (has) {
         const px = G(cents);
@@ -214,7 +216,7 @@
         c.fillStyle = col;
         c.beginPath(); c.moveTo(px, gy + 10); c.lineTo(px - 6, gy - 10); c.lineTo(px + 6, gy - 10); c.closePath(); c.fill();
         c.restore();
-        if (Math.abs(cents) > 50) { c.fillStyle = col; c.font = fnt(10, 700); c.fillText(cents > 0 ? '▶' : '◀', cents > 0 ? gx1 + 8 : gx0 - 8, gy); }
+        if (Math.abs(cents) > 50) { c.fillStyle = col; c.font = fnt(12 * fontScale, 700); c.textAlign = 'center'; c.fillText(cents > 0 ? '▶' : '◀', cents > 0 ? gx1 + 8 : gx0 - 8, gy); }
       }
     }
     c.restore();
@@ -1681,7 +1683,7 @@
   }
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeChanged);
   window.addEventListener('lab:themechange', themeChanged);
-  window.addEventListener('lab:settingschange', function (ev) { if (ev.detail && ev.detail.name === 'lang') themeChanged(); if (ev.detail && ev.detail.name === 'fs') setTimeout(fitEq, 50); });
+  window.addEventListener('lab:settingschange', function (ev) { if (ev.detail && (ev.detail.name === 'lang' || ev.detail.name === 'fs')) themeChanged(); if (ev.detail && ev.detail.name === 'fs') setTimeout(fitEq, 50); });
   if (window.ResizeObserver) {
     let lastW = 0, lastW2 = 0;
     new ResizeObserver(function () { if (cv.clientWidth !== lastW || cv2.clientWidth !== lastW2) { lastW = cv.clientWidth; lastW2 = cv2.clientWidth; resize(); } }).observe(stage);

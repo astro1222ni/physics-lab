@@ -52,8 +52,10 @@
   // 色彩與文字
   // =====================================================================
   let C = {};
+  let fontScale = 1;
   function readColors() {
     const cs = getComputedStyle(document.documentElement);
+    fontScale = parseFloat(cs.getPropertyValue('--fs')) || 1;
     ['canvas-bg', 'text', 'muted', 'border', 'accent', 'surface', 'bg',
       'wi-pos', 'wi-neg', 'wi-air', 'wi-p', 'wi-xi', 'wi-good', 'wi-warn', 'wi-spec', 'wi-glass', 'wi-metal',
       'wi-wood', 'wi-wood2', 'wi-reed', 'wi-finger', 'wi-end']
@@ -663,7 +665,7 @@
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     D.backdrop(c, cw2, ch2);
     const narrow = cw2 < 560;
-    const left = narrow ? 28 : 40, right = cw2 - (narrow ? 10 : 18), top = narrow ? 30 : 32, bot = ch2 - (narrow ? 38 : 40);
+    const left = Math.max(narrow ? 28 : 40, 20 * fontScale + 7), right = cw2 - (narrow ? 10 : 18), top = narrow ? 30 : 32, bot = ch2 - (narrow ? 38 : 40);
     const KN = 12;
     const KX = function (k) { return left + (k - 0.5) / KN * (right - left); };
     const Y = function (a) { return bot - a * (bot - top); };
@@ -674,7 +676,7 @@
     c.stroke();
     c.strokeStyle = alpha(C.text, 0.35);
     c.beginPath(); c.moveTo(left, Math.round(bot) + 0.5); c.lineTo(right, Math.round(bot) + 0.5); c.stroke();
-    c.font = fnt(10); c.fillStyle = C.muted; c.textAlign = 'right'; c.textBaseline = 'middle';
+    c.font = fnt(12 * fontScale); c.fillStyle = C.muted; c.textAlign = 'right'; c.textBaseline = 'middle';
     [0, 0.5, 1].forEach(function (v) { c.fillText(String(v), left - 5, Y(v)); });
     const bw = Math.max(6, (right - left) / KN * 0.5);
     // 發聲的泛音：第 j 個泛音在 f₁ 的 n·j 倍
@@ -1390,7 +1392,7 @@
   }
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeChanged);
   window.addEventListener('lab:themechange', themeChanged);
-  window.addEventListener('lab:settingschange', function (ev) { if (ev.detail && ev.detail.name === 'lang') themeChanged(); if (ev.detail && ev.detail.name === 'fs') setTimeout(fitEq, 50); });
+  window.addEventListener('lab:settingschange', function (ev) { if (ev.detail && (ev.detail.name === 'lang' || ev.detail.name === 'fs')) themeChanged(); if (ev.detail && ev.detail.name === 'fs') setTimeout(fitEq, 50); });
   try { window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', function () { reducedMotion = D.reducedMotion(); requestDraw(); }); } catch (e) { /* 舊瀏覽器 */ }
   if (window.ResizeObserver) {
     const observer = new ResizeObserver(function () {

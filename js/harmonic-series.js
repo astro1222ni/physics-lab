@@ -51,8 +51,10 @@
   // ---------- 色彩 ----------
   let C = {};
   let HCOL = [];
+  let fontScale = 1;
   function readColors() {
     const cs = getComputedStyle(document.documentElement);
+    fontScale = parseFloat(cs.getPropertyValue('--fs')) || 1;
     ['canvas-bg', 'text', 'muted', 'border', 'accent', 'accent-soft', 'surface', 'probe',
       'hs-wave', 'hs-low', 'hs-high', 'hs-ideal', 'hs-cent', 'hs-string']
       .forEach(function (k) { C[k] = cs.getPropertyValue('--' + k).trim() || '#888888'; });
@@ -307,7 +309,7 @@
     c.font = rmsFont;
     const rmsLabel = T('均方根 ', 'RMS ') + num(RS.rms, 3);
     const readoutH = D.textHeight(c.measureText(rmsLabel), 16) + 10;
-    const L = nar ? 40 : 50, Rr = cw - (nar ? 10 : 16), Tp = nar ? 34 : 38, Bt = ch - (nar ? 26 : 28) - readoutH;
+    const L = Math.max(nar ? 40 : 50, 36 * fontScale + 8), Rr = cw - (nar ? 10 : 16), Tp = nar ? 34 : 38, Bt = ch - (nar ? 26 : 28) - readoutH;
     const mid = (Tp + Bt) / 2, half = (Bt - Tp) / 2;
     const comp = RS.comp;
     let need = Math.max(RS.peak, shape ? Math.abs(shape.A) : 0, 0.05);
@@ -333,10 +335,15 @@
     vline(c, X(1), Tp, Bt, alpha(C.text, 0.22), 1, [4, 4]);
 
     // 刻度
-    c.font = fnt(nar ? 10.5 : 11.5); c.fillStyle = C.muted; c.textAlign = 'right'; c.textBaseline = 'middle';
-    [-ymax, -ymax / 2, 0, ymax / 2, ymax].forEach(function (v) { D.haloText(c, tickLabel(v), L - 6, Y(v), C.muted, 'right', 'middle', fnt(nar ? 10.5 : 11.5)); });
+    const tickFont = fnt(12.1 * fontScale);
+    const yTicks = half < 34 * fontScale ? [-ymax, 0, ymax] : [-ymax, -ymax / 2, 0, ymax / 2, ymax];
+    yTicks.forEach(function (v) { D.haloText(c, tickLabel(v), L - 6, Y(v), C.muted, 'right', 'middle', tickFont); });
+    const timeFont = fnt(12.1 * fontScale, 600);
     const tl = ['0', 'T/2', 'T', '3T/2', '2T'];
-    tl.forEach(function (s, i) { D.haloText(c, s, X(i / 2), Bt + 14, C.muted, i === 0 ? 'left' : i === 4 ? 'right' : 'center', 'middle', fnt(nar ? 10.5 : 11.5, 600)); });
+    tl.forEach(function (s, i) {
+      if (i % 2 && Rr - L < 168 * fontScale) return;
+      D.haloText(c, s, X(i / 2), Bt + 14, C.muted, i === 0 ? 'left' : i === 4 ? 'right' : 'center', 'middle', timeFont);
+    });
 
     // ±均方根淡帶
     if (RS.rms > 0) {
@@ -875,7 +882,7 @@
       updateSoundButton();
       if (!ev.detail.value && state.vis && state.vis.sound) { state.vis = null; cancelBuild(true); updateButtons(); requestDraw(); }
     }
-    if (ev.detail.name === 'lang') themeChanged();
+    if (ev.detail.name === 'lang' || ev.detail.name === 'fs') themeChanged();
   });
 
   // ---------- 頻譜：拖曳長條 ----------
