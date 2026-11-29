@@ -1,0 +1,372 @@
+/**
+ * lab-glb.js — Astro Ni Lab 共用 3D GLB 載入退路、直橫鏡頭自適應與爆炸拆解控制器底座。
+ *
+ * 設計硬約束：
+ * 1. 按需動態載入 vendor/three/GLTFLoader.js 與內嵌 WASM 的 meshopt_decoder.module.js（嚴格對齊 r160），
+ *    首頁與 2D 頁面零額外下載負擔，且不需額外 .wasm 檔。
+ * 2. 無縫退路（Zero-crash fallback）：當 ?glb=0、省流／省電模式（saveData）、不支援 WebAssembly、
+ *    離線／404／逾時或模型解析失敗時，一律捕捉錯誤並呼叫 fallback(reason) 回傳原有程式幾何體，零白屏、零 pageerror。
+ * 3. 版本號防快取：自動讀取頁面既有 ?v= 版本號附加到 .glb 與載入器網址後，避開 GitHub Pages 快取。
+ * 4. 直拿／橫拿 3D 鏡頭自適應採明確呼叫（opt-in），不影響全站既有 3D 頁面預設取景。
+ * 5. 共用一鍵「爆炸拆解／組回」動畫狀態機：支援中途反向平順折返與 prefers-reduced-motion 瞬時／淡入淡出模式。
+ */
+(function () {
+  'use strict';
+
+  const modelCache = new Map();
+  let loaderPromise = null;
+
+  function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+  /** 從目前頁面 script/link 擷取 stamp.py 產生的版本號，避免讀到 GitHub Pages 舊快取 */
+  function detectVersion(doc) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || !d.querySelectorAll) return '';
+    const els = d.querySelectorAll('script[src*="?v="],link[href*="?v="]');
+    for (let i = 0; i < els.length; i++) {
+      const raw = els[i].getAttribute('src') || els[i].getAttribute('href') || '';
+      const m = raw.match(/[?&]v=([\w.-]+)/);
+      if (m) return m[1];
+    }
+    return '';
+  }
+
+  /** 為靜態資源網址補上 ?v= 版本號（已有 v= 則保留原值） */
+  function versionedUrl(url, ver, doc) {
+    if (!url || typeof url !== 'string') return '';
+    if (/^(?:blob:|data:)/i.test(url)) return url;
+    if (/[?&]v=/.test(url)) return url;
+    const v = ver != null ? String(ver) : detectVersion(doc);
+    if (!v) return url;
+    const hashIdx = url.indexOf('#');
+    const main = hashIdx >= 0 ? url.slice(0, hashIdx) : url;
+    const hash = hashIdx >= 0 ? url.slice(hashIdx) : '';
+    return main + (main.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(v) + hash;
+  }
+
+  /** 判斷是否應直接跳過 GLB、改用程式幾何體退路 */
+  function shouldSkipGLB(opts) {
+    const o = opts || {};
+    if (o.forceFallback) return 'forced';
+    const win = o.window || (typeof window !== 'undefined' ? window : null);
+    if (win) {
+      if (win.__LAB_DISABLE_GLB) return 'disabled-flag';
+      try {
+        const q = win.location && win.location.search || '';
+        if (/[?&]glb=0(?:&|$)/.test(q)) return 'query-glb-0';
+      } catch (e) { /* 忽略 */ }
+    }
+    const nav = o.navigator || (typeof navigator !== 'undefined' ? navigator : null);
+    if (o.saveDataFallback !== false && nav && nav.connection && nav.connection.saveData) {
+      return 'save-data';
+    }
+    const wasmObj = Object.prototype.hasOwnProperty.call(o, 'WebAssembly') ? o.WebAssembly : (typeof WebAssembly !== 'undefined' ? WebAssembly : undefined);
+    if (o.requireWasm !== false && typeof wasmObj !== 'object') {
+      return 'no-wasm';
+    }
+    return '';
+  }
+
+  /** 動態載入 r160 同版 GLTFLoader 與內嵌 WASM 的 MeshoptDecoder */
+  function ensureLoader(opts) {
+    const o = opts || {};
+    if (o.loader) return Promise.resolve(o.loader);
+    if (loaderPromise && !o.forceReload) return loaderPromise;
+    const ver = o.ver != null ? o.ver : detectVersion();
+    const baseHref = o.vendorBase || (typeof document !== 'undefined' ? new URL('vendor/three/', document.baseURI).href : 'vendor/three/');
+    const gltfUrl = versionedUrl(baseHref + 'GLTFLoader.js', ver);
+    const meshoptUrl = versionedUrl(baseHref + 'meshopt_decoder.module.js', ver);
+    const importer = o.importer || function (u) { return import(u); };
+    loaderPromise = Promise.all([importer(gltfUrl), importer(meshoptUrl)]).then(function (mods) {
+      const GLTFLoader = mods[0] && mods[0].GLTFLoader;
+      const MeshoptDecoder = mods[1] && (mods[1].MeshoptDecoder || mods[1].default);
+      if (typeof GLTFLoader !== 'function') throw new Error('GLTFLoader unavailable');
+      const ready = MeshoptDecoder && MeshoptDecoder.ready ? MeshoptDecoder.ready : Promise.resolve();
+      return ready.then(function () {
+        const loader = new GLTFLoader();
+        if (MeshoptDecoder && MeshoptDecoder.supported !== false) {
+          loader.setMeshoptDecoder(MeshoptDecoder);
+        }
+        return loader;
+      });
+    }).catch(function (err) {
+      loaderPromise = null;
+      throw err;
+    });
+    return loaderPromise;
+  }
+
+  function applySceneProps(root, opts) {
+    if (!root || typeof root.traverse !== 'function') return root;
+    const o = opts || {};
+    const maxAniso = o.renderer && o.renderer.capabilities && typeof o.renderer.capabilities.getMaxAnisotropy === 'function'
+      ? Math.min(4, o.renderer.capabilities.getMaxAnisotropy())
+      : 0;
+    root.traverse(function (node) {
+      if (!node || !node.isMesh) return;
+      if (o.castShadow !== undefined) node.castShadow = !!o.castShadow;
+      if (o.receiveShadow !== undefined) node.receiveShadow = !!o.receiveShadow;
+      const mats = Array.isArray(node.material) ? node.material : (node.material ? [node.material] : []);
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        if (m && m.map && maxAniso > 0) m.map.anisotropy = maxAniso;
+      }
+    });
+    return root;
+  }
+
+  function cloneGltfScene(scene) {
+    if (!scene || typeof scene.clone !== 'function') return scene;
+    return scene.clone(true);
+  }
+
+  function runFallback(fallback, reason) {
+    const node = typeof fallback === 'function' ? fallback(reason) : null;
+    return { scene: node, animations: [], isFallback: true, reason: reason || 'fallback' };
+  }
+
+  /**
+   * 載入壓縮 .glb 模型；若遇到任何環境限制、逾時或錯誤，自動無縫退回 fallback 程式幾何體。
+   * @param {Object} opts - { url, fallback, timeoutMs, renderer, castShadow, receiveShadow, ver, noCache, loader }
+   * @returns {Promise<{scene: any, animations: Array, isFallback: boolean, reason: string}>}
+   */
+  function load(opts) {
+    const o = opts || {};
+    const skip = shouldSkipGLB(o);
+    if (skip) return Promise.resolve(runFallback(o.fallback, skip));
+    if (!o.url) return Promise.resolve(runFallback(o.fallback, 'empty-url'));
+
+    const fullUrl = versionedUrl(o.url, o.ver);
+    if (!o.noCache && modelCache.has(fullUrl)) {
+      const cached = modelCache.get(fullUrl);
+      const cloned = applySceneProps(cloneGltfScene(cached.scene), o);
+      return Promise.resolve({ scene: cloned, animations: (cached.animations || []).slice(), isFallback: false, reason: '' });
+    }
+
+    const timeoutMs = o.timeoutMs > 0 ? o.timeoutMs : 8000;
+    return ensureLoader(o).then(function (loader) {
+      return new Promise(function (resolve, reject) {
+        let settled = false;
+        const timer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          reject(new Error('glb-timeout'));
+        }, timeoutMs);
+        try {
+          loader.load(
+            fullUrl,
+            function (gltf) {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              if (!gltf || !gltf.scene) { reject(new Error('empty-gltf-scene')); return; }
+              if (!o.noCache) modelCache.set(fullUrl, { scene: gltf.scene, animations: gltf.animations || [] });
+              const outScene = applySceneProps(cloneGltfScene(gltf.scene), o);
+              resolve({ scene: outScene, animations: (gltf.animations || []).slice(), isFallback: false, reason: '' });
+            },
+            undefined,
+            function (err) {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              reject(err || new Error('glb-load-error'));
+            }
+          );
+        } catch (err) {
+          if (!settled) { settled = true; clearTimeout(timer); reject(err); }
+        }
+      });
+    }).catch(function (err) {
+      const msg = err && err.message ? String(err.message) : 'load-failed';
+      return runFallback(o.fallback, msg);
+    });
+  }
+
+  /** 選配（opt-in）直拿／橫拿 3D 舞台鏡頭距離與 FOV 計算 */
+  function computeResponsiveCamera(cfg, aspect) {
+    if (typeof window !== 'undefined' && window.LabView3DNav && window.LabView3DNav._calcResponsiveCam) {
+      return window.LabView3DNav._calcResponsiveCam(cfg || {}, aspect);
+    }
+    const c = cfg || {};
+    const baseDist = c.baseDistance > 0 ? c.baseDistance : 10;
+    const baseFov = c.baseFov > 0 ? c.baseFov : 35;
+    const refAspect = c.refAspect > 0 ? c.refAspect : 1.35;
+    const a = aspect > 0.2 ? aspect : refAspect;
+    if (a >= 1) {
+      const wideScale = a > 2.1 ? Math.min(1.18, a / 2.1) : 1;
+      return { distance: baseDist * wideScale, fov: baseFov, isPortrait: false };
+    }
+    const power = typeof c.portraitPower === 'number' ? c.portraitPower : 0.58;
+    const zoom = typeof c.portraitZoom === 'number' ? c.portraitZoom : 1;
+    const ratio = Math.pow(refAspect / Math.max(0.45, a), power) / Math.max(0.5, zoom);
+    const maxScale = c.maxDistanceScale > 1 ? c.maxDistanceScale : 1.65;
+    const distance = baseDist * clamp(ratio, 0.78, maxScale);
+    const fovBoost = clamp((1 - a) * 10, 0, 6);
+    const fov = clamp(baseFov + fovBoost, c.minFov || 24, c.maxFov || 52);
+    return { distance: distance, fov: fov, isPortrait: true };
+  }
+
+  /** 綁定畫布尺寸變化，僅在頁面明確呼叫時自動微調直拿／橫拿 3D 鏡頭 */
+  function attachResponsiveCamera(opts) {
+    const o = opts || {};
+    const camera = o.camera, controls = o.controls, host = o.host;
+    if (!camera || !host) return { update: function () {}, dispose: function () {} };
+    function update() {
+      const rect = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
+      const w = rect && rect.width || host.clientWidth || 0;
+      const h = rect && rect.height || host.clientHeight || 0;
+      if (!(w > 0 && h > 0)) return null;
+      const r = computeResponsiveCamera(o, w / h);
+      if (camera.isPerspectiveCamera && Math.abs(camera.fov - r.fov) > 0.05) {
+        camera.fov = r.fov;
+        if (typeof camera.updateProjectionMatrix === 'function') camera.updateProjectionMatrix();
+      }
+      if (controls) {
+        if (r.isPortrait && o.portraitTarget && controls.target) controls.target.copy(o.portraitTarget);
+        else if (!r.isPortrait && o.landscapeTarget && controls.target) controls.target.copy(o.landscapeTarget);
+        if (controls.target && camera.position) {
+          const off = camera.position.clone().sub(controls.target);
+          if (off.lengthSq() > 1e-8) {
+            const d = clamp(r.distance, controls.minDistance || 0.1, controls.maxDistance || 1e6);
+            camera.position.copy(controls.target).add(off.setLength(d));
+            if (typeof controls.update === 'function') controls.update();
+          }
+        }
+      }
+      if (typeof o.onUpdate === 'function') o.onUpdate(r);
+      return r;
+    }
+    update();
+    let ro = null, onWin = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update);
+      ro.observe(host);
+    } else if (typeof window !== 'undefined') {
+      onWin = update;
+      window.addEventListener('resize', onWin);
+    }
+    return {
+      update: update,
+      dispose: function () {
+        if (ro) ro.disconnect();
+        if (onWin && typeof window !== 'undefined') window.removeEventListener('resize', onWin);
+      }
+    };
+  }
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  /**
+   * 建立一鍵「拆解構造／組回運轉」動畫狀態機（支援中途反向點按立即折返與 reducedMotion）
+   * parts: [{ object, offset: [dx, dy, dz], base?: [x, y, z] }]
+   */
+  function createExploder(opts) {
+    const o = opts || {};
+    const duration = o.duration > 0 ? o.duration : 0.65;
+    let parts = [];
+    let progress = 0;   // 0 = 組回，1 = 拆解到位
+    let target = 0;
+    let reduced = !!o.reducedMotion;
+    try {
+      if (o.reducedMotion === undefined && typeof window !== 'undefined' && window.matchMedia) {
+        reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
+    } catch (e) { /* 忽略 */ }
+
+    function setParts(list) {
+      parts = (list || []).map(function (item) {
+        const obj = item.object;
+        const base = item.base
+          ? [item.base[0], item.base[1], item.base[2]]
+          : (obj && obj.position ? [obj.position.x, obj.position.y, obj.position.z] : [0, 0, 0]);
+        const off = item.offset || [0, 0, 0];
+        return { object: obj, base: base, offset: [off[0] || 0, off[1] || 0, off[2] || 0], label: item.label || null };
+      });
+      applyProgress();
+    }
+
+    function applyProgress() {
+      const k = reduced ? target : easeInOutCubic(progress);
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        if (p.object && p.object.position) {
+          p.object.position.x = p.base[0] + p.offset[0] * k;
+          p.object.position.y = p.base[1] + p.offset[1] * k;
+          p.object.position.z = p.base[2] + p.offset[2] * k;
+        }
+        if (p.label) {
+          p.label.visible = k > 0.15;
+          if (p.label.material && typeof p.label.material.opacity === 'number') {
+            p.label.material.opacity = clamp((k - 0.15) / 0.85, 0, 1);
+          }
+        }
+      }
+      if (typeof o.onApply === 'function') o.onApply(k, target === 1);
+    }
+
+    function setExploded(flag, immediate) {
+      target = flag ? 1 : 0;
+      if (immediate || reduced) {
+        progress = target;
+      }
+      applyProgress();
+      return target === 1;
+    }
+
+    function toggle() { return setExploded(target < 0.5, false); }
+
+    function step(dt) {
+      const d = dt > 0 ? Math.min(dt, 0.1) : 0;
+      if (reduced) {
+        if (progress !== target) { progress = target; applyProgress(); return true; }
+        return false;
+      }
+      if (Math.abs(progress - target) < 1e-4) {
+        if (progress !== target) { progress = target; applyProgress(); return true; }
+        return false;
+      }
+      const dir = target > progress ? 1 : -1;
+      progress = clamp(progress + dir * (d / duration), 0, 1);
+      applyProgress();
+      return true;
+    }
+
+    if (o.parts) setParts(o.parts);
+
+    return {
+      setParts: setParts,
+      setExploded: setExploded,
+      toggle: toggle,
+      step: step,
+      isExploded: function () { return target === 1; },
+      progress: function () { return progress; },
+      eased: function () { return reduced ? target : easeInOutCubic(progress); }
+    };
+  }
+
+  function clearCache() { modelCache.clear(); }
+
+  const api = {
+    COMMON_MODELS: {
+      woodBlock: 'assets/models/common/wood-block.glb',
+      labTable: 'assets/models/common/lab-table.glb',
+      protractor: 'assets/models/common/protractor.glb',
+      springScale: 'assets/models/common/spring-scale.glb',
+      pulley: 'assets/models/common/pulley.glb'
+    },
+    detectVersion: detectVersion,
+    versionedUrl: versionedUrl,
+    shouldSkipGLB: shouldSkipGLB,
+    ensureLoader: ensureLoader,
+    load: load,
+    clearCache: clearCache,
+    computeResponsiveCamera: computeResponsiveCamera,
+    attachResponsiveCamera: attachResponsiveCamera,
+    createExploder: createExploder
+  };
+
+  if (typeof window !== 'undefined') window.LabGLB = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})();
