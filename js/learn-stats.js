@@ -8,7 +8,7 @@
    - 大廳 learn.html 也記自己的瀏覽與點擊（/stats/learn-lobby，不算學習時間），「大考題解累計」＝大廳＋各單元（11/21 照龍騰「總覽也算」）。
    - 學習時間：旁白在播（LearnPlayer.snapshot.playing）就算；否則只算最近一次操作後 30 秒內。
    - 放哪裡：大廳首頁題解大卡下面「大考題解累計」；課本分頁 5-1 卡片下一行小字；學測分頁各學年度題目卡片下面「NNN 學測累計」；
-     單元頁畫面上不放統計，只在右側「步驟・任務」側板頂端一行「現在有 N 人在學這一題／這一節」。
+     單元頁只在右側「步驟・任務」側板頂端顯示這題或這節的前景分頁數。
    - 讀到數字才出現；沒有資料庫設定（私人試玩版、本機）或連不上就整條藏起來。只記匿名數字，不收任何個人資料。
    測試：window.LAB_STATS_DB 指到假資料庫、window.LAB_STATS_WRITE_AT 指定每分鐘第幾秒寫（規劃\學習-學測114\fix1121\stats-test.cjs）。 */
 (function () {
@@ -21,6 +21,12 @@
   var T = function (z, e) { return en() ? e : z; };
 
   function fmtInt(n) { return Math.round(n || 0).toLocaleString(en() ? 'en-US' : 'zh-TW'); }
+  function openTabs(n) {
+    var count = fmtInt(n);
+    if (en()) return 'The lab is open in ' + count + (n === 1 ? ' tab' : ' tabs') + ' right now';
+    if (window.LabSettings && LabSettings.lang === 'zh-Hans') return '此刻 ' + count + ' 个分页开着实验室';
+    return '此刻 ' + count + ' 個分頁開著實驗室';
+  }
   function fmtSI(n) {
     var x = Math.floor(n || 0), P = [[1e9, 'G'], [1e6, 'M'], [1e3, 'k']];
     for (var i = 0; i < P.length; i++) if (x >= P[i][0]) { var v = x / P[i][0], d = v >= 100 ? 0 : v >= 10 ? 1 : 2; return (Math.floor(v * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d) + ' ' + P[i][1]; }
@@ -58,7 +64,7 @@
       '<span class="stat"><span class="stat-label">' + T('瀏覽次數', 'Views') + '</span><span class="stat-value" data-k="views">—</span></span>' +
       '<span class="stat"><span class="stat-label">' + T('操作次數', 'Actions') + '</span><span class="stat-value" data-k="ops">—</span></span>' +
       '<span class="stat stat-time"><span class="stat-label">' + T('累積學習時間', 'Time studied') + '</span><span class="stat-value" data-k="seconds">—</span></span>' +
-      '<span class="stat stat-on" hidden><span class="stat-label"><i class="online-dot" aria-hidden="true"></i>' + T('目前在線', 'Online now') + '</span><span class="stat-value" data-k="online">—</span></span>');
+      '<span class="stat stat-on" hidden><span class="stat-label"><i class="online-dot" aria-hidden="true"></i><span data-k="online"></span></span></span>');
     b.hidden = true; b.setAttribute('aria-live', 'polite');
     return b;
   }
@@ -69,7 +75,7 @@
   }
   function setOnline(b, n) {
     var it = b.querySelector('.stat-on'); if (n == null || b.hidden) { it.hidden = true; return; }
-    it.hidden = false; b.querySelector('[data-k="online"]').textContent = fmtInt(n) + T(' 人', '');
+    it.hidden = false; b.querySelector('[data-k="online"]').textContent = openTabs(n);
   }
   function line(r) {   // 卡片下一行小字：每段不斷開，只在「・」之間換行（龍騰 11/21 的斷行教訓）
     return '<span class="ls-seg">' + T('瀏覽 ', 'Views ') + fmtSI(r.views) + T(' 次', '') + '</span>・<span class="ls-seg">' + T('操作 ', 'Actions ') + fmtSI(r.ops) + T(' 次', '') +
@@ -258,7 +264,7 @@
           var k = 0; x[1].forEach(function (mm) { k += +(m && m[mm]) || 0; }); setOnline(x[0], m ? k : null);
         });
         var on = m ? +m['learn-phy-5-1'] || 0 : 0, l = document.querySelector('.ls-line[data-mod="learn-phy-5-1"]');
-        if (l) { var o = l.querySelector('.ls-on'); if (!o) { o = el('span', 'ls-on'); l.appendChild(o); } o.innerHTML = on ? ' <span class="ls-seg"><i class="online-dot" aria-hidden="true"></i>' + fmtInt(on) + T(' 人在學', ' studying') + '</span>' : ''; }
+        if (l) { var o = l.querySelector('.ls-on'); if (!o) { o = el('span', 'ls-on'); l.appendChild(o); } o.innerHTML = on ? ' <span class="ls-seg"><i class="online-dot" aria-hidden="true"></i>' + openTabs(on) + '</span>' : ''; }
       };
       startCounting(here, { learn: false });
       startOnline();
@@ -272,7 +278,7 @@
     if (head) head.insertAdjacentElement('afterend', p);
     onlineCb = function (n) {
       if (n == null) { p.hidden = true; return; }
-      p.innerHTML = '<i class="online-dot" aria-hidden="true"></i>' + T('現在有 <b>' + fmtInt(n) + '</b> 人在學這一' + (examPaper() ? '題' : '節'), '<b>' + fmtInt(n) + '</b> studying this ' + (examPaper() ? 'question' : 'section') + ' now');
+      p.innerHTML = '<i class="online-dot" aria-hidden="true"></i>' + openTabs(n);
       p.hidden = false;
     };
     startCounting(here);
