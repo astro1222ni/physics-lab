@@ -244,17 +244,85 @@
     const scanRoot = (host && host.parentElement && host.parentElement.clientHeight > 0 &&
       host.parentElement.clientHeight <= (host.clientHeight || 0) + 80) ? host.parentElement : host;
 
-    /** 檢查顯示 44×44 純圖示視差鍵是否會造成換行、超出畫布或撞到任何可見文字圖說；空間不足時自動隱藏 */
+    const FIT_THROTTLE_MS = 300;
+    const setTimer = (win && win.setTimeout) ? win.setTimeout.bind(win) : setTimeout;
+    const clearTimer = (win && win.clearTimeout) ? win.clearTimeout.bind(win) : clearTimeout;
+    const MutObs = (win && win.MutationObserver) || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
+    let layoutObserver = null, textObserver = null, textObserving = false;
+    let onWinResize = null, fitTimer = 0, fitScanCount = 0;
+    let hadVisibleText = false, initialEmptyFastUsed = false;
+
+    function clearFitTimer() {
+      if (fitTimer) {
+        clearTimer(fitTimer);
+        fitTimer = 0;
+      }
+    }
+
+    function disconnectTextObserver() {
+      clearFitTimer();
+      if (textObserver && textObserving) {
+        textObserver.disconnect();
+        textObserving = false;
+      }
+    }
+
+    function scheduleFitTilt() {
+      if (!segTilt || o.tilt === 'always' || segTilt.hidden || fitTimer || disposed) return;
+      let delay = FIT_THROTTLE_MS;
+      if (!hadVisibleText && !initialEmptyFastUsed) {
+        initialEmptyFastUsed = true;
+        delay = 16;
+      }
+      fitTimer = setTimer(function () {
+        fitTimer = 0;
+        if (!disposed && segTilt && !segTilt.hidden) fitTiltSlot();
+      }, delay);
+    }
+
+    function connectTextObserver() {
+      if (disposed || !segTilt || o.tilt === 'always' || segTilt.hidden || textObserving) return;
+      if (!MutObs || !(scanRoot || host)) return;
+      if (!textObserver) {
+        textObserver = new MutObs(function (records) {
+          if (disposed || !segTilt || segTilt.hidden) { disconnectTextObserver(); return; }
+          for (let i = 0; i < records.length; i++) {
+            const t = records[i].target;
+            if (!t || !bar.contains(t)) { scheduleFitTilt(); return; }
+          }
+        });
+      }
+      try {
+        textObserver.observe(scanRoot || host, { childList: true, characterData: true, subtree: true });
+        textObserving = true;
+      } catch (e) { /* 忽略 */ }
+    }
+
+    function syncTextObserver() {
+      if (!segTilt || o.tilt === 'always' || disposed || segTilt.hidden) {
+        disconnectTextObserver();
+      } else {
+        connectTextObserver();
+      }
+    }
+
+    /** 檢查顯示 44×44 純圖示視差鍵是否會造成換行、超出畫布或撞到任何可見文字圖說；空間不足時自動隱藏並停掃 */
     function fitTiltSlot() {
-      if (!segTilt || o.tilt === 'always' || disposed) return;
+      clearFitTimer();
+      if (!segTilt || o.tilt === 'always' || disposed) {
+        disconnectTextObserver();
+        return;
+      }
       if (!host || typeof host.getBoundingClientRect !== 'function') return;
       segTilt.hidden = true;
       const hostRect = host.getBoundingClientRect();
       if (!(hostRect.width > 0 && hostRect.height > 0)) return;
+      fitScanCount++;
       const baseBar = bar.getBoundingClientRect();
       const baseHint = hint ? hint.getBoundingClientRect() : { width: 0, height: 0, right: 0 };
 
       const textRects = collectVisibleTextRects(scanRoot || host, hostRect, bar, doc || document, win || (typeof window !== 'undefined' ? window : null));
+      hadVisibleText = textRects.length > 0;
       const baseCollisions = textRects.filter(function (r) {
         return rectsOverlap(baseBar, r) || (baseHint.width > 0 && rectsOverlap(baseHint, r));
       }).length;
@@ -278,6 +346,7 @@
       if (wrappedBar || wrappedHint || overflowRight || hitText) {
         segTilt.hidden = true;
       }
+      syncTextObserver();
     }
 
     function captureBasePose() {
@@ -520,15 +589,6 @@
     } catch (e) { /* 忽略 */ }
 
     // 選配（opt-in）直拿／橫拿相機距離與 FOV 自適應：未傳 responsiveCamera 時完全不介入鏡頭
-    let layoutObserver = null, textObserver = null, onWinResize = null, fitScheduled = false;
-    function scheduleFitTilt() {
-      if (!segTilt || fitScheduled || disposed) return;
-      fitScheduled = true;
-      reqFrame(function () {
-        fitScheduled = false;
-        if (!disposed) fitTiltSlot();
-      });
-    }
     function fitResponsive() {
       if (!o.responsiveCamera || userDragging || disposed) return;
       const rect = host.getBoundingClientRect ? host.getBoundingClientRect() : null;
@@ -565,17 +625,6 @@
         onWinResize = onHostResize;
         win.addEventListener('resize', onWinResize);
       }
-      const MutObs = (win && win.MutationObserver) || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
-      if (segTilt && MutObs && (scanRoot || host)) {
-        textObserver = new MutObs(function (records) {
-          if (disposed) return;
-          for (let i = 0; i < records.length; i++) {
-            const t = records[i].target;
-            if (!t || !bar.contains(t)) { scheduleFitTilt(); return; }
-          }
-        });
-        try { textObserver.observe(scanRoot || host, { childList: true, characterData: true, subtree: true }); } catch (e) { /* 忽略 */ }
-      }
     }
 
     // 畫面中心不可離開場景太遠
@@ -595,6 +644,16 @@
     controls.addEventListener('change', clamp);
     apply();
 
+    function getFitStats() {
+      return {
+        scans: fitScanCount,
+        observing: textObserving,
+        hidden: !!(segTilt && segTilt.hidden),
+        hasTiltBtn: !!segTilt
+      };
+    }
+    bar._v3navStats = getFitStats;
+
     return {
       home: function () { home.copy(controls.target); },
       mode: function () { return mode; },
@@ -603,18 +662,19 @@
       setTilt: setTilt,
       fitResponsive: fitResponsive,
       relabel: apply,
+      _fitStats: getFitStats,
       dispose: function () {
         disposed = true;
         tiltOn = false;
         stopTiltLoop();
         unwindAppliedTilt();
+        disconnectTextObserver();
         controls.removeEventListener('change', clamp);
         controls.removeEventListener('start', onCtrlStart);
         controls.removeEventListener('end', onCtrlEnd);
         if (doc && doc.removeEventListener) doc.removeEventListener('visibilitychange', onVisChange);
         if (reducedMq && reducedMq.removeEventListener) reducedMq.removeEventListener('change', onReducedChange);
         if (layoutObserver) layoutObserver.disconnect();
-        if (textObserver) textObserver.disconnect();
         if (onWinResize && win && win.removeEventListener) win.removeEventListener('resize', onWinResize);
         bar.remove();
       }

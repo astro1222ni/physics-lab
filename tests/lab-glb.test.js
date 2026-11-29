@@ -431,6 +431,220 @@ async function main() {
     ok(rects.length >= 1 && rects.some(r => r.left <= 300 && r.right >= 465), '無白名單任意 class 文字節點與底框均可被完整偵測');
   }
 
+  // 9b. 【小 2】測試 MutationObserver 300 ms 節流、視差鍵收起後 disconnect 停掃、resize 恢復與 dispose 清理
+  {
+    let nowMs = 0;
+    let timerSeq = 0;
+    const timers = new Map();
+    const mutObservers = [];
+    let hostWidth = 520;
+    let hudRightLeft = 360; // 初始在右側遠處，不撞視差鍵 (視差鍵約在 200..246)
+
+    class MockMutObs {
+      constructor(cb) {
+        this.cb = cb;
+        this.connected = false;
+        mutObservers.push(this);
+      }
+      observe() { this.connected = true; }
+      disconnect() { this.connected = false; }
+      trigger(target) {
+        if (this.connected) this.cb([{ target }]);
+      }
+    }
+
+    const THREE = makeThreeMock();
+    const resizeHandlers = [];
+    const mockWin = {
+      DeviceOrientationEvent: function () {},
+      MutationObserver: MockMutObs,
+      matchMedia: q => ({ matches: q === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }),
+      location: { search: '' },
+      getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
+      addEventListener(t, fn) { if (t === 'resize') resizeHandlers.push(fn); },
+      removeEventListener() {},
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame() {},
+      setTimeout(fn, delay) {
+        const id = ++timerSeq;
+        timers.set(id, { due: nowMs + Math.max(0, delay || 0), fn });
+        return id;
+      },
+      clearTimeout(id) { timers.delete(id); }
+    };
+    function advanceTime(ms) {
+      const end = nowMs + ms;
+      while (true) {
+        let nextId = 0, nextDue = Infinity;
+        for (const [id, t] of timers.entries()) {
+          if (t.due <= end && t.due < nextDue) { nextDue = t.due; nextId = id; }
+        }
+        if (!nextId) break;
+        nowMs = nextDue;
+        const job = timers.get(nextId);
+        timers.delete(nextId);
+        job.fn();
+      }
+      nowMs = end;
+    }
+
+    const hudBox = {
+      tagName: 'DIV',
+      getBoundingClientRect: () => ({ left: hudRightLeft, top: 274, right: hostWidth - 8, bottom: 312, width: Math.max(10, hostWidth - 8 - hudRightLeft), height: 38 })
+    };
+    const hudTextNode = { nodeValue: 't = 0.00 s', parentElement: hudBox };
+    const mockDoc = {
+      hidden: false,
+      head: {},
+      getElementById: () => ({}),
+      addEventListener() {},
+      removeEventListener() {},
+      createTreeWalker: () => {
+        let done = false;
+        return { nextNode: () => (done ? null : (done = true, hudTextNode)) };
+      },
+      createRange: () => ({
+        selectNodeContents() {},
+        getClientRects: () => [hudBox.getBoundingClientRect()]
+      }),
+      createElement: tag => {
+        const el = {
+          tagName: tag, className: '', style: {}, dataset: {}, hidden: false, _attrs: {}, _children: [], _events: {},
+          set innerHTML(v) {
+            const mk = (t, cls) => ({
+              tagName: t, className: cls || '', style: {}, dataset: {}, hidden: false, _attrs: {}, _children: [], _events: {},
+              setAttribute(k, val) { this._attrs[k] = String(val); },
+              addEventListener() {},
+              querySelector(sel) {
+                if (sel === '.v3nav-lbl') return this._children.find(x => x.className === 'v3nav-lbl') || null;
+                return null;
+              },
+              getBoundingClientRect() {
+                if (this.dataset.seg === 'tilt') {
+                  return this.hidden ? { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }
+                    : { left: 206, top: 274, right: 250, bottom: 318, width: 44, height: 44 };
+                }
+                return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+              }
+            });
+            const s0 = mk('div', 'v3nav-seg');
+            const bR = mk('button'); bR.dataset.m = 'rotate'; const lR = mk('span', 'v3nav-lbl'); bR._children.push(lR);
+            const bP = mk('button'); bP.dataset.m = 'pan'; const lP = mk('span', 'v3nav-lbl'); bP._children.push(lP);
+            s0._children.push(bR, bP);
+            const s1 = mk('div', 'v3nav-seg');
+            const zI = mk('button'); zI.dataset.z = 'in'; const zO = mk('button'); zO.dataset.z = 'out';
+            s1._children.push(zI, zO);
+            this._children = [s0, s1];
+            if (v.includes('data-tilt="toggle"')) {
+              const st = mk('div', 'v3nav-seg'); st.dataset.seg = 'tilt';
+              const bt = mk('button', 'v3nav-tilt'); bt.dataset.tilt = 'toggle';
+              st._children.push(bt);
+              this._children.push(st);
+            }
+            this._children.push(mk('span', 'v3nav-hint'));
+          },
+          appendChild(c) { this._children.push(c); return c; },
+          remove() {},
+          contains: () => false,
+          setAttribute(k, val) { this._attrs[k] = String(val); },
+          addEventListener() {},
+          getBoundingClientRect() {
+            const st = this.querySelector('[data-seg="tilt"]');
+            const w = st && !st.hidden ? 242 : 192;
+            return { left: 8, top: 274, right: 8 + w, bottom: 318, width: w, height: 44 };
+          },
+          querySelectorAll(sel) {
+            const all = []; const w = n => { for (const c of n._children) { all.push(c); w(c); } }; w(this);
+            if (sel === '.v3nav-seg') return all.filter(x => x.className === 'v3nav-seg');
+            if (sel === '[data-m]') return all.filter(x => x.dataset.m);
+            if (sel === '[data-z]') return all.filter(x => x.dataset.z);
+            return [];
+          },
+          querySelector(sel) {
+            const all = []; const w = n => { for (const c of n._children) { all.push(c); w(c); } }; w(this);
+            if (sel === '.v3nav-hint') return all.find(x => x.className === 'v3nav-hint') || null;
+            if (sel === '[data-tilt="toggle"]') return all.find(x => x.dataset.tilt === 'toggle') || null;
+            if (sel === '[data-seg="tilt"]') return all.find(x => x.dataset.seg === 'tilt') || null;
+            if (sel === '.v3nav-lbl') return all.find(x => x.className === 'v3nav-lbl') || null;
+            if (sel === '[data-z="in"]') return all.find(x => x.dataset.z === 'in') || null;
+            if (sel === '[data-z="out"]') return all.find(x => x.dataset.z === 'out') || null;
+            return null;
+          }
+        };
+        return el;
+      }
+    };
+
+    const hostEl = mockDoc.createElement('div');
+    hostEl.getBoundingClientRect = () => ({ left: 0, top: 0, right: hostWidth, bottom: 326, width: hostWidth, height: 326 });
+    const origRO = global.ResizeObserver;
+    global.ResizeObserver = undefined;
+    try {
+      const navT = LabView3DNav.attach({
+        THREE,
+        controls: {
+          object: { position: new THREE.Vector3(0, 5, 15), lookAt() {} },
+          target: new THREE.Vector3(0, 0, 0),
+          mouseButtons: {}, touches: {},
+          update() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}
+        },
+        host: hostEl,
+        window: mockWin,
+        document: mockDoc
+      });
+      eq(navT._fitStats().hidden, false, '空間充足時視差鍵顯示');
+      eq(navT._fitStats().observing, true, '視差鍵顯示時啟用 MutationObserver');
+      const obs = mutObservers[0];
+      const scans0 = navT._fitStats().scans;
+
+      // 模擬 60 fps 播放 10 秒（600 幀，每 16.67 ms 跳字一次）
+      for (let f = 0; f < 600; f++) {
+        hudTextNode.nodeValue = 't = ' + (f / 60).toFixed(2) + ' s';
+        obs.trigger(hudTextNode);
+        advanceTime(10000 / 600);
+      }
+      const playScans = navT._fitStats().scans - scans0;
+      ok(playScans >= 30 && playScans <= 35, '60fps 播放 10 秒應受 300ms 節流限制在 <=35 次（實測 ' + playScans + ' 次）');
+
+      // 暫停後穩定 3 秒：先結清殘餘計時器，再量穩定後 3 秒應為 0 次
+      advanceTime(350);
+      const afterPauseSettle = navT._fitStats().scans;
+      advanceTime(3000);
+      eq(navT._fitStats().scans - afterPauseSettle, 0, '暫停穩定後 3 秒重掃次數為 0');
+
+      // 當 HUD 變寬撞到視差鍵，自動收起並立即 disconnect 停掃
+      hudRightLeft = 220; // 與視差鍵 206..250 重疊
+      obs.trigger(hudTextNode);
+      advanceTime(350);
+      eq(navT._fitStats().hidden, true, 'HUD 變寬碰撞後自動收起視差鍵');
+      eq(navT._fitStats().observing, false, '視差鍵收起後立即 disconnect 停止觀察');
+      const scansWhenHidden = navT._fitStats().scans;
+      for (let f = 0; f < 200; f++) {
+        obs.trigger(hudTextNode);
+        advanceTime(20);
+      }
+      eq(navT._fitStats().scans - scansWhenHidden, 0, '視差鍵收起期間 200 次 HUD 跳字重掃次數為 0');
+
+      // 視窗拉寬觸發 resize 後空間釋出，自動恢復顯示與觀察
+      hostWidth = 640;
+      hudRightLeft = 420;
+      resizeHandlers.forEach(fn => fn());
+      eq(navT._fitStats().hidden, false, 'resize 變寬後恢復顯示視差鍵');
+      eq(navT._fitStats().observing, true, 'resize 恢復顯示後重新連接觀察器');
+
+      // dispose 必須清除排隊中的節流計時器
+      obs.trigger(hudTextNode);
+      ok(timers.size > 0, '觸發變動後有排隊中的節流計時器');
+      const scansBeforeDispose = navT._fitStats().scans;
+      navT.dispose();
+      eq(timers.size, 0, 'dispose 立即清除節流計時器');
+      advanceTime(1000);
+      eq(navT._fitStats().scans - scansBeforeDispose, 0, 'dispose 後重掃次數為 0');
+    } finally {
+      global.ResizeObserver = origRO;
+    }
+  }
+
   // 10. 直拿／橫拿 3D 鏡頭自適應與爆炸拆解控制器
   const land = LabGLB.computeResponsiveCamera({ baseDistance: 12, baseFov: 35, refAspect: 1.4 }, 1280 / 800);
   const port = LabGLB.computeResponsiveCamera({ baseDistance: 12, baseFov: 35, refAspect: 1.4 }, 390 / 520);

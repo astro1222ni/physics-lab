@@ -273,13 +273,32 @@
       // 說明
       const narrow = host.clientWidth < 560;
       hudTL.innerHTML = hudText(d, narrow);
-      // 窄螢幕：右上資訊移到右下、操作提示收起，避免兩塊文字重疊
-      hudTR.style.top = narrow ? 'auto' : '';
-      hudTR.style.bottom = narrow ? '8px' : '';
       hudBL.style.display = narrow ? 'none' : '';
       hudTR.innerHTML = H.num(d.Tc, 1) + ' °C' + (d.rx === 'ps' ? (d.salt ? T('・離子強度固定', ' · fixed ionic strength') : T('・純水補足', ' · plain-water top-up')) : '') + '<br>' +
         T('球：這個溫度量到的 ' + d.pts.length + ' 杯', 'Balls: ' + d.pts.length + ' runs at this temperature');
+      placeHudTR(narrow);
       requestRender();
+    }
+    function placeHudTR(narrow) {
+      if (!narrow) {
+        hudTR.style.top = '';
+        hudTR.style.bottom = '';
+        return;
+      }
+      // 窄螢幕：優先移到右下並收起操作提示；若底部寬度不足會壓到左下控制列（如 390×844），改置於左上圖說下方靠右空白處
+      hudTR.style.top = 'auto';
+      hudTR.style.bottom = '8px';
+      const coreSegs = host.querySelectorAll('.v3nav > .v3nav-seg:not([data-seg="tilt"])');
+      let coreRight = 0;
+      for (let i = 0; i < coreSegs.length; i++) {
+        const sr = coreSegs[i].getBoundingClientRect();
+        if (sr.width > 0 && sr.right > coreRight) coreRight = sr.right;
+      }
+      const tr = hudTR.getBoundingClientRect();
+      if (coreRight > 0 && tr.width > 0 && coreRight + 8 > tr.left) {
+        hudTR.style.bottom = 'auto';
+        hudTR.style.top = Math.round((hudTL.offsetTop || 8) + hudTL.offsetHeight + 6) + 'px';
+      }
     }
     function hudText(d, narrow) {
       const ox = d.rx === 'x' ? 'X' : 'S<sub>2</sub>O<sub>8</sub><sup>2−</sup>';
@@ -380,7 +399,10 @@
     if (ro) ro.observe(host); else window.addEventListener('resize', resize3);
     controls.addEventListener('change', requestRender);
     const onVisible = function () { if (!document.hidden) requestRender(); };
+    const onSettings = function () { if (api.active && lastData) { nav.relabel(); rebuild(); } };
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('lab:settingschange', onSettings);
+    window.addEventListener('lab:langchange', onSettings);
     canvas.addEventListener('webglcontextlost', function (ev) {
       ev.preventDefault();
       if (api.active) H.contextLost();
@@ -399,6 +421,8 @@
         raf = 0;
         if (ro) ro.disconnect(); else window.removeEventListener('resize', resize3);
         document.removeEventListener('visibilitychange', onVisible);
+        window.removeEventListener('lab:settingschange', onSettings);
+        window.removeEventListener('lab:langchange', onSettings);
         nav.dispose();
         controls.dispose();
         clearLabels();
