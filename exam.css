@@ -56,6 +56,7 @@ html.ms-docked body.exam-page{padding-right:0}
 .exam-page .learn-layout{display:flex;align-items:flex-start;justify-content:start;margin-bottom:12px}.exam-page #workpad{flex:1;min-width:0;display:block}
 .exam-page #scene{min-height:0;aspect-ratio:460/250;max-height:340px}
 .exam-page #lesson-art{border-radius:0}
+@media screen { .exam-page #scene #lesson-art[data-offscreen] { display:none; } }
 .exam-page .board-panel{display:block;padding:8px 14px;font-size:calc(20px * var(--lesson-fs))}
 .exam-page .equation{display:flex;justify-content:center;gap:.18em;flex-wrap:wrap}
 .exam-page .caption-card{min-height:62px}
