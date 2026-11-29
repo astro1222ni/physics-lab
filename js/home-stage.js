@@ -242,7 +242,7 @@
       }
       if (n1El) n1El.textContent = tr('雷射波長 λ（即時變色！）', '激光波长 λ（即时变色！）', 'Laser Wavelength λ (live color)');
       if (n2El) n2El.textContent = tr('雙狹縫間距 d', '双狭缝间距 d', 'Slit Separation d');
-      if (tipEl) tipEl.textContent = tr('💡 倪老師小提示：「往左拉到 420 nm 變藍紫光，看看干涉亮紋間距怎麼縮緊！」', '💡 倪老师小提示：「往左拉到 420 nm 变蓝紫光，看看干涉亮纹间距怎么缩紧！」', '💡 Tip: Drag to 420 nm violet and watch the interference fringes tighten!');
+      if (tipEl) tipEl.textContent = tr('💡 小提示：往左拉到 420 nm 變藍紫光，看看干涉亮紋間距怎麼縮緊！', '💡 小提示：往左拉到 420 nm 变蓝紫光，看看干涉亮纹间距怎么缩紧！', '💡 Tip: Drag to 420 nm violet and watch the interference fringes tighten!');
       if (openLink) {
         openLink.textContent = tr('看 114-25 詳解 →', '看 114-25 详解 →', 'GSAT Q25 →');
         openLink.setAttribute('href', 'exam-114.html?q=25');
@@ -256,7 +256,7 @@
       }
       if (n1El) n1El.textContent = tr('軌道離心率 e', '轨道离心率 e', 'Orbital Eccentricity e');
       if (n2El) n2El.textContent = tr('時間流速', '时间流速', 'Time Speed');
-      if (tipEl) tipEl.textContent = tr('💡 倪老師小提示：「把離心率拉高，看行星經過近日點時怎麼瞬間加速衝過！」', '💡 倪老师小提示：「把离心率拉高，看行星经过近日点时怎么瞬间加速冲过！」', '💡 Tip: Raise eccentricity e to watch the planet whip past perihelion!');
+      if (tipEl) tipEl.textContent = tr('💡 小提示：把離心率拉高，看行星經過近日點時怎麼瞬間加速衝過！', '💡 小提示：把离心率拉高，看行星经过近日点时怎么瞬间加速冲过！', '💡 Tip: Raise eccentricity e to watch the planet whip past perihelion!');
       if (openLink) {
         openLink.textContent = tr('進克卜勒實驗 →', '进开普勒实验 →', 'Open Kepler →');
         openLink.setAttribute('href', 'kepler.html');
