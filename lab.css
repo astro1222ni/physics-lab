@@ -2426,14 +2426,16 @@ html[data-theme="light"] .home-page .aurora .orb { opacity: 0.22; filter: blur(8
 }
 html[data-theme="light"] .home-page .keynote-beam { opacity: 0.44; }
 
-/* 捲動中、使用者關閉自動演繹、按下全頁暫停或舞台完全離屏時，暫停全頁背景 CSS 動畫省電。 */
+/* 捲動中、使用者關閉自動演繹、按下全頁暫停或舞台完全離屏時，暫停全頁元素與偽元素 CSS 動畫省電。 */
 .home-page.home-paused *,
 .home-page.home-paused *::before,
 .home-page.home-paused *::after {
   animation: none !important;
   transition: none !important;
 }
-.home-page:is(.home-scrolling, .home-auto-off, .home-offscreen) :is(.aurora .orb, .conic-frame::before, .ni-medal::after, .pulse-dot::after, .hero-h1 .grad, .keynote-beam, .hero-left, .hero-sim-col, .kn-metrics) {
+.home-page:is(.home-scrolling, .home-auto-off, .home-offscreen) *,
+.home-page:is(.home-scrolling, .home-auto-off, .home-offscreen) *::before,
+.home-page:is(.home-scrolling, .home-auto-off, .home-offscreen) *::after {
   animation-play-state: paused !important;
 }
 .home-page .tele-pill [hidden] { display: none; }
@@ -3391,7 +3393,13 @@ html[data-theme="light"] .home-page .kn-stat.gold .big-n {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding-right: 0;
+}
+.home-page .daily-banner .treasure-fan {
+  position: static;
+  margin: 6px 0 4px 3px;
+  align-self: flex-start;
 }
 .home-page #daily-peek,
 .home-page .daily-meta a {
@@ -3401,7 +3409,7 @@ html[data-theme="light"] .home-page .kn-stat.gold .big-n {
   min-height: 44px;
   min-width: 44px;
   padding: 0 12px;
-  margin: -8px -8px -8px 0;
+  margin: -6px -8px -6px 0;
   border-radius: 999px;
   color: var(--hp-gold);
   font-size: calc(14.5px * var(--fs, 1));

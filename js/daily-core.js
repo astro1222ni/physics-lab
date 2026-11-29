@@ -302,8 +302,7 @@
         '<polygon points="43,11 55,24 48.5,24" fill="#7dd3fc"/>' +
         '<polygon points="9,24 15.5,24 32,56" fill="#0ea5e9"/><polygon points="15.5,24 32,24 32,56" fill="#38bdf8"/>' +
         '<polygon points="32,24 48.5,24 32,56" fill="#0284c7"/><polygon points="48.5,24 55,24 32,56" fill="#0369a1"/></g>' +
-        '<path d="M47 4l1.4 3.6L52 9l-3.6 1.4L47 14l-1.4-3.6L42 9l3.6-1.4z" fill="#fff"/>' +
-        '<text x="32" y="21.6" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="9" fill="#075985" fill-opacity=".75">C</text></svg>';
+        '<path d="M47 4l1.4 3.6L52 9l-3.6 1.4L47 14l-1.4-3.6L42 9l3.6-1.4z" fill="#fff"/></svg>';
     }
     if (id === 'key') {
       return '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1">' +
