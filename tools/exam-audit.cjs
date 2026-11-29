@@ -320,8 +320,11 @@ async function firstLoginAudit(browser, base, width, height, font) {
         }));
       });
       if (hits.length) fail(tag, '通知蓋住作答區 ' + hits.join('、'));
-      const fit = await page.evaluate(IN.fit);
-      if (fit && fit.sendBottom > height) fail(tag, '通知出現時送出鍵底在 ' + fit.sendBottom + 'px');
+      // 直式長題用整頁捲動。通知出現後，題面應完整展開，且能捲到並實際點中送出鍵。
+      const clipped = await page.locator('.exam-source,#answer-fields').evaluateAll(nodes =>
+        nodes.filter(el => el.scrollHeight > el.clientHeight + 1).map(el => el.id || el.className));
+      if (clipped.length) fail(tag, '題面內層裁切 ' + clipped.join('、'));
+      await page.locator('#send-answer').click({trial:true});
     }
   } finally { await ctx.close(); }
 }

@@ -151,6 +151,7 @@ html.learn-class:has(body.exam-page){scroll-behavior:auto}
 @media(max-width:1239px){.exam-page .exam-heading{padding-right:calc(var(--edge-w) + 10px)}.exam-page .exam-tools .lab-tools{padding-right:calc(var(--edge-w) + 6px)}}
 /* 頂列三鍵：沉浸、聲音（旁白開關＋聲音＋語速）、語言（11/23 站長：「沉浸模式、語言選擇、語音選擇，根本就沒有上線啊。」原本要答完、開解答、捲到解答卡最下面才找得到） */
 .exam-page .mast-tools{display:flex;align-items:center;gap:8px;flex:none;min-width:0}
+.exam-page .learn-brand{min-height:44px;display:inline-flex;align-items:center}
 .exam-page .mast-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:44px;padding:4px 11px;border:2px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-weight:800;font-size:calc(15px * var(--fs,1));line-height:1;white-space:nowrap;cursor:pointer}
 .exam-page .mast-btn svg{flex:none}
 .exam-page #mast-voice{border-color:var(--accent)}
@@ -289,8 +290,11 @@ html.exam-imm-page body.exam-page .response-column{top:var(--mast-h,0px)}
   .exam-tools { grid-column: 2; grid-row: 1; align-self: center; }
   .exam-page .exam-tools .lab-tools { margin: 0; padding: 0 8px 0 0; }
   .problem-grid { grid-column: 1 / -1; }
-  .exam-source { max-height: max(120px, calc(var(--question-room) * .46)); overflow-y: auto; }
-  #exam-answer { --form-room: max(156px, calc(var(--question-room) * .54 - 22px)); }
+}
+/* 直放時用整頁捲動，題圖、題幹與選項維持自然高度。 */
+@media (orientation: portrait) {
+  #answer-fields, .response-column { max-height:none; overflow:visible; }
+  .response-column { position:static; }
 }
 @media (orientation: landscape) and (max-height: 600px) {
   .exam-page #learn-unit {
