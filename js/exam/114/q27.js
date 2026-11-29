@@ -111,7 +111,94 @@
       return;
     }
   }
+  function handsExploded(g,s,ez){
+    const {current:I,emf}=P.induction(s.time,{freq:s.freq,ac:s.ac});
+    const curI=s.ac?I:.9, e=s.ac?Math.max(-1,Math.min(1,emf/(2*Math.PI*1.5))):0;
+    const lerp=(a,b)=>a+(b-a)*ez, cx=108;
+    const y1=lerp(92,34), y2=lerp(104,82), y4=lerp(198,178), y5=lerp(208,224), ym=(y2+y4)/2;
+    // 鉛直對齊虛線軸（表現「對齊靠近」）
+    g.save();g.globalAlpha=.35*ez;line(g,cx,y1+12,cx,y5-10,'#7ef3df',1.2,[4,4]);g.restore();
+    // 第 5 層：無線充電盤鋁合金底座＋電源輸入線
+    g.save();
+    line(g,16,y5+2,cx-78,y5+2,'#263442',4);line(g,16,y5+.8,cx-78,y5+.8,'#647c90',1.1);
+    g.fillStyle='rgba(0,0,0,0.42)';g.beginPath();g.ellipse(cx,y5+10,84,15,0,0,Math.PI*2);g.fill();
+    const baseG=g.createLinearGradient(cx-82,y5-10,cx+82,y5+10);
+    baseG.addColorStop(0,'#607588');baseG.addColorStop(.5,'#2b3946');baseG.addColorStop(1,'#18222b');
+    g.fillStyle=baseG;g.beginPath();g.ellipse(cx,y5+3,80,14,0,0,Math.PI*2);g.fill();
+    g.beginPath();g.ellipse(cx,y5-1,78,13,0,0,Math.PI*2);g.fillStyle='#1d2a35';g.fill();
+    g.strokeStyle='rgba(148,184,208,0.55)';g.lineWidth=1.2;g.stroke();
+    box(g,cx-28,y5-6,56,9,3,'#175c4c','#6fe0a8',1);
+    g.restore();
+    // 第 4 層：充電座發射銅線圈＋導磁片
+    g.save();
+    g.beginPath();g.ellipse(cx,y4+3,68,12,0,0,Math.PI*2);g.fillStyle='#2a333c';g.fill();
+    g.strokeStyle='rgba(180,200,215,0.35)';g.lineWidth=1;g.stroke();
+    for(let r=16;r<=58;r+=10.5){
+      g.beginPath();g.ellipse(cx,y4,r,r*.19,0,0,Math.PI*2);
+      g.strokeStyle='#f09f60';g.lineWidth=2.2;g.globalAlpha=.55+.45*Math.abs(curI);g.stroke();
+    }
+    g.globalAlpha=1;
+    if(Math.abs(curI)>.05){const d=curI>0?1:-1;arrow(g,cx-d*24,y4+9,cx+d*24,y4+9,'#f59e56',2.2,7);}
+    g.restore();
+    // 第 3 層：穿過兩線圈系統之間的磁力線
+    if(Math.abs(curI)>.02){
+      g.save();
+      g.globalAlpha=s.ac?Math.min(1,.22+Math.abs(curI)*.95):.72;
+      if(s.ac){g.shadowColor='#7cc4ff';g.shadowBlur=8;}
+      for(const sgn of [-1,1])for(let j=0;j<3;j++){
+        const xIn=cx+sgn*(9+j*9), xOut=cx+sgn*(34+j*18);
+        g.beginPath();
+        if(!s.ac)g.setLineDash([4,3]);
+        g.moveTo(xIn,y4-3);
+        g.bezierCurveTo(xIn,ym+14,xOut,ym+18,xOut,ym);
+        g.bezierCurveTo(xOut,ym-18,xIn,ym-14,xIn,y2+3);
+        g.strokeStyle=s.ac?'#88ccff':'#6fa3c7';g.lineWidth=1.75;g.stroke();
+        g.setLineDash([]);
+      }
+      g.shadowBlur=0;
+      const dir=curI>0?-1:1;
+      for(const sgn of [-1,1])arrow(g,cx+sgn*9,ym+dir*9,cx+sgn*9,ym-dir*9,s.ac?'#88ccff':'#6fa3c7',2.2,7.5);
+      g.restore();
+    }
+    // 第 2 層：手機感應接收銅線圈＋隔磁片
+    g.save();
+    g.beginPath();g.ellipse(cx,y2-3,62,10.5,0,0,Math.PI*2);g.fillStyle='#2a333c';g.fill();
+    g.strokeStyle='rgba(180,200,215,0.35)';g.lineWidth=1;g.stroke();
+    for(let r=15;r<=52;r+=12){
+      g.beginPath();g.ellipse(cx,y2,r,r*.18,0,0,Math.PI*2);
+      g.strokeStyle='#f09f60';g.lineWidth=2.1;g.stroke();
+    }
+    if(Math.abs(e)>.05){g.globalAlpha=Math.min(1,.3+Math.abs(e));const d=e>0?1:-1;arrow(g,cx-d*22,y2+9,cx+d*22,y2+9,'#ffd97d',2.4,8);g.globalAlpha=1;}
+    g.restore();
+    // 第 1 層：手機外殼背蓋＋內建鋰電池模組
+    g.save();
+    box(g,cx-86,y1-12,172,22,7,'#1a2836','#94b2c7',1.5);
+    line(g,cx-76,y1-10,cx+76,y1-10,'rgba(255,255,255,0.36)',1.1);
+    box(g,cx-38,y1-8,70,14,3,'#091520','#cde3ee',1.2);
+    g.fillStyle='#cde3ee';g.fillRect(cx+32,y1-4,3.5,6);
+    box(g,cx-36,y1-6,Math.max(2,66*s.battery/100),10,2,s.battery>=100?C.green:'#5eead4aa');
+    label(g,Math.round(s.battery)+'%',cx-1,y1+3,C.white,11,'center');
+    g.restore();
+    // 右側 5 層構造引線與三語標示（隨拆解進度淡入）
+    g.save();g.globalAlpha=ez;
+    const rows=[
+      [y1,cx+88,C.white,T('1. 手機殼與電池（儲能）','1. Phone shell & battery')],
+      [y2,cx+65,s.ac?C.gold:C.red,s.ac?T('2. 接收線圈（感應電流）','2. Receiver coil (induced I)'):T('2. 接收線圈（ε = 0）','2. Receiver coil (ε = 0)')],
+      [ym,cx+58,s.ac?'#7ef3df':C.red,s.ac?T('3. 交變磁力線穿過兩線圈','3. Changing B links both'):T('3. 直流磁場不變（ΔΦ = 0）','3. Steady DC (ΔΦ = 0)')],
+      [y4,cx+70,'#f59e56',s.ac?T('4. 發射線圈（電流快變）','4. Charger coil (AC current)'):T('4. 發射線圈（直流不變）','4. Charger coil (steady DC)')],
+      [y5,cx+82,C.faint,T('5. 充電盤底座（電源輸入）','5. Charger base (power in)')]
+    ];
+    rows.forEach(([ry,x0,col,txt],idx)=>{
+      const bx=214, bw=238, bh=32, by=ry-bh/2;
+      line(g,x0,ry,bx-3,ry,col,1.2,[3,2]);
+      box(g,bx,by,bw,bh,6,idx===2&&s.ac?'#0c2a38f0':'#081622e8',col,idx===2?1.6:1.1);
+      label(g,txt,bx+9,ry+5,col,13.2,'left');
+    });
+    g.restore();
+  }
   function hands(g,s){
+    const ez=s.explodeK||0;
+    if(ez>.001)return handsExploded(g,s,ez);
     const {current:I,emf}=P.induction(s.time,{freq:s.freq,ac:s.ac}),e=Math.max(-1,Math.min(1,emf/(2*Math.PI*1.5)));
     rig(g,130,204,96,s.ac?I:.9,e);
     scope(g,272,24,176,90,s.time,{freq:s.freq,ac:s.ac});
@@ -122,7 +209,7 @@
     label(g,s.ac?(s.battery>=100?T('充飽了','fully charged'):T('充電中','charging')):T('ε = 0，充不了電','ε = 0, no charging'),272,232,s.ac?C.white:C.red,14);
   }
   ExamScene.add(27,{
-    state:()=>({row:'',id:'',part:0,t:0,hands:false,ac:true,freq:1,time:0,battery:0,dc:0}),
+    state:()=>({row:'',id:'',part:0,t:0,hands:false,ac:true,freq:1,time:0,battery:0,dc:0,exploded:false,explodeK:0}),
     paint,
     preview(g){
       // 忠於大考中心原卷「圖 5」實照：手機直接平貼靜置於接電源線的圓形無線充電盤上（不懸空、不外露線圈或磁力線）
@@ -177,13 +264,38 @@
     },
     lesson(s,p,part,t){s.row=p.row;s.id=p.id;s.part=part;s.t=t;},
     interactive({s,range,toggle,btn,complete,render,root}){
-      s.hands=true;let frame=0,prev;
+      s.hands=true;let frame=0,prev,rawK=0;
+      const reduced=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const easeK=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+      const expLabel=on=>on?T('組回充電狀態','Reassemble'):T('拆解內部構造','Explode layers');
+      const expBtn=btn(expLabel(false),b=>{
+        s.exploded=!s.exploded;
+        b.setAttribute('aria-pressed',String(s.exploded));
+        b.textContent=expLabel(s.exploded);
+        if(reduced()){rawK=s.exploded?1:0;s.explodeK=rawK;}
+      });
+      expBtn.id='q27-explode';
+      expBtn.setAttribute('aria-pressed','false');
+      expBtn.style.minHeight='44px';expBtn.style.minWidth='44px';expBtn.style.padding='6px 14px';expBtn.style.fontWeight='700';
       const dc=toggle('改成直流電','Switch to DC',v=>{s.ac=!v;});
       const fq=range(T('交流頻率（示意 Hz）','AC frequency (illustrative Hz)'),2,30,10,v=>{s.freq=v/10;fq.val.textContent=s.freq.toFixed(1);});fq.val.textContent='1.0';
-      btn(T('電量歸零','Empty the battery'),()=>{s.battery=0;s.dc=0;});
+      const emptyBtn=btn(T('電量歸零','Empty the battery'),()=>{s.battery=0;s.dc=0;});
+      const syncLang=()=>{
+        expBtn.textContent=expLabel(s.exploded);
+        dc.textContent=T('改成直流電','Switch to DC');
+        const sp=fq.input.parentElement&&fq.input.parentElement.querySelector('span');
+        if(sp){const lb=T('交流頻率（示意 Hz）','AC frequency (illustrative Hz)');sp.textContent=lb;fq.input.setAttribute('aria-label',lb);}
+        emptyBtn.textContent=T('電量歸零','Empty the battery');
+        render();
+      };
+      addEventListener('lab:langchange',syncLang);
       function tick(now){
         const details=root.closest('details');if(!details||!details.open||document.hidden){prev=undefined;frame=requestAnimationFrame(tick);return;}
         const dt=prev===undefined?0:Math.min(.1,(now-prev)/1000);prev=now;s.time+=dt;
+        const tgt=s.exploded?1:0;
+        if(reduced()){rawK=tgt;s.explodeK=tgt;}
+        else if(Math.abs(rawK-tgt)>1e-4){rawK=Math.max(0,Math.min(1,rawK+(tgt>rawK?1:-1)*dt/.58));s.explodeK=easeK(rawK);}
+        else{rawK=tgt;s.explodeK=tgt;}
         if(s.ac){const {emf}=P.induction(s.time,{freq:s.freq});s.battery=Math.min(100,s.battery+Math.abs(emf)/(2*Math.PI)*dt*25);}else s.dc+=dt;
         if(s.battery>=100&&s.dc>=1.5)complete();
         render();frame=requestAnimationFrame(tick);
@@ -191,7 +303,11 @@
       frame=requestAnimationFrame(tick);addEventListener('pagehide',()=>cancelAnimationFrame(frame));
       return {};
     },
-    read(s,output){output.innerHTML=s.ac?T('交流：電流一直變 → 磁通量一直變 → 手機線圈有感應電流。','AC: the current keeps changing → flux changes → current is induced in the phone.'):T('直流：電流不變 → 磁通量不變 → ε = 0，電量不動。','DC: steady current → steady flux → ε = 0, the battery stays put.');output.innerHTML+=s.dc>=1.5&&s.battery>=100?'<br><b>'+T('交流充飽、直流充不了：都看到了。','Seen both: AC charges, DC does not.')+'</b>':'';}
+    read(s,output){
+      const base=s.ac?T('交流：電流一直變 → 磁通量一直變 → 手機線圈有感應電流。','AC: the current keeps changing → flux changes → current is induced in the phone.'):T('直流：電流不變 → 磁通量不變 → ε = 0，電量不動。','DC: steady current → steady flux → ε = 0, the battery stays put.');
+      const exp=s.exploded?'<br>'+T('分層拆解：兩線圈隔著外殼靜止對齊，無導線相連，靠穿過兩線圈的交變磁力線傳遞能量（正解 D）。','Exploded view: the two coils align without any wire; energy crosses the gap via magnetic field lines linking both coils (choice D).'):'';
+      output.innerHTML=base+exp+(s.dc>=1.5&&s.battery>=100?'<br><b>'+T('交流充飽、直流充不了：都看到了。','Seen both: AC charges, DC does not.')+'</b>':'');
+    }
   });
 })();
 /* tracks:start（build_tracks.py 產生，勿手改） */

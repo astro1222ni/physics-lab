@@ -1,15 +1,16 @@
 /* ac-generator-3d.js — 交流發電機與變壓器的 3D 檢視（three.js 由頁面在切換到 3D 時才載入）
- * 發電機：N、S 磁極、可轉動的多匝線圈（有厚度）、滑環與電刷（或換向器）、磁力線、面積向量、
- *         兩長邊受的磁力、沿線圈流動的電荷（速率 ∝ 電流）、燈泡亮度 ∝ 瞬時功率。線圈角度與 2D 同步。
- * 變壓器：疊片鐵心、兩組線圈（螺旋管）、鐵心中的磁通量亮點（方向跟著 Φ、亮度跟著 |Φ|）、線圈上流動的電荷、負載燈泡。
+ * 發電機：優先經 LabGLB 載入 Blender 5.3 Cycles CPU 烘焙之 PBR 器材（N/S 極靴磁鐵、多匝密繞電樞銅線圈、
+ *         車削黃銅集電滑環／半圓換向器、石墨碳刷與木紋壓鑄底座；?glb=0 或離線時無縫退回原程式幾何體），
+ *         並支援「拆解構造／組回運轉」一鍵爆炸拆解動畫＋構造引線標示（含 prefers-reduced-motion 支援）。
+ * 變壓器：疊片鐵心、兩組線圈（螺旋管）、鐵心中的磁通量亮點、線圈上流動的電荷、負載燈泡。
  * 遠距輸電沒有 3D（頁面會留在 2D）。
- * 用法：ACGenerator3D.create({ THREE, OrbitControls }, env) → { active, update, rebuild, onTheme, resetCamera, dispose }
- * env：host、core、T、state()、tokens()、lost()
+ * 用法：ACGenerator3D.create({ THREE, OrbitControls }, env) → { active, update, rebuild, onTheme, resetCamera, setExploded, toggleExplode, isExploded, isFallback, dispose }
  */
 (function () {
   'use strict';
   const S = 10;                 // 場景單位：1 m = 10 單位（發電機）
   const TAU = Math.PI * 2;
+  const GLB_URL = 'assets/models/ac-generator.glb';
 
   function create(lib, env) {
     const THREE = lib.THREE;
@@ -29,6 +30,8 @@
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x000000, 0);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1.6, 0.3, 500);
@@ -38,20 +41,42 @@
     controls.minDistance = 6;
     controls.maxDistance = 120;
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.5);
+    // 輕量攝影棚環境反射貼圖（純記憶體生成，讓紫銅線圈、黃銅集電環與矽鋼極靴呈現真實金屬光澤）
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.add(new THREE.Mesh(new THREE.BoxGeometry(80, 80, 80), new THREE.MeshBasicMaterial({ color: 0x384148, side: THREE.BackSide })));
+    [[0, 38, 0, 46, 46, 2.2], [-36, 12, 18, 26, 38, 1.3], [36, 8, 12, 22, 32, 0.95], [0, 10, 38, 40, 18, 0.85]].forEach(function (p) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(p[3], p[4]), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(p[5]), side: THREE.DoubleSide }));
+      m.position.set(p[0], p[1], p[2]);
+      m.lookAt(0, 0, 0);
+      envScene.add(m);
+    });
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    scene.environment = envRT.texture;
+    envScene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+
+    const hemi = new THREE.HemisphereLight(0xf6f9ff, 0x6e737b, 1.25);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+    const sun = new THREE.DirectionalLight(0xfff8ee, 1.65);
     sun.position.set(6, 12, 14);
     scene.add(sun);
 
     const css = function (c) { const col = new THREE.Color(); col.setStyle(c); return col; };
-    function disposeObject(obj) {
+    function disposeObject(obj, forceShared) {
       obj.traverse(function (o) {
+        if (o.userData && o.userData.sharedGLB && !forceShared) return;
         if (o.geometry) o.geometry.dispose();
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); });
       });
     }
-    function clearGroup(g) { while (g.children.length) { const c = g.children.pop(); disposeObject(c); } }
+    function clearGroup(g) { while (g.children.length) { const c = g.children.pop(); disposeObject(c, false); } }
+
+    function cloneSharedPart(src) {
+      const c = src.clone(true);
+      c.traverse(function (n) { n.userData = Object.assign({}, n.userData, { sharedGLB: true }); });
+      return c;
+    }
+
     /** 文字標籤（2D 畫布做成的 Sprite；parts 中的子陣列是下標） */
     function label(parts, color, size) {
       if (typeof parts === 'string') parts = [parts];
@@ -78,6 +103,73 @@
       s.renderOrder = 5;
       return s;
     }
+
+    /** 爆炸拆解構造膠囊標示＋引線 */
+    function calloutPill(text, borderCol, labelPos, targetPos) {
+      const grp = new THREE.Group();
+      const c = document.createElement('canvas');
+      const g = c.getContext('2d');
+      const px = 46;
+      const f = '700 ' + px + 'px ' + LD.FONT;
+      g.font = f;
+      const tw = Math.ceil(g.measureText(text).width);
+      const w = tw + 44, h = Math.ceil(px * 1.62);
+      c.width = w; c.height = h;
+      const r = h * 0.36;
+      g.beginPath();
+      g.moveTo(r, 3); g.lineTo(w - r, 3); g.quadraticCurveTo(w - 3, 3, w - 3, r);
+      g.lineTo(w - 3, h - r); g.quadraticCurveTo(w - 3, h - 3, w - r, h - 3);
+      g.lineTo(r, h - 3); g.quadraticCurveTo(3, h - 3, 3, h - r);
+      g.lineTo(3, r); g.quadraticCurveTo(3, 3, r, 3);
+      g.closePath();
+      g.fillStyle = LD.dark ? 'rgba(11, 18, 26, 0.90)' : 'rgba(250, 252, 255, 0.94)';
+      g.fill();
+      g.lineWidth = 4;
+      g.strokeStyle = borderCol;
+      g.stroke();
+      g.font = f;
+      g.fillStyle = LD.dark ? '#f3f7fb' : '#12202e';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(text, w / 2, h / 2 + 1);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      const spMat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, depthTest: false });
+      const sp = new THREE.Sprite(spMat);
+      sp.userData.aspect = w / h;
+      const sh = camera.aspect < 1 ? 0.90 : 0.72;
+      sp.scale.set(sh * w / h, sh, 1);
+      sp.position.copy(labelPos);
+      sp.renderOrder = 12;
+      grp.add(sp);
+
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([labelPos, targetPos]);
+      const lineMat = new THREE.LineBasicMaterial({ color: css(borderCol), transparent: true, opacity: 0, depthWrite: false, depthTest: false });
+      const ln = new THREE.Line(lineGeo, lineMat);
+      ln.renderOrder = 11;
+      grp.add(ln);
+
+      const dotMat = new THREE.MeshBasicMaterial({ color: css(borderCol), transparent: true, opacity: 0, depthWrite: false, depthTest: false });
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), dotMat);
+      dot.position.copy(targetPos);
+      dot.renderOrder = 11;
+      grp.add(dot);
+
+      grp.visible = false;
+      grp.userData.setOpacity = function (op) {
+        const vis = op > 0.02;
+        grp.visible = vis;
+        const sH = camera.aspect < 1 ? 0.90 : 0.72;
+        sp.scale.set(sH * sp.userData.aspect, sH, 1);
+        spMat.opacity = op;
+        lineMat.opacity = op * 0.82;
+        dotMat.opacity = op;
+      };
+      return grp;
+    }
+
     /** 柔和光暈貼圖（燈泡、磁通量亮點用） */
     let glowTex = null;
     function glowTexture() {
@@ -127,10 +219,61 @@
     const keys = {};
     let lastNow = 0;
 
+    // ---- GLB PBR 零件庫載入（失敗或 ?glb=0 時無縫保留程式幾何體退路） ----
+    let glbParts = null;
+    let glbFallbackFlag = true;
+    let glbReason = 'loading';
+    if (window.LabGLB && typeof window.LabGLB.load === 'function') {
+      window.LabGLB.load({
+        url: GLB_URL,
+        renderer: renderer,
+        fallback: function (reason) {
+          glbFallbackFlag = true;
+          glbReason = reason || 'fallback';
+          return null;
+        }
+      }).then(function (res) {
+        if (!api.active) return;
+        if (res && !res.isFallback && res.scene) {
+          const map = {};
+          ['BasePlatform', 'PoleNorth', 'PoleSouth', 'ArmatureCoil', 'SlipRing', 'CommutatorHalf', 'CarbonBrush'].forEach(function (nm) {
+            const found = res.scene.getObjectByName(nm);
+            if (found) map[nm] = found;
+          });
+          if (map.PoleNorth && map.ArmatureCoil) {
+            glbParts = map;
+            glbFallbackFlag = false;
+            glbReason = '';
+            keys.b = '';
+            if (s0) update();
+          }
+        } else if (res) {
+          glbFallbackFlag = true;
+          glbReason = res.reason || 'fallback';
+        }
+      });
+    }
+
+    // ---- 一鍵爆炸拆解控制器（重用 LabGLB.createExploder） ----
+    const exploder = (window.LabGLB && typeof window.LabGLB.createExploder === 'function')
+      ? window.LabGLB.createExploder({
+          duration: 0.62,
+          onApply: function (k) {
+            applyExplodeVisuals(k);
+          }
+        })
+      : {
+          setParts: function () {},
+          setExploded: function () { return false; },
+          toggle: function () { return false; },
+          step: function () { return false; },
+          isExploded: function () { return false; },
+          eased: function () { return 0; }
+        };
+
     // =================================================================
     // 發電機
     // =================================================================
-    // 尺寸與 2D 斜視圖相同的做法：線圈依比例縮放（最大的一邊約 2 單位），磁極貼著線圈轉動的範圍
     let GE = null;
     function setGE(G) {
       const k = 0.2 / Math.max(G.w / 2, G.L / 4, 0.05);
@@ -150,26 +293,71 @@
       return new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
     }
     let gen = null;     // 動態物件
+
+    function applyExplodeVisuals(k) {
+      if (!gen || mode !== 'gen') return;
+      const op = Math.max(0, Math.min(1, (k - 0.12) / 0.88));
+      if (gen.callouts) {
+        gen.callouts.forEach(function (c) { c.userData.setOpacity(op); });
+      }
+      if (gen.wiringGrp) gen.wiringGrp.visible = k < 0.18;
+      if (gen.lampGrp) gen.lampGrp.visible = k < 0.22;
+      if (gen.theta) gen.theta.visible = k < 0.25;
+      // 隨拆解幅度平順調整鏡頭距離，確保窄手機與寬螢幕上所有展開零件與標示 100% 完整入鏡
+      if (BOX.gen && BOX.gen.baseR > 0) {
+        const boost = camera.aspect < 1 ? 0.34 : 0.24;
+        BOX.gen.r = BOX.gen.baseR * (1 + boost * k);
+        fitKey = '';
+        fit(false);
+      }
+    }
+
     function buildGen() {
       clearGroup(genGroup);
       gen = {};
       const G = s0.G;
       setGE(G);
+      const useGLB = !!(glbParts && glbParts.PoleNorth && glbParts.ArmatureCoil);
       const metal = function (col, rough, metalness) { return new THREE.MeshStandardMaterial({ color: css(col), roughness: rough == null ? 0.45 : rough, metalness: metalness == null ? 0.3 : metalness }); };
-      // 底座
-      const base = new THREE.Mesh(new THREE.BoxGeometry(2 * (GE.gap + GE.mag) + 1.2, 0.3, 2 * GE.mz + 1.2), metal(LD.mix(tok.iron, tok.surface, 0.55), 0.85, 0.1));
-      base.position.set(0, -GE.my - 0.15, 0);
-      genGroup.add(base);
-      // 磁極（N 紅、S 藍）
-      [[-1, tok.pos, 'N'], [1, tok.neg, 'S']].forEach(function (m) {
-        const box = new THREE.Mesh(new THREE.BoxGeometry(GE.mag, GE.my * 2, GE.mz * 2), metal(m[1], 0.5, 0.15));
-        box.position.set(m[0] * (GE.gap + GE.mag / 2), 0, 0);
-        genGroup.add(box);
-        const lb = facePlane(m[2], 'rgba(255,255,255,0.92)', 1.3);
-        lb.position.set(m[0] * (GE.gap + GE.mag / 2), 0.1, GE.mz + 0.02);
-        genGroup.add(lb);
+
+      // 1. 底座與轉軸群組
+      const partBase = new THREE.Group();
+      genGroup.add(partBase);
+      if (useGLB && glbParts.BasePlatform) {
+        const bp = cloneSharedPart(glbParts.BasePlatform);
+        bp.scale.set(2 * (GE.gap + GE.mag) + 1.3, 1.0, 2 * GE.mz + 1.3);
+        bp.position.set(0, -GE.my, 0);
+        partBase.add(bp);
+      } else {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2 * (GE.gap + GE.mag) + 1.2, 0.3, 2 * GE.mz + 1.2), metal(LD.mix(tok.iron, tok.surface, 0.55), 0.85, 0.1));
+        base.position.set(0, -GE.my - 0.15, 0);
+        partBase.add(base);
+      }
+      // 轉軸（貫穿電樞與集電環）
+      partBase.add(rod(new THREE.Vector3(0, 0, GE.axBack), new THREE.Vector3(0, 0, GE.axFront + 1.5), 0.11, metal(LD.mix(tok.iron, tok.text, 0.15), 0.28, 0.78)));
+
+      // 2. N、S 定子磁極群組
+      const partPoleN = new THREE.Group(), partPoleS = new THREE.Group();
+      genGroup.add(partPoleN, partPoleS);
+      [[-1, tok.pos, 'N', partPoleN, 'PoleNorth'], [1, tok.neg, 'S', partPoleS, 'PoleSouth']].forEach(function (m) {
+        const sx = m[0] * (GE.gap + GE.mag / 2);
+        const pGrp = m[3];
+        if (useGLB && glbParts[m[4]]) {
+          const pm = cloneSharedPart(glbParts[m[4]]);
+          pm.scale.set(1.0, GE.my, GE.mz);
+          pm.position.set(sx, 0, 0);
+          pGrp.add(pm);
+        } else {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(GE.mag, GE.my * 2, GE.mz * 2), metal(m[1], 0.5, 0.15));
+          box.position.set(sx, 0, 0);
+          pGrp.add(box);
+        }
+        const lb = facePlane(m[2], 'rgba(255,255,255,0.94)', 1.3);
+        lb.position.set(sx, 0.1, GE.mz + 0.03);
+        pGrp.add(lb);
       });
-      // 磁力線（N → S）
+
+      // 3. 磁力線（N → S）
       const field = new THREE.Group();
       const pts = [];
       const coneMat = new THREE.MeshBasicMaterial({ color: css(tok.field), transparent: true, opacity: 0.75 });
@@ -188,90 +376,141 @@
       const bl = label(['B'], tok.field, 0.7); bl.position.set(0, GE.my + 0.45, -GE.mz * 0.6); field.add(bl);
       gen.field = field;
       genGroup.add(field);
-      // 轉軸（固定位置，跟著線圈轉看不出來，所以不必轉）
-      genGroup.add(rod(new THREE.Vector3(0, 0, GE.axBack), new THREE.Vector3(0, 0, GE.axFront), 0.12, metal(LD.mix(tok.iron, tok.text, 0.15), 0.35, 0.6)));
-      // 轉動的部分：線圈、引線、滑環或換向器、面積向量、流動的電荷
+
+      // 4. 轉動總成 rot：拆分為 partCoil（電樞銅線圈＋電荷＋面積向量）與 partRings（集電滑環／換向器）
       const rot = new THREE.Group();
       gen.rot = rot;
       genGroup.add(rot);
+
+      const partCoil = new THREE.Group();
+      const partRings = new THREE.Group();
+      const coilLeads = new THREE.Group();
+      rot.add(partCoil, partRings, coilLeads);
+      gen.coilLeads = coilLeads;
+
       const hw = GE.hw, hl = GE.hl;
       const rr = Math.min(0.22, 0.06 + 0.14 * Math.sqrt(G.N / 500));
       const copper = metal(tok.copper, 0.32, 0.75);
-      const c = [new THREE.Vector3(0, hw, -hl), new THREE.Vector3(0, hw, hl), new THREE.Vector3(0, -hw, hl), new THREE.Vector3(0, -hw, -hl)];
-      rot.add(rod(c[0], c[1], rr, copper), rod(c[2], c[3], rr, copper), rod(c[3], c[0], rr, copper));
-      // 前面的短邊在中間斷開，兩端接引線
       const m1 = new THREE.Vector3(0, hw * 0.12, hl), m2 = new THREE.Vector3(0, -hw * 0.12, hl);
-      rot.add(rod(c[1], m1, rr, copper), rod(c[2], m2, rr, copper));
-      c.forEach(function (p) { const b = new THREE.Mesh(new THREE.SphereGeometry(rr, 14, 10), copper); b.position.copy(p); rot.add(b); });
-      const brass = metal(LD.mix(tok.copper, '#d4b04a', 0.45), 0.28, 0.85);
-      const leadMat = metal(LD.shade(tok.copper, -0.1), 0.4, 0.6);
+
+      if (useGLB && glbParts.ArmatureCoil) {
+        const ac = cloneSharedPart(glbParts.ArmatureCoil);
+        ac.scale.set(Math.max(0.75, rr / 0.115), hw, hl);
+        partCoil.add(ac);
+      } else {
+        const c = [new THREE.Vector3(0, hw, -hl), new THREE.Vector3(0, hw, hl), new THREE.Vector3(0, -hw, hl), new THREE.Vector3(0, -hw, -hl)];
+        partCoil.add(rod(c[0], c[1], rr, copper), rod(c[2], c[3], rr, copper), rod(c[3], c[0], rr, copper));
+        partCoil.add(rod(c[1], m1, rr, copper), rod(c[2], m2, rr, copper));
+        c.forEach(function (p) { const b = new THREE.Mesh(new THREE.SphereGeometry(rr, 14, 10), copper); b.position.copy(p); partCoil.add(b); });
+      }
+
+      const brass = metal(LD.mix(tok.copper, '#d4b04a', 0.45), 0.26, 0.86);
+      const leadMat = metal(LD.shade(tok.copper, -0.1), 0.36, 0.68);
       if (!s0.comm) {
         [GE.ring1, GE.ring2].forEach(function (z) {
-          const ring = new THREE.Mesh(new THREE.CylinderGeometry(GE.ringR, GE.ringR, GE.ringT, 40), brass);
-          ring.rotation.x = Math.PI / 2; ring.position.z = z + GE.ringT / 2;
-          rot.add(ring);
+          if (useGLB && glbParts.SlipRing) {
+            const sr = cloneSharedPart(glbParts.SlipRing);
+            sr.position.set(0, 0, z + GE.ringT / 2);
+            partRings.add(sr);
+          } else {
+            const ring = new THREE.Mesh(new THREE.CylinderGeometry(GE.ringR, GE.ringR, GE.ringT, 40), brass);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.z = z + GE.ringT / 2;
+            partRings.add(ring);
+          }
         });
-        rot.add(rod(m1, new THREE.Vector3(0, GE.ringR * 0.6, GE.ring1 + GE.ringT / 2), 0.05, leadMat, 8));
-        rot.add(rod(m2, new THREE.Vector3(0, -GE.ringR * 0.6, GE.ring2 + GE.ringT / 2), 0.05, leadMat, 8));
+        coilLeads.add(rod(m1, new THREE.Vector3(0, GE.ringR * 0.65, GE.ring1 + GE.ringT / 2), 0.048, leadMat, 10));
+        coilLeads.add(rod(m2, new THREE.Vector3(0, -GE.ringR * 0.65, GE.ring2 + GE.ringT / 2), 0.048, leadMat, 10));
       } else {
-        // 換向器：兩片半環，缺口沿面積向量（局部 +x），兩片的中心在 ±y
-        const gapA = 0.2, L = Math.PI - gapA;
-        [[Math.PI / 2 + gapA / 2, brass], [-Math.PI / 2 + gapA / 2, metal(LD.shade(LD.mix(tok.copper, '#d4b04a', 0.45), -0.12), 0.3, 0.85)]].forEach(function (sg) {
-          const geo = new THREE.CylinderGeometry(GE.ringR, GE.ringR, 0.4, 32, 1, false, sg[0], L);
-          geo.rotateX(Math.PI / 2);
-          const seg = new THREE.Mesh(geo, sg[1]);
-          seg.position.z = GE.ring1 + 0.2;
-          rot.add(seg);
-        });
-        rot.add(rod(m1, new THREE.Vector3(0, GE.ringR * 0.6, GE.ring1 + 0.05), 0.05, leadMat, 8));
-        rot.add(rod(m2, new THREE.Vector3(0, -GE.ringR * 0.6, GE.ring1 + 0.05), 0.05, leadMat, 8));
+        if (useGLB && glbParts.CommutatorHalf) {
+          [0, Math.PI].forEach(function (rotZ) {
+            const ch = cloneSharedPart(glbParts.CommutatorHalf);
+            ch.position.set(0, 0, GE.ring1 + 0.2);
+            ch.rotation.z = rotZ;
+            partRings.add(ch);
+          });
+        } else {
+          const gapA = 0.2, L = Math.PI - gapA;
+          [[Math.PI / 2 + gapA / 2, brass], [-Math.PI / 2 + gapA / 2, metal(LD.shade(LD.mix(tok.copper, '#d4b04a', 0.45), -0.12), 0.3, 0.85)]].forEach(function (sg) {
+            const geo = new THREE.CylinderGeometry(GE.ringR, GE.ringR, 0.4, 32, 1, false, sg[0], L);
+            geo.rotateX(Math.PI / 2);
+            const seg = new THREE.Mesh(geo, sg[1]);
+            seg.position.z = GE.ring1 + 0.2;
+            partRings.add(seg);
+          });
+        }
+        coilLeads.add(rod(m1, new THREE.Vector3(0, GE.ringR * 0.65, GE.ring1 + 0.05), 0.048, leadMat, 10));
+        coilLeads.add(rod(m2, new THREE.Vector3(0, -GE.ringR * 0.65, GE.ring1 + 0.05), 0.048, leadMat, 10));
       }
-      // 面積向量（局部 +x）
+
+      // 面積向量（局部 +x，隨電樞移動）
       const av = arrow(tok.accent, 0.05);
       av.rotation.z = -Math.PI / 2;
       av.userData.setLen(Math.max(1.6, hw + 0.6));
       const al = label(['A'], tok.accent, 0.6); al.position.set(Math.max(1.6, hw + 0.6) + 0.35, 0.25, 0);
       const vecRot = new THREE.Group(); vecRot.add(av, al);
       gen.vecRot = vecRot;
-      rot.add(vecRot);
+      partCoil.add(vecRot);
+
       // 流動的電荷（沿線圈一圈）
       const dots = new THREE.Group();
       const dotMat = new THREE.MeshStandardMaterial({ color: css(tok.cur), emissive: css(tok.cur), emissiveIntensity: LD.dark ? 0.8 : 0.45, roughness: 0.4 });
       const per = 4 * hl + 4 * hw, n = 16;
       for (let k = 0; k < n; k++) { const d = new THREE.Mesh(new THREE.SphereGeometry(rr * 1.3 + 0.04, 10, 8), dotMat); d.userData.s = k * per / n; dots.add(d); }
       gen.dots = dots; gen.per = per; gen.hw = hw; gen.hl = hl; gen.rr = rr;
-      rot.add(dots);
-      // 電刷（固定）與外接導線
+      partCoil.add(dots);
+
+      // 5. 電刷（固定）與外接導線、燈泡
       const carbon = metal(LD.mix(tok.text, tok['canvas-bg'], LD.dark ? 0.55 : 0.25), 0.9, 0.05);
       const wireMat = new THREE.LineBasicMaterial({ color: css(LD.mix(tok.text, tok['canvas-bg'], 0.25)) });
-      const brushes = s0.comm
+      const brushPositions = s0.comm
         ? [new THREE.Vector3(-GE.ringR - 0.18, 0, GE.ring1 + 0.2), new THREE.Vector3(GE.ringR + 0.18, 0, GE.ring1 + 0.2)]
         : [new THREE.Vector3(0, -GE.ringR - 0.18, GE.ring1 + GE.ringT / 2), new THREE.Vector3(0, -GE.ringR - 0.18, GE.ring2 + GE.ringT / 2)];
-      brushes.forEach(function (b, k) {
-        const br = new THREE.Mesh(new THREE.BoxGeometry(s0.comm ? 0.36 : 0.22, s0.comm ? 0.22 : 0.36, 0.2), carbon);
-        br.position.copy(b);
-        genGroup.add(br);
+      const brushParts = [];
+      const wiringGrp = new THREE.Group();
+      genGroup.add(wiringGrp);
+      gen.wiringGrp = wiringGrp;
+
+      brushPositions.forEach(function (b, k) {
+        const bHolder = new THREE.Group();
+        bHolder.position.copy(b);
+        if (useGLB && glbParts.CarbonBrush) {
+          const bm = cloneSharedPart(glbParts.CarbonBrush);
+          if (s0.comm) bm.rotation.z = k === 0 ? -Math.PI / 2 : Math.PI / 2;
+          bHolder.add(bm);
+        } else {
+          const br = new THREE.Mesh(new THREE.BoxGeometry(s0.comm ? 0.36 : 0.22, s0.comm ? 0.22 : 0.36, 0.2), carbon);
+          bHolder.add(br);
+        }
+        genGroup.add(bHolder);
+        brushParts.push(bHolder);
+
         const lp = GE.lamp, zt = lp.z + (k ? 0.18 : -0.18);
         const p0 = b.clone().add(new THREE.Vector3(s0.comm ? (k ? 0.18 : -0.18) : 0, s0.comm ? 0 : -0.18, 0));
         const path = [p0, new THREE.Vector3(p0.x, lp.y - (k ? 0.35 : 0.2), p0.z), new THREE.Vector3(lp.x + (k ? 0.18 : -0.18), lp.y - (k ? 0.35 : 0.2), zt), new THREE.Vector3(lp.x + (k ? 0.18 : -0.18), lp.y, zt)];
-        genGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(path), wireMat));
+        wiringGrp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(path), wireMat));
       });
+
       // 燈泡
+      const lampGrp = new THREE.Group();
+      genGroup.add(lampGrp);
+      gen.lampGrp = lampGrp;
       const lp = GE.lamp;
-      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.45, 20), metal(tok.iron, 0.5, 0.5));
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.45, 20), metal(tok.iron, 0.42, 0.65));
       sock.position.set(lp.x, lp.y + 0.2, lp.z);
-      genGroup.add(sock);
+      lampGrp.add(sock);
       gen.glassMat = new THREE.MeshStandardMaterial({ color: css(LD.mix(tok.lamp, '#ffffff', 0.5)), transparent: true, opacity: 0.55, roughness: 0.15, emissive: css(tok.lamp), emissiveIntensity: 0 });
       const glass = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 18), gen.glassMat);
       glass.position.set(lp.x, lp.y + 0.85, lp.z);
       gen.glass = glass;
-      genGroup.add(glass);
+      lampGrp.add(glass);
       gen.halo = glowSprite(tok.lamp, 3.2);
       gen.halo.position.copy(glass.position);
-      genGroup.add(gen.halo);
+      lampGrp.add(gen.halo);
       gen.openLabel = label([T('開路', 'open')], tok.muted, 0.5);
       gen.openLabel.position.set(lp.x, lp.y + 1.3, lp.z);
-      genGroup.add(gen.openLabel);
+      lampGrp.add(gen.openLabel);
+
       // 兩長邊受的磁力（世界座標，沿 ±y）
       gen.fA = arrow(tok.pos, 0.05); gen.fB = arrow(tok.pos, 0.05);
       genGroup.add(gen.fA, gen.fB);
@@ -279,7 +518,74 @@
       gen.theta = label(['θ = 0°'], tok.accent, 0.55);
       genGroup.add(gen.theta);
       gen.thKey = '';
+
+      // 6. 建立爆炸拆解位移表與三語構造引線標示
+      const dxPole = 1.75;
+      const dzCoil = -0.45;
+      const dzRing = 1.55;
+      const ringCenterZ = (s0.comm ? (GE.ring1 + 0.2) : (GE.ring1 + 0.28)) + dzRing;
+      const expParts = [
+        { object: partBase, offset: [0, -0.82, 0] },
+        { object: partPoleN, offset: [-dxPole, 0, 0] },
+        { object: partPoleS, offset: [dxPole, 0, 0] },
+        { object: partCoil, offset: [0, 0, dzCoil] },
+        { object: partRings, offset: [0, 0, dzRing] }
+      ];
+      if (s0.comm) {
+        expParts.push(
+          { object: brushParts[0], offset: [-1.05, -0.35, dzRing] },
+          { object: brushParts[1], offset: [1.05, -0.35, dzRing] }
+        );
+      } else {
+        expParts.push(
+          { object: brushParts[0], offset: [0, -1.05, dzRing] },
+          { object: brushParts[1], offset: [0, -1.05, dzRing] }
+        );
+      }
+
+      const nxExp = -(GE.gap + GE.mag / 2) - dxPole;
+      const sxExp = (GE.gap + GE.mag / 2) + dxPole;
+      const callouts = [
+        calloutPill(
+          T('N 磁極（定子）', 'N pole (stator)'),
+          tok.pos || '#e0483e',
+          new THREE.Vector3(nxExp * 0.84, GE.my + 1.05, -0.2),
+          new THREE.Vector3(nxExp, GE.my * 0.55, 0)
+        ),
+        calloutPill(
+          T('S 磁極（定子）', 'S pole (stator)'),
+          tok.neg || '#3b82f6',
+          new THREE.Vector3(sxExp * 0.84, GE.my + 1.05, -0.2),
+          new THREE.Vector3(sxExp, GE.my * 0.55, 0)
+        ),
+        calloutPill(
+          T('電樞銅線圈', 'Armature coil'),
+          tok.copper || '#d97706',
+          new THREE.Vector3(0, Math.max(GE.my, GE.hw) + 1.75, dzCoil),
+          new THREE.Vector3(0, GE.hw * 0.88, dzCoil)
+        ),
+        calloutPill(
+          s0.comm ? T('半圓換向器', 'Commutator') : T('集電滑環', 'Slip rings'),
+          '#eab308',
+          new THREE.Vector3(-1.95, GE.ringR + 1.15, ringCenterZ),
+          new THREE.Vector3(-GE.ringR * 0.7, GE.ringR * 0.65, ringCenterZ)
+        ),
+        calloutPill(
+          T('石墨電刷', 'Carbon brushes'),
+          tok.cur || '#10b981',
+          new THREE.Vector3(1.85, -GE.ringR - 1.55, ringCenterZ + 0.15),
+          s0.comm
+            ? new THREE.Vector3(GE.ringR + 0.18 + 1.05, -0.35, ringCenterZ)
+            : new THREE.Vector3(0, -GE.ringR - 0.18 - 1.05, ringCenterZ + 0.25)
+        )
+      ];
+      callouts.forEach(function (c) { genGroup.add(c); });
+      gen.callouts = callouts;
+
+      exploder.setParts(expParts);
+      applyExplodeVisuals(exploder.eased());
     }
+
     function dotPos(sv, hw, hl) {
       // 電流為正時的方向：A 邊（+y）沿 +z → 前短邊 +y → −y → B 邊（−y）沿 −z → 後短邊 −y → +y
       const L1 = 2 * hl, L2 = 2 * hw;
@@ -291,10 +597,12 @@
     }
     function moveGen(dt) {
       const G = s0.G, th = s0.theta, now = G.at(th);
+      const ez = exploder.eased();
       gen.rot.rotation.z = th;
-      gen.field.visible = s0.show3.field;
-      gen.vecRot.visible = s0.show3.vec;
-      gen.dots.visible = s0.show3.dots && !G.open;
+      if (gen.coilLeads) gen.coilLeads.visible = ez < 0.08;
+      gen.field.visible = s0.show3.field && ez < 0.22;
+      gen.vecRot.visible = s0.show3.vec && ez < 0.35;
+      gen.dots.visible = s0.show3.dots && !G.open && ez < 0.22;
       // 電荷：速率 ∝ 電流（只在播放時移動；方向跟著電流）
       if (s0.playing && !G.open && G.iMax > 0) {
         const v = 3.2 * now.i / G.iMax;
@@ -309,7 +617,7 @@
       gen.halo.scale.setScalar(1.6 + 2.2 * u);
       gen.openLabel.visible = !!G.open;
       // 磁力：A 邊電流 +z、B 沿 +x → F 沿 +y（長度 ∝ |i|）
-      const show = s0.show3.vec && !G.open && G.iMax > 0;
+      const show = s0.show3.vec && !G.open && G.iMax > 0 && ez < 0.18;
       const mag = show ? Math.abs(now.i) / G.iMax : 0;
       const c = Math.cos(th), s = Math.sin(th), hw = gen.hw;
       const pA = new THREE.Vector3(-s * hw, c * hw, 0), pB = pA.clone().negate();
@@ -328,6 +636,7 @@
         genGroup.remove(gen.theta); disposeObject(gen.theta);
         gen.theta = label(['θ = ' + deg + '°'], tok.accent, 0.55);
         gen.theta.position.set(GE.gap + GE.mag / 2, GE.my + 0.7, -GE.mz * 0.5);
+        gen.theta.visible = ez < 0.25;
         genGroup.add(gen.theta);
       }
     }
@@ -488,13 +797,13 @@
     // 相機
     // =================================================================
     const VIEW = { gen: new THREE.Vector3(0.25, 0.6, 1).normalize(), xf: new THREE.Vector3(0.35, 0.32, 1).normalize() };
-    const BOX = { gen: { c: new THREE.Vector3(0.9, -0.4, 0.9), r: 8.4 }, xf: { c: new THREE.Vector3(0, 0, 0), r: 8.6 } };
+    const BOX = { gen: { c: new THREE.Vector3(0.9, -0.4, 0.9), r: 8.4, baseR: 8.4 }, xf: { c: new THREE.Vector3(0, 0, 0), r: 8.6, baseR: 8.6 } };
     let fitKey = '';
     function fit(force) {
-      const k = mode + '|' + camera.aspect.toFixed(3);
+      const b = BOX[mode] || BOX.gen;
+      const k = mode + '|' + camera.aspect.toFixed(3) + '|' + b.r.toFixed(3);
       if (!force && k === fitKey) return;
       fitKey = k;
-      const b = BOX[mode] || BOX.gen;
       const dir = force ? (VIEW[mode] || VIEW.gen).clone() : camera.position.clone().sub(controls.target).normalize();
       const tv = Math.tan(camera.fov * Math.PI / 360), th = tv * camera.aspect;
       const dist = b.r / Math.min(tv, th) * 0.92;
@@ -508,13 +817,23 @@
     // 繪製與更新
     // =================================================================
     let raf = 0;
+    let expPrev = 0;
     function renderNow() {
       if (!api.active || document.hidden) return;
       const want = Math.min(window.devicePixelRatio || 1, 2);
       if (renderer.getPixelRatio() !== want) { renderer.setPixelRatio(want); resize3(); return; }
+      const nowT = performance.now();
+      const dtExp = expPrev ? Math.min(0.05, (nowT - expPrev) / 1000) : 1 / 60;
+      expPrev = nowT;
+      let animExp = false;
+      if (mode === 'gen' && gen) {
+        animExp = exploder.step(dtExp);
+        if (animExp && s0) moveGen(0);
+      }
+      if (!animExp) expPrev = 0;
       const moved = controls.update();
       renderer.render(scene, camera);
-      if (moved) requestRender();
+      if (moved || animExp) requestRender();
     }
     function requestRender() {
       if (raf || !api.active) return;
@@ -526,17 +845,18 @@
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      fit(false);
+      if (mode === 'gen' && gen) applyExplodeVisuals(exploder.eased());
+      else fit(false);
       requestRender();
     }
     const ro = window.ResizeObserver ? new ResizeObserver(resize3) : null;
     if (ro) ro.observe(canvas); else window.addEventListener('resize', resize3);
     controls.addEventListener('change', requestRender);
-    const onVisible = function () { if (!document.hidden) { lastNow = 0; requestRender(); } };
+    const onVisible = function () { if (!document.hidden) { lastNow = 0; expPrev = 0; requestRender(); } };
     document.addEventListener('visibilitychange', onVisible);
     canvas.addEventListener('webglcontextlost', function (ev) {
       ev.preventDefault();
-      if (!api.active) return;   // 切回 2D 時自己釋放的，不是意外中斷
+      if (!api.active) return;
       if (env.lost) env.lost();
     });
 
@@ -550,20 +870,36 @@
       const modeChanged = s0.mode !== mode;
       if (modeChanged) { mode = s0.mode; keys.b = ''; }
       const theme = LD.ver;
-      const kB = [mode, s0.key, theme, s0.comm, s0.dc, s0.turns, window.LabSettings && window.LabSettings.lang].join('|');
+      const kB = [mode, s0.key, theme, s0.comm, s0.dc, s0.turns, window.LabSettings && window.LabSettings.lang, glbParts ? 'glb' : 'proc'].join('|');
       if (keys.b !== kB) {
+        const savedExploded = exploder.isExploded();
+        const savedProgress = exploder.eased();
+        if (savedExploded) exploder.setExploded(false, true); // 量測組裝狀態的基準外接球
         keys.b = kB;
         tok = env.tokens ? env.tokens() : {};
         if (mode === 'gen') { clearGroup(xfGroup); xf = null; buildGen(); }
         else if (mode === 'xf') { clearGroup(genGroup); gen = null; buildXf(); }
-        // 取景範圍：依實際的物件（不含標籤）算外接球
+        // 取景範圍：依組裝狀態實際物件（不含拆解標示）算外接球
         const grp = mode === 'gen' ? genGroup : xfGroup, bb = new THREE.Box3();
-        grp.traverse(function (o) { if (o.isMesh && o.geometry) { o.updateWorldMatrix(true, false); bb.expandByObject(o, false); } });
+        grp.traverse(function (o) {
+          if (o.isMesh && o.geometry && !(gen && gen.callouts && gen.callouts.some(function (c) { return c.children.indexOf(o) >= 0; }))) {
+            o.updateWorldMatrix(true, false);
+            bb.expandByObject(o, false);
+          }
+        });
         if (!bb.isEmpty()) {
           const sp = bb.getBoundingSphere(new THREE.Sphere());
           const b = BOX[mode], nr = sp.radius * 0.95;
-          // 只有範圍明顯改變（或換模式）才重新取景，免得每拉一次滑桿相機就跳
-          if (modeChanged || !b.fixed || Math.abs(nr - b.r) > 0.25 * b.r) { b.c.copy(sp.center); b.r = nr; b.fixed = true; fit(true); }
+          if (modeChanged || !b.fixed || Math.abs(nr - b.baseR) > 0.25 * b.baseR) {
+            b.c.copy(sp.center);
+            b.baseR = nr;
+            b.r = nr;
+            b.fixed = true;
+            fit(true);
+          }
+        }
+        if (savedExploded && mode === 'gen') {
+          exploder.setExploded(true, savedProgress > 0.95);
         }
       }
       if (modeChanged) fit(true);
@@ -576,11 +912,36 @@
 
     const api = {
       active: true,
-      scene: scene,   // 測試用
+      scene: scene,
       update: update,
       rebuild: function () { keys.b = ''; update(); },
       onTheme: function () { keys.b = ''; update(); },
-      resetCamera: function () { fit(true); requestRender(); },
+      resetCamera: function () {
+        if (mode === 'gen' && BOX.gen && BOX.gen.baseR > 0) {
+          const k = exploder.eased();
+          BOX.gen.r = BOX.gen.baseR * (1 + (camera.aspect < 1 ? 0.34 : 0.24) * k);
+        }
+        fit(true);
+        requestRender();
+      },
+      setExploded: function (flag, immediate) {
+        const res = exploder.setExploded(!!flag, !!immediate);
+        expPrev = performance.now();
+        if (s0 && mode === 'gen' && gen) moveGen(0);
+        requestRender();
+        return res;
+      },
+      toggleExplode: function () {
+        const res = exploder.toggle();
+        expPrev = performance.now();
+        if (s0 && mode === 'gen' && gen) moveGen(0);
+        requestRender();
+        return res;
+      },
+      isExploded: function () { return exploder.isExploded(); },
+      explodeProgress: function () { return exploder.eased(); },
+      isFallback: function () { return glbFallbackFlag; },
+      fallbackReason: function () { return glbReason; },
       dispose: function () {
         api.active = false;
         if (raf) cancelAnimationFrame(raf);
@@ -588,8 +949,10 @@
         if (ro) ro.disconnect(); else window.removeEventListener('resize', resize3);
         document.removeEventListener('visibilitychange', onVisible);
         controls.dispose();
-        disposeObject(scene);
+        disposeObject(scene, false);
         if (glowTex) glowTex.dispose();
+        envRT.dispose();
+        pmrem.dispose();
         renderer.dispose();
         renderer.forceContextLoss();
         canvas.remove();

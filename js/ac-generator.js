@@ -1698,6 +1698,8 @@
     if (voice) { voice.stop(0.1); voice = null; }
     syncKeys();
     if (m === 'grid' && view3) setView('2d', true);
+    if (view3 && view3.active && m !== 'gen' && view3.isExploded && view3.isExploded()) view3.setExploded(false, true);
+    syncExplodeBtn();
     resize();
     onParam(user);
     cv.setAttribute('aria-label', m === 'gen' ? T('發電機：斜視圖、端視圖與示波器', 'Generator: oblique view, end view and oscilloscope') : m === 'xf' ? T('變壓器：鐵心、兩組線圈與示波器', 'Transformer: iron core, two coils and oscilloscope') : T('遠距輸電示意圖、能量條與電壓沿途', 'Power line sketch, energy bars and voltages along the way'));
@@ -1811,8 +1813,17 @@
   // =====================================================================
   // 3D 檢視（three.js 以 import() 延遲載入；場景在 ac-generator-3d.js）
   // =====================================================================
-  let view3 = null, threeLib = null, loadToken = 0;
-  const viewMsg = $('viewMsg');
+  let view3 = null, threeLib = null, loadToken = 0, wasPlayingBeforeExplode = false;
+  const viewMsg = $('viewMsg'), expBtn = $('explodeBtn');
+  function syncExplodeBtn() {
+    if (!expBtn) return;
+    const vis = !!(view3 && view3.active && st.mode === 'gen');
+    expBtn.hidden = !vis;
+    const on = !!(vis && view3.isExploded && view3.isExploded());
+    expBtn.setAttribute('aria-pressed', String(on));
+    expBtn.setAttribute('data-en', on ? 'Reassemble' : 'Explode parts');
+    expBtn.textContent = on ? T('組回運轉', 'Reassemble') : T('拆解構造', 'Explode parts');
+  }
   function webglAvailable() {
     try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); }
     catch (e) { return false; }
@@ -1848,6 +1859,7 @@
         });
         viewMsg.textContent = '';
         $('resetCam').hidden = false;
+        syncExplodeBtn();
         view3.update();
         requestDraw();
       }).catch(function (err) {
@@ -1861,6 +1873,7 @@
       if (view3) { view3.dispose(); view3 = null; }
       stage.classList.remove('is3d');
       $('resetCam').hidden = true;
+      syncExplodeBtn();
       if (quiet) viewMsg.textContent = T('輸電模式只有 2D 示意圖，已切回 2D。', 'The power line has a 2D sketch only, so the view switched back to 2D.');
       else if (/3D/.test(viewMsg.textContent) && !/2D/.test(viewMsg.textContent)) viewMsg.textContent = '';
       resize();
@@ -1871,6 +1884,7 @@
     stage.classList.remove('is3d');
     setPressed3('2d');
     $('resetCam').hidden = true;
+    syncExplodeBtn();
     viewMsg.textContent = T('無法開啟 3D 檢視（這個瀏覽器不支援 WebGL，或 3D 程式載入失敗），維持 2D。',
       'The 3D view could not be started (WebGL is not available or the 3D library failed to load), so the 2D view is kept.');
     resize();
@@ -1878,6 +1892,22 @@
   $('view2d').addEventListener('click', function () { setView('2d'); });
   $('view3d').addEventListener('click', function () { setView('3d'); });
   $('resetCam').addEventListener('click', function () { if (view3) view3.resetCamera(); });
+  if (expBtn) {
+    expBtn.addEventListener('click', function () {
+      if (!view3 || !view3.active || st.mode !== 'gen') return;
+      const nowExp = view3.toggleExplode();
+      if (nowExp) {
+        wasPlayingBeforeExplode = !!st.playing;
+        if (st.playing) { st.playing = false; updatePlay(); }
+        say(T('已拆解發電機構造：定子磁極、電樞銅線圈、集電環與石墨電刷。', 'Generator exploded: stator poles, armature coil, slip rings or commutator, and carbon brushes.'));
+      } else {
+        if (wasPlayingBeforeExplode && !reduced) { st.playing = true; updatePlay(); lastT = 0; }
+        say(T('已組回發電機構造。', 'Generator reassembled.'));
+        requestDraw();
+      }
+      syncExplodeBtn();
+    });
+  }
   [['s3field', 'field'], ['s3vec', 'vec'], ['s3dots', 'dots']].forEach(function (p) {
     $(p[0]).addEventListener('change', function () { st.show3[p[1]] = $(p[0]).checked; if (view3 && view3.active) view3.rebuild(); });
   });
@@ -1909,7 +1939,7 @@
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     if (mq.addEventListener) mq.addEventListener('change', onTheme);
   }
-  window.addEventListener('lab:langchange', function () { layerKey = ''; roKey = ''; outs(); updateReadouts(); renderRec(); hints(); warn(); updatePlay(); updateSwitch(); setMode(st.mode, false); });
+  window.addEventListener('lab:langchange', function () { layerKey = ''; roKey = ''; outs(); updateReadouts(); renderRec(); hints(); warn(); updatePlay(); updateSwitch(); syncExplodeBtn(); setMode(st.mode, false); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { lastT = 0; requestDraw(); } });
   outs(); updateSoundButton(); updatePlay(); updateSwitch();
   recompute();

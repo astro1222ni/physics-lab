@@ -2,8 +2,8 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-<meta name="lab-updated" content="2026-11-29 21:53">
-  <script src="js/settings.js?v=202611292153"></script>
+<meta name="lab-updated" content="2026-11-30 00:18">
+  <script src="js/settings.js?v=202611300018"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-en="AC Generators and Transformers | Astro Ni Lab">交流發電機與變壓器｜讓倪動手⚡高中全科模擬實驗室</title>
   <!-- SEO-BEGIN（tools/seo.cjs 自動產生，請勿手改） -->
@@ -29,7 +29,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首頁","item":"https://lab.astroni.org/"},{"@type":"ListItem","position":2,"name":"全科模擬實驗室","item":"https://lab.astroni.org/labs.html"},{"@type":"ListItem","position":3,"name":"物理","item":"https://lab.astroni.org/physics.html"},{"@type":"ListItem","position":4,"name":"電磁學","item":"https://lab.astroni.org/physics.html#em"},{"@type":"ListItem","position":5,"name":"電磁感應與電磁波","item":"https://lab.astroni.org/physics.html#ch-induction"},{"@type":"ListItem","position":6,"name":"交流發電機與變壓器","item":"https://lab.astroni.org/ac-generator.html"}]}</script>
   <!-- SEO-END -->
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="lab.css?v=202611292153">
+  <link rel="stylesheet" href="lab.css?v=202611300018">
   <style>
     /* 本頁專用的顏色代號（淺色＋深色）：由 js/ac-generator.js 與 js/ac-generator-3d.js 讀取 */
     :root {
@@ -104,6 +104,9 @@
     .legend .dash { background: none !important; border-top: 2.5px dashed currentColor; height: 0 !important; }
     /* 2D／3D 檢視切換 */
     .view-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+    .view-end { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .view-end button { min-height: 44px; min-width: 44px; padding: 6px 11px; }
+    #explodeBtn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
     .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
     .seg button { border: none; border-radius: 0; min-height: 44px; padding: 6px 14px; background: var(--bg); }
     .seg button + button { border-left: 1px solid var(--border); }
@@ -174,7 +177,10 @@
             <button type="button" id="genEnd" data-gen-view="end" role="tab" aria-controls="genPlot" aria-selected="false" tabindex="-1" data-en="End view">端視</button>
             <button type="button" id="genScope" data-gen-view="scope" role="tab" aria-controls="genPlot" aria-selected="false" tabindex="-1" data-en="Oscilloscope">示波器</button>
           </div>
-          <button type="button" id="resetCam" hidden data-en="Reset camera">重設視角</button>
+          <div class="view-end">
+            <button type="button" id="explodeBtn" hidden aria-pressed="false" data-en="Explode parts">拆解構造</button>
+            <button type="button" id="resetCam" hidden data-en="Reset camera">重設視角</button>
+          </div>
         </div>
         <p class="view-msg" id="viewMsg" role="status"></p>
         <div id="genPlot" class="l2" role="tabpanel" aria-labelledby="genOblique"><canvas id="cv"></canvas></div>
@@ -393,19 +399,20 @@
 
   <script src="vendor/katex/katex.min.js"></script>
   <script src="vendor/katex/contrib/auto-render.min.js"></script>
-  <script src="js/math.js?v=202611292153"></script>
-  <script src="js/ac-generator-core.js?v=202611292153"></script>
-  <script src="js/sound.js?v=202611292153"></script>
-  <script src="js/numinput.js?v=202611292153"></script>
-  <script src="js/labdeck.js?v=202611292153"></script>
-  <script src="js/drawkit.js?v=202611292153"></script>
-  <script src="js/keys.js?v=202611292153"></script>
-  <script src="js/ac-generator-3d.js?v=202611292153"></script>
-  <script src="js/ac-generator.js?v=202611292153"></script>
-  <script src="js/firebase-config.js?v=202611292153"></script>
-  <script src="js/missions.js?v=202611292153" data-module="ac-generator"></script>
-  <script src="js/missions/ac-generator.js?v=202611292153"></script>
-  <script src="js/stats.js?v=202611292153" data-module="ac-generator"></script>
-  <script src="js/comments.js?v=202611292153"></script>
+  <script src="js/math.js?v=202611300018"></script>
+  <script src="js/ac-generator-core.js?v=202611300018"></script>
+  <script src="js/sound.js?v=202611300018"></script>
+  <script src="js/numinput.js?v=202611300018"></script>
+  <script src="js/labdeck.js?v=202611300018"></script>
+  <script src="js/drawkit.js?v=202611300018"></script>
+  <script src="js/keys.js?v=202611300018"></script>
+  <script src="js/lab-glb.js?v=202611300018"></script>
+  <script src="js/ac-generator-3d.js?v=202611300018"></script>
+  <script src="js/ac-generator.js?v=202611300018"></script>
+  <script src="js/firebase-config.js?v=202611300018"></script>
+  <script src="js/missions.js?v=202611300018" data-module="ac-generator"></script>
+  <script src="js/missions/ac-generator.js?v=202611300018"></script>
+  <script src="js/stats.js?v=202611300018" data-module="ac-generator"></script>
+  <script src="js/comments.js?v=202611300018"></script>
 </body>
 </html>

@@ -147,7 +147,7 @@
     const panelBodyMat = std(0x262d31, 0.25, 0.55);
     const redMat = std(0xd1453b, 0.05, 0.5), blackMat = std(0x2a2f33, 0.05, 0.55);
 
-    // ---- 桌面（接收影子，邊緣淡出） ----
+    // ---- 桌面（預設程式幾何體退路；GLB 載入成功後換上共用木紋實驗桌 lab-table.glb） ----
     const tableC = document.createElement('canvas'); tableC.width = tableC.height = 256;
     (function () {
       const g = tableC.getContext('2d');
@@ -162,17 +162,21 @@
     table.renderOrder = -1;
     scene.add(table);
 
+    const procSolGroup = new THREE.Group();
+    const procStandGroup = new THREE.Group();
+    scene.add(procSolGroup, procStandGroup);
+
     // ---- 螺線管（後半塊）：繞線、管壁內面、上下剖面 ----
     function halfCyl(r, mat) {
       const g = new THREE.CylinderGeometry(r, r, LEN, 96, 1, true, Math.PI / 2, Math.PI);
       g.rotateZ(-Math.PI / 2); g.translate(-LEN / 2, 0, 0);
       return mesh(g, mat);
     }
-    scene.add(halfCyl(ROUT, copperMat));
+    procSolGroup.add(halfCyl(ROUT, copperMat));
     const innerWall = halfCyl(RIN, tubeMat);
     innerWall.castShadow = false;
-    scene.add(innerWall);
-    // 剖面：管壁（斜線）＋四層銅線截面
+    procSolGroup.add(innerWall);
+    // 剖面：管壁（斜線）＋四層銅線截面（保留於主場景正面 Z=+0.02，與 PBR 螺線管搭配更顯清晰）
     const cutC = document.createElement('canvas'); cutC.width = 32; cutC.height = 96;
     let cutTex = null;
     function drawCut() {
@@ -183,7 +187,6 @@
       g.fillStyle = '#5a3418'; g.fillRect(0, 0, 32, H - hf);
       const rowH = (H - hf) / 4;
       for (let k = 0; k < 4; k++) {
-        // 貼圖橫向 32 px = 1 mm、縱向 16 px = 1 mm：畫橢圓，貼上去才是圓的線截面
         const cy = rowH * (k + 0.5), ry = rowH * 0.44, rx = Math.min(14, ry * 2);
         g.save(); g.translate(16, cy); g.scale(rx / ry, 1);
         const gr = g.createRadialGradient(-ry * 0.3, -ry * 0.3, 0.5, 0, 0, ry);
@@ -199,7 +202,7 @@
     [1, -1].forEach(function (sg) {
       const g = new THREE.PlaneGeometry(LEN, ROUT - RIN);
       if (sg < 0) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); }
-      g.translate(-LEN / 2, sg * (RIN + ROUT) / 2, 0.001);
+      g.translate(-LEN / 2, sg * (RIN + ROUT) / 2, 0.02);
       scene.add(mesh(g, cutMat, false, true));
     });
     // 繞線電流的方向：貼在管內壁的弧形箭頭（由下經後方繞到上方；I2 反向時箭頭反過來）
@@ -236,30 +239,30 @@
     }
     [[-LEN - PT], [0]].forEach(function (p) {
       const m = mesh(plateGeo(), plateMat);
-      m.rotation.y = Math.PI / 2; // 形狀的 a → −Z、b → Y、厚度 → X
+      m.rotation.y = Math.PI / 2;
       m.position.set(p[0], 0, 0);
-      scene.add(m);
+      procSolGroup.add(m);
     });
     // 螺線管的接線柱（左端板上面）
     [[-1.2, redMat], [-2.9, blackMat]].forEach(function (t) {
-      const b = cylY(0.32, PH, PH + 0.4, brassMat); b.position.set(-LEN - PT / 2, 0, t[0]); scene.add(b);
-      const c = cylY(0.36, PH + 0.4, PH + 0.9, t[1]); c.position.set(-LEN - PT / 2, 0, t[0]); scene.add(c);
+      const b = cylY(0.32, PH, PH + 0.4, brassMat); b.position.set(-LEN - PT / 2, 0, t[0]); procSolGroup.add(b);
+      const c = cylY(0.36, PH + 0.4, PH + 0.9, t[1]); c.position.set(-LEN - PT / 2, 0, t[0]); procSolGroup.add(c);
     });
 
     // ---- 支架（底座＋兩根銅柱＋V 形槽座） ----
-    const base = mesh(new THREE.BoxGeometry(2.9, 0.6, 6.8), darkMetalMat); // 前緣讓開管口的端板
-    base.position.set(ZP + 0.55, YT + 0.3, 0); scene.add(base);
+    const base = mesh(new THREE.BoxGeometry(2.9, 0.6, 6.8), darkMetalMat);
+    base.position.set(ZP + 0.55, YT + 0.3, 0); procStandGroup.add(base);
     [POSTX, -POSTX].forEach(function (z) {
-      const p = cylY(POSTR, YT + 0.6, -0.26, metalMat); p.position.set(ZP, 0, z); scene.add(p);
-      const v = mesh(new THREE.BoxGeometry(0.7, 0.26, 0.7), brassMat); v.position.set(ZP, -0.29, z); scene.add(v);
-      const tm = cylZ(0.2, 0, 0.35, brassMat); tm.position.set(ZP, YT + 1.3, z + (z > 0 ? POSTR : -POSTR - 0.35) + 0.0); scene.add(tm);
+      const p = cylY(POSTR, YT + 0.6, -0.26, metalMat); p.position.set(ZP, 0, z); procStandGroup.add(p);
+      const v = mesh(new THREE.BoxGeometry(0.7, 0.26, 0.7), brassMat); v.position.set(ZP, -0.29, z); procStandGroup.add(v);
+      const tm = cylZ(0.2, 0, 0.35, brassMat); tm.position.set(ZP, YT + 1.3, z + (z > 0 ? POSTR : -POSTR - 0.35) + 0.0); procStandGroup.add(tm);
     });
 
     // ---- 水平刻度板與擋塊 ----
     const cardC = document.createElement('canvas'); cardC.width = 128; cardC.height = 320;
     let cardTex = null;
     function drawCard() {
-      const g = cardC.getContext('2d'), w = 128, h = 320, k = h / (CARD.y1 - CARD.y0); // px per cm
+      const g = cardC.getContext('2d'), w = 128, h = 320, k = h / (CARD.y1 - CARD.y0);
       g.fillStyle = tok.card || '#f7f4ec'; g.fillRect(0, 0, w, h);
       g.fillStyle = 'rgba(15,138,95,0.18)'; g.fillRect(0, h / 2 - 0.05 * k, w, 0.1 * k);
       for (let j = -22; j <= 22; j++) {
@@ -275,35 +278,39 @@
     const card = mesh(new THREE.PlaneGeometry(CARD.x1 - CARD.x0, CARD.y1 - CARD.y0), std(0xffffff, 0, 0.7, { map: cardTex }), true, true);
     card.position.set((CARD.x0 + CARD.x1) / 2, (CARD.y0 + CARD.y1) / 2, CARD.z);
     scene.add(card);
-    const cardPost = cylY(0.16, YT + 0.4, CARD.y0, metalMat); cardPost.position.set((CARD.x0 + CARD.x1) / 2, 0, CARD.z - 0.2); scene.add(cardPost);
-    const cardBase = mesh(new THREE.BoxGeometry(2.4, 0.4, 1.6), darkMetalMat); cardBase.position.set((CARD.x0 + CARD.x1) / 2, YT + 0.2, CARD.z - 0.2); scene.add(cardBase);
+    const cardPost = cylY(0.16, YT + 0.4, CARD.y0, metalMat); cardPost.position.set((CARD.x0 + CARD.x1) / 2, 0, CARD.z - 0.2); procStandGroup.add(cardPost);
+    const cardBase = mesh(new THREE.BoxGeometry(2.4, 0.4, 1.6), darkMetalMat); cardBase.position.set((CARD.x0 + CARD.x1) / 2, YT + 0.2, CARD.z - 0.2); procStandGroup.add(cardBase);
     [STOPY, -STOPY].forEach(function (y) {
-      const s = cylZ(0.1, CARD.z, 0.4, darkMetalMat); s.position.set(ZP + 16.8, y, 0); scene.add(s);
+      const s = cylZ(0.1, CARD.z, 0.4, darkMetalMat); s.position.set(ZP + 16.8, y, 0); procStandGroup.add(s);
     });
 
     // ---- 天平（繞支點轉動的群組）：絕緣板、ㄈ字形銅條、轉軸銷、螺桿、歸零螺母 ----
     const beamG = new THREE.Group();
     beamG.position.set(ZP, 0, 0);
     scene.add(beamG);
+    const procBeamGroup = new THREE.Group();
+    beamG.add(procBeamGroup);
     const board = mesh(new THREE.BoxGeometry(U1 - U0, 2 * BT, 2 * BWH), boardMat);
     board.position.set((U0 + U1) / 2, 0, 0);
-    beamG.add(board);
+    procBeamGroup.add(board);
     const armLen = -UBC + SW + 0.3;
     [ARM, -ARM].forEach(function (z) {
       const a = mesh(new THREE.BoxGeometry(armLen, 0.04, 2 * SW), cuMat, false, true);
       a.position.set(UBC - SW + armLen / 2, BT + 0.02, z);
-      beamG.add(a);
+      procBeamGroup.add(a);
     });
     const bcBar = mesh(new THREE.BoxGeometry(2 * SW, 0.04, 2 * (ARM + SW)), cuMat, false, true);
     bcBar.position.set(UBC, BT + 0.02, 0);
-    beamG.add(bcBar);
-    beamG.add(cylZ(0.13, -(POSTX + 0.2), POSTX + 0.2, brassMat)); // 轉軸銷（穿過板子，兩端架在 V 形槽上）
+    procBeamGroup.add(bcBar);
+    procBeamGroup.add(cylZ(0.13, -(POSTX + 0.2), POSTX + 0.2, brassMat));
     const rod = cylX(0.12, U1, UTIP - 0.3, metalMat, 16);
-    beamG.add(rod);
+    procBeamGroup.add(rod);
     const tipG = new THREE.ConeGeometry(0.12, 0.3, 16); tipG.rotateZ(-Math.PI / 2); tipG.translate(UTIP - 0.15, 0, 0);
-    beamG.add(mesh(tipG, metalMat));
+    procBeamGroup.add(mesh(tipG, metalMat));
+    const nutM = new THREE.Group();
     const nutG = new THREE.CylinderGeometry(0.33, 0.33, 0.4, 6); nutG.rotateZ(-Math.PI / 2);
-    const nutM = mesh(nutG, brassMat);
+    const procNutMesh = mesh(nutG, brassMat);
+    nutM.add(procNutMesh);
     beamG.add(nutM);
 
     // ---- 掛勾與漆包線（永遠鉛直下垂，不跟著板子轉） ----
@@ -394,10 +401,16 @@
       const c = document.createElement('canvas'); c.width = Math.round(w * 40); c.height = Math.round(h * 40);
       const tex = canvasTex(c);
       const front = std(0xffffff, 0.15, 0.5, { map: tex });
-      const m = mesh(new THREE.BoxGeometry(w, h, d), [panelBodyMat, panelBodyMat, panelBodyMat, panelBodyMat, front, panelBodyMat]);
-      m.position.set(x, YT + h / 2, z);
-      scene.add(m);
-      return { c: c, tex: tex, w: w, h: h, d: d, x: x, z: z, key: '' };
+      const holder = new THREE.Group();
+      holder.position.set(x, YT + h / 2, z);
+      scene.add(holder);
+      const procBox = mesh(new THREE.BoxGeometry(w, h, d), [panelBodyMat, panelBodyMat, panelBodyMat, panelBodyMat, front, panelBodyMat]);
+      holder.add(procBox);
+      const frontPlane = mesh(new THREE.PlaneGeometry(w - 0.16, h - (h > 3 ? 0.36 : 0.12)), front, false, false);
+      frontPlane.position.set(0, 0, d / 2 + 0.025);
+      frontPlane.visible = false;
+      holder.add(frontPlane);
+      return { c: c, tex: tex, w: w, h: h, d: d, x: x, z: z, key: '', holder: holder, procBox: procBox, frontPlane: frontPlane };
     }
     const dev2 = device(9, 4.6, 7, -18, 10), dev1 = device(9, 4.6, 7, -2, 11), devS = device(8, 2.2, 7, 13, 9);
     const pan = mesh(new THREE.CylinderGeometry(2.8, 2.8, 0.25, 40), metalMat);
@@ -739,6 +752,102 @@
       requestRender();
     }
 
+    // ---- 載入共用器材 lab-table.glb 與專屬 current-balance.glb（?glb=0 或離線時無縫維持原程式幾何體） ----
+    let glbFallbackFlag = true;
+    let glbTableUsed = false;
+    function cloneShared(src, cast, recv) {
+      const cl = src.clone(true);
+      cl.traverse(function (n) {
+        n.userData = Object.assign({}, n.userData, { sharedGLB: true });
+        if (n.isMesh) {
+          if (cast !== undefined) n.castShadow = !!cast;
+          if (recv !== undefined) n.receiveShadow = !!recv;
+        }
+      });
+      return cl;
+    }
+    if (window.LabGLB && typeof window.LabGLB.load === 'function') {
+      const tblUrl = (window.LabGLB.COMMON_MODELS && window.LabGLB.COMMON_MODELS.labTable) || 'assets/models/common/lab-table.glb';
+      window.LabGLB.load({
+        url: tblUrl,
+        renderer: renderer,
+        castShadow: false,
+        receiveShadow: true,
+        fallback: function () { return null; }
+      }).then(function (res) {
+        if (!api.active) return;
+        if (res && !res.isFallback && res.scene) {
+          const tbl = cloneShared(res.scene, false, true);
+          tbl.scale.set(56, 48, 48);
+          tbl.position.set(-3, YT, 5.0);
+          scene.add(tbl);
+          table.visible = false;
+          glbTableUsed = true;
+          requestRender();
+        }
+      });
+
+      window.LabGLB.load({
+        url: 'assets/models/current-balance.glb',
+        renderer: renderer,
+        castShadow: true,
+        receiveShadow: true,
+        fallback: function () { return null; }
+      }).then(function (res) {
+        if (!api.active) return;
+        if (res && !res.isFallback && res.scene) {
+          const sol = res.scene.getObjectByName('SolenoidStation');
+          const stdObj = res.scene.getObjectByName('StandAndStops');
+          const bmObj = res.scene.getObjectByName('BalanceBeam');
+          const nutObj = res.scene.getObjectByName('ZeroNut');
+          const psObj = res.scene.getObjectByName('PowerSupplyBody');
+          const scObj = res.scene.getObjectByName('ScaleBody');
+          if (sol && stdObj && bmObj) {
+            const solClone = cloneShared(sol, true, true);
+            solClone.scale.setScalar(CM);
+            scene.add(solClone);
+            procSolGroup.visible = false;
+
+            const stdClone = cloneShared(stdObj, true, true);
+            stdClone.scale.setScalar(CM);
+            scene.add(stdClone);
+            procStandGroup.visible = false;
+
+            const bmClone = cloneShared(bmObj, true, true);
+            bmClone.scale.setScalar(CM);
+            beamG.add(bmClone);
+            procBeamGroup.visible = false;
+
+            if (nutObj) {
+              const nutClone = cloneShared(nutObj, true, true);
+              nutClone.scale.setScalar(CM);
+              nutM.add(nutClone);
+              procNutMesh.visible = false;
+            }
+            if (psObj) {
+              [dev2, dev1].forEach(function (dv) {
+                const pClone = cloneShared(psObj, true, true);
+                pClone.scale.setScalar(CM);
+                dv.holder.add(pClone);
+                dv.procBox.visible = false;
+                dv.frontPlane.visible = true;
+              });
+            }
+            if (scObj) {
+              const sClone = cloneShared(scObj, true, true);
+              sClone.scale.setScalar(CM);
+              devS.holder.add(sClone);
+              devS.procBox.visible = false;
+              devS.frontPlane.visible = true;
+              pan.visible = false;
+            }
+            glbFallbackFlag = false;
+            requestRender();
+          }
+        }
+      });
+    }
+
     const api = {
       active: true,
       update: update,
@@ -748,6 +857,8 @@
       navigation:nav,
       focusHand(){fitHand();nav?.home();requestRender();},
       cameraState:()=>({position:camera.position.toArray(),target:controls.target.toArray()}),
+      isFallback: function () { return glbFallbackFlag; },
+      hasLabTableGLB: function () { return glbTableUsed; },
       dispose: function () {
         api.active = false;
         if (raf) cancelAnimationFrame(raf);
@@ -756,6 +867,7 @@
         document.removeEventListener('visibilitychange', onVisible);
         nav?.dispose();controls.dispose();
         scene.traverse(function (o) {
+          if (o.userData && o.userData.sharedGLB) return;
           if (o.geometry) o.geometry.dispose();
           if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); });
         });
