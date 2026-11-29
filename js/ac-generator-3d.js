@@ -73,7 +73,7 @@
 
     function cloneSharedPart(src) {
       const c = src.clone(true);
-      c.traverse(function (n) { n.userData = Object.assign({}, n.userData, { sharedGLB: true }); });
+      c.traverse(function (n) { n.userData = Object.assign({}, n.userData, { sharedGLB: true, noFit: true }); });
       return c;
     }
 
@@ -153,11 +153,20 @@
 
       const dotMat = new THREE.MeshBasicMaterial({ color: css(borderCol), transparent: true, opacity: 0, depthWrite: false, depthTest: false });
       const dot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), dotMat);
+      dot.userData.noFit = true;
       dot.position.copy(targetPos);
       dot.renderOrder = 11;
       grp.add(dot);
 
       grp.visible = false;
+      grp.userData.setTarget = function (tp) {
+        dot.position.copy(tp);
+        const posArr = lineGeo.attributes.position;
+        posArr.setXYZ(0, sp.position.x, sp.position.y, sp.position.z);
+        posArr.setXYZ(1, tp.x, tp.y, tp.z);
+        posArr.needsUpdate = true;
+        lineGeo.computeBoundingSphere();
+      };
       grp.userData.setOpacity = function (op) {
         const vis = op > 0.02;
         grp.visible = vis;
@@ -294,9 +303,21 @@
     }
     let gen = null;     // 動態物件
 
+    function updateCoilCallout() {
+      if (!gen || !gen.coilCallout || !gen.partCoil) return;
+      const th = s0 ? s0.theta : 0;
+      gen.rot.rotation.z = th;
+      gen.partCoil.updateWorldMatrix(true, false);
+      const sgn = Math.cos(th) >= -0.01 ? 1 : -1;
+      const tp = new THREE.Vector3(0, sgn * gen.coilSurfY, 0).applyMatrix4(gen.partCoil.matrixWorld);
+      genGroup.worldToLocal(tp);
+      gen.coilCallout.userData.setTarget(tp);
+    }
+
     function applyExplodeVisuals(k) {
       if (!gen || mode !== 'gen') return;
       const op = Math.max(0, Math.min(1, (k - 0.12) / 0.88));
+      updateCoilCallout();
       if (gen.callouts) {
         gen.callouts.forEach(function (c) { c.userData.setOpacity(op); });
       }
@@ -320,12 +341,13 @@
       const useGLB = !!(glbParts && glbParts.PoleNorth && glbParts.ArmatureCoil);
       const metal = function (col, rough, metalness) { return new THREE.MeshStandardMaterial({ color: css(col), roughness: rough == null ? 0.45 : rough, metalness: metalness == null ? 0.3 : metalness }); };
 
-      // 1. 底座與轉軸群組
+      // 1. 底座群組與獨立轉軸群組（拆解時分離下移，避免轉軸穿插電樞線圈）
       const partBase = new THREE.Group();
-      genGroup.add(partBase);
+      const partShaft = new THREE.Group();
+      genGroup.add(partBase, partShaft);
       if (useGLB && glbParts.BasePlatform) {
         const bp = cloneSharedPart(glbParts.BasePlatform);
-        bp.scale.set(2 * (GE.gap + GE.mag) + 1.3, 1.0, 2 * GE.mz + 1.3);
+        bp.scale.set(2 * (GE.gap + GE.mag) + 1.2, 1.0, 2 * GE.mz + 1.2);
         bp.position.set(0, -GE.my, 0);
         partBase.add(bp);
       } else {
@@ -333,8 +355,11 @@
         base.position.set(0, -GE.my - 0.15, 0);
         partBase.add(base);
       }
-      // 轉軸（貫穿電樞與集電環）
-      partBase.add(rod(new THREE.Vector3(0, 0, GE.axBack), new THREE.Vector3(0, 0, GE.axFront + 1.5), 0.11, metal(LD.mix(tok.iron, tok.text, 0.15), 0.28, 0.78)));
+      // 轉軸（長度與半徑 0.12 與舊版程式幾何體完全一致）
+      const shaftMesh = rod(new THREE.Vector3(0, 0, GE.axBack), new THREE.Vector3(0, 0, GE.axFront), 0.12, metal(LD.mix(tok.iron, tok.text, 0.15), 0.35, 0.6));
+      shaftMesh.name = 'RotorShaft';
+      partShaft.add(shaftMesh);
+      gen.partShaft = partShaft;
 
       // 2. N、S 定子磁極群組
       const partPoleN = new THREE.Group(), partPoleS = new THREE.Group();
@@ -352,8 +377,8 @@
           box.position.set(sx, 0, 0);
           pGrp.add(box);
         }
-        const lb = facePlane(m[2], 'rgba(255,255,255,0.94)', 1.3);
-        lb.position.set(sx, 0.1, GE.mz + 0.03);
+        const lb = facePlane(m[2], useGLB ? 'rgba(255,255,255,0.94)' : 'rgba(255,255,255,0.92)', 1.3);
+        lb.position.set(sx, 0.1, GE.mz + (useGLB ? 0.03 : 0.02));
         pGrp.add(lb);
       });
 
@@ -386,6 +411,7 @@
       const partRings = new THREE.Group();
       const coilLeads = new THREE.Group();
       rot.add(partCoil, partRings, coilLeads);
+      gen.partCoil = partCoil;
       gen.coilLeads = coilLeads;
 
       const hw = GE.hw, hl = GE.hl;
@@ -397,15 +423,17 @@
         const ac = cloneSharedPart(glbParts.ArmatureCoil);
         ac.scale.set(Math.max(0.75, rr / 0.115), hw, hl);
         partCoil.add(ac);
+        gen.coilSurfY = hw * 1.088;
       } else {
         const c = [new THREE.Vector3(0, hw, -hl), new THREE.Vector3(0, hw, hl), new THREE.Vector3(0, -hw, hl), new THREE.Vector3(0, -hw, -hl)];
         partCoil.add(rod(c[0], c[1], rr, copper), rod(c[2], c[3], rr, copper), rod(c[3], c[0], rr, copper));
         partCoil.add(rod(c[1], m1, rr, copper), rod(c[2], m2, rr, copper));
         c.forEach(function (p) { const b = new THREE.Mesh(new THREE.SphereGeometry(rr, 14, 10), copper); b.position.copy(p); partCoil.add(b); });
+        gen.coilSurfY = hw + rr;
       }
 
-      const brass = metal(LD.mix(tok.copper, '#d4b04a', 0.45), 0.26, 0.86);
-      const leadMat = metal(LD.shade(tok.copper, -0.1), 0.36, 0.68);
+      const brass = metal(LD.mix(tok.copper, '#d4b04a', 0.45), 0.28, 0.85);
+      const leadMat = metal(LD.shade(tok.copper, -0.1), 0.4, 0.6);
       if (!s0.comm) {
         [GE.ring1, GE.ring2].forEach(function (z) {
           if (useGLB && glbParts.SlipRing) {
@@ -419,8 +447,8 @@
             partRings.add(ring);
           }
         });
-        coilLeads.add(rod(m1, new THREE.Vector3(0, GE.ringR * 0.65, GE.ring1 + GE.ringT / 2), 0.048, leadMat, 10));
-        coilLeads.add(rod(m2, new THREE.Vector3(0, -GE.ringR * 0.65, GE.ring2 + GE.ringT / 2), 0.048, leadMat, 10));
+        coilLeads.add(rod(m1, new THREE.Vector3(0, GE.ringR * 0.6, GE.ring1 + GE.ringT / 2), 0.05, leadMat, 8));
+        coilLeads.add(rod(m2, new THREE.Vector3(0, -GE.ringR * 0.6, GE.ring2 + GE.ringT / 2), 0.05, leadMat, 8));
       } else {
         if (useGLB && glbParts.CommutatorHalf) {
           [0, Math.PI].forEach(function (rotZ) {
@@ -439,8 +467,8 @@
             partRings.add(seg);
           });
         }
-        coilLeads.add(rod(m1, new THREE.Vector3(0, GE.ringR * 0.65, GE.ring1 + 0.05), 0.048, leadMat, 10));
-        coilLeads.add(rod(m2, new THREE.Vector3(0, -GE.ringR * 0.65, GE.ring1 + 0.05), 0.048, leadMat, 10));
+        coilLeads.add(rod(m1, new THREE.Vector3(0, GE.ringR * 0.6, GE.ring1 + 0.05), 0.05, leadMat, 8));
+        coilLeads.add(rod(m2, new THREE.Vector3(0, -GE.ringR * 0.6, GE.ring1 + 0.05), 0.05, leadMat, 8));
       }
 
       // 面積向量（局部 +x，隨電樞移動）
@@ -496,7 +524,7 @@
       genGroup.add(lampGrp);
       gen.lampGrp = lampGrp;
       const lp = GE.lamp;
-      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.45, 20), metal(tok.iron, 0.42, 0.65));
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.45, 20), metal(tok.iron, 0.5, 0.5));
       sock.position.set(lp.x, lp.y + 0.2, lp.z);
       lampGrp.add(sock);
       gen.glassMat = new THREE.MeshStandardMaterial({ color: css(LD.mix(tok.lamp, '#ffffff', 0.5)), transparent: true, opacity: 0.55, roughness: 0.15, emissive: css(tok.lamp), emissiveIntensity: 0 });
@@ -525,7 +553,8 @@
       const dzRing = 1.55;
       const ringCenterZ = (s0.comm ? (GE.ring1 + 0.2) : (GE.ring1 + 0.28)) + dzRing;
       const expParts = [
-        { object: partBase, offset: [0, -0.82, 0] },
+        { object: partBase, offset: [0, -1.15, 0] },
+        { object: partShaft, offset: [0, -(GE.my + 0.48), -0.45] },
         { object: partPoleN, offset: [-dxPole, 0, 0] },
         { object: partPoleS, offset: [dxPole, 0, 0] },
         { object: partCoil, offset: [0, 0, dzCoil] },
@@ -545,25 +574,27 @@
 
       const nxExp = -(GE.gap + GE.mag / 2) - dxPole;
       const sxExp = (GE.gap + GE.mag / 2) + dxPole;
+      const coilCallout = calloutPill(
+        T('電樞銅線圈', 'Armature coil'),
+        tok.copper || '#d97706',
+        new THREE.Vector3(0, Math.max(GE.my, GE.hw) + 1.75, dzCoil),
+        new THREE.Vector3(0, gen.coilSurfY, dzCoil)
+      );
+      gen.coilCallout = coilCallout;
       const callouts = [
         calloutPill(
           T('N 磁極（定子）', 'N pole (stator)'),
           tok.pos || '#e0483e',
           new THREE.Vector3(nxExp * 0.84, GE.my + 1.05, -0.2),
-          new THREE.Vector3(nxExp, GE.my * 0.55, 0)
+          new THREE.Vector3(nxExp, GE.my * 0.98, 0)
         ),
         calloutPill(
           T('S 磁極（定子）', 'S pole (stator)'),
           tok.neg || '#3b82f6',
           new THREE.Vector3(sxExp * 0.84, GE.my + 1.05, -0.2),
-          new THREE.Vector3(sxExp, GE.my * 0.55, 0)
+          new THREE.Vector3(sxExp, GE.my * 0.98, 0)
         ),
-        calloutPill(
-          T('電樞銅線圈', 'Armature coil'),
-          tok.copper || '#d97706',
-          new THREE.Vector3(0, Math.max(GE.my, GE.hw) + 1.75, dzCoil),
-          new THREE.Vector3(0, GE.hw * 0.88, dzCoil)
-        ),
+        coilCallout,
         calloutPill(
           s0.comm ? T('半圓換向器', 'Commutator') : T('集電滑環', 'Slip rings'),
           '#eab308',
@@ -599,6 +630,7 @@
       const G = s0.G, th = s0.theta, now = G.at(th);
       const ez = exploder.eased();
       gen.rot.rotation.z = th;
+      if (ez > 0.01) updateCoilCallout();
       if (gen.coilLeads) gen.coilLeads.visible = ez < 0.08;
       gen.field.visible = s0.show3.field && ez < 0.22;
       gen.vecRot.visible = s0.show3.vec && ez < 0.35;
@@ -879,14 +911,25 @@
         tok = env.tokens ? env.tokens() : {};
         if (mode === 'gen') { clearGroup(xfGroup); xf = null; buildGen(); }
         else if (mode === 'xf') { clearGroup(genGroup); gen = null; buildXf(); }
-        // 取景範圍：依組裝狀態實際物件（不含拆解標示）算外接球
+        // 取景範圍：與舊版程式幾何體完全一致的組裝基準包圍盒（排除 GLB 外觀差異與拆解標示），確保預設鏡頭差值為 0
+        if (mode === 'gen' && gen && gen.rot) gen.rot.rotation.z = 0;
         const grp = mode === 'gen' ? genGroup : xfGroup, bb = new THREE.Box3();
         grp.traverse(function (o) {
-          if (o.isMesh && o.geometry && !(gen && gen.callouts && gen.callouts.some(function (c) { return c.children.indexOf(o) >= 0; }))) {
+          if (o.isMesh && o.geometry && !(o.userData && o.userData.noFit)) {
             o.updateWorldMatrix(true, false);
             bb.expandByObject(o, false);
           }
         });
+        if (mode === 'gen' && GE) {
+          bb.expandByPoint(new THREE.Vector3(-(GE.gap + GE.mag + 0.6), -GE.my - 0.3, -(GE.mz + 0.6)));
+          bb.expandByPoint(new THREE.Vector3(GE.gap + GE.mag + 0.6, GE.my, GE.mz + 0.6));
+          if (gen) {
+            bb.expandByPoint(new THREE.Vector3(-gen.rr, -(GE.hw + gen.rr), -(GE.hl + gen.rr)));
+            bb.expandByPoint(new THREE.Vector3(gen.rr, GE.hw + gen.rr, GE.hl + gen.rr));
+          }
+          bb.expandByPoint(new THREE.Vector3(-GE.ringR, -GE.ringR, GE.ring1));
+          bb.expandByPoint(new THREE.Vector3(GE.ringR, GE.ringR, s0.comm ? (GE.ring1 + 0.4) : (GE.ring2 + GE.ringT)));
+        }
         if (!bb.isEmpty()) {
           const sp = bb.getBoundingSphere(new THREE.Sphere());
           const b = BOX[mode], nr = sp.radius * 0.95;

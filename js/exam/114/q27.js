@@ -273,11 +273,12 @@
         b.setAttribute('aria-pressed',String(s.exploded));
         b.textContent=expLabel(s.exploded);
         if(reduced()){rawK=s.exploded?1:0;s.explodeK=rawK;}
+        render();
       });
       expBtn.id='q27-explode';
       expBtn.setAttribute('aria-pressed','false');
       expBtn.style.minHeight='44px';expBtn.style.minWidth='44px';expBtn.style.padding='6px 14px';expBtn.style.fontWeight='700';
-      const dc=toggle('改成直流電','Switch to DC',v=>{s.ac=!v;});
+      const dc=toggle('改成直流電','Switch to DC',v=>{s.ac=!v;render();});
       const fq=range(T('交流頻率（示意 Hz）','AC frequency (illustrative Hz)'),2,30,10,v=>{s.freq=v/10;fq.val.textContent=s.freq.toFixed(1);});fq.val.textContent='1.0';
       const emptyBtn=btn(T('電量歸零','Empty the battery'),()=>{s.battery=0;s.dc=0;});
       const syncLang=()=>{
@@ -305,7 +306,10 @@
     },
     read(s,output){
       const base=s.ac?T('交流：電流一直變 → 磁通量一直變 → 手機線圈有感應電流。','AC: the current keeps changing → flux changes → current is induced in the phone.'):T('直流：電流不變 → 磁通量不變 → ε = 0，電量不動。','DC: steady current → steady flux → ε = 0, the battery stays put.');
-      const exp=s.exploded?'<br>'+T('分層拆解：兩線圈隔著外殼靜止對齊，無導線相連，靠穿過兩線圈的交變磁力線傳遞能量（正解 D）。','Exploded view: the two coils align without any wire; energy crosses the gap via magnetic field lines linking both coils (choice D).'):'';
+      const expTxt=s.ac
+        ?T('分層拆解：兩線圈隔著外殼靜止對齊，無導線相連，靠穿過兩線圈的交變磁力線傳遞能量（正解 D）。','Exploded view: the two coils align without any wire; energy crosses the gap via alternating magnetic field lines linking both coils (choice D).')
+        :T('分層拆解：接穩定直流時，充電座線圈的電流不變，磁場也不變，穿過手機線圈的磁通量維持固定，所以手機線圈沒有感應電動勢，無法充電。','Exploded view: with steady DC, the current and magnetic field of the charger coil stay constant, so the magnetic flux through the phone coil stays fixed and no EMF is induced to charge the phone.');
+      const exp=s.exploded?'<br>'+expTxt:'';
       output.innerHTML=base+exp+(s.dc>=1.5&&s.battery>=100?'<br><b>'+T('交流充飽、直流充不了：都看到了。','Seen both: AC charges, DC does not.')+'</b>':'');
     }
   });

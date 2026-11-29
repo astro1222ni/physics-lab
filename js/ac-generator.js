@@ -1606,6 +1606,7 @@
   ids.forEach(function (k) { el[k].addEventListener('input', function () { onParam(true); }); });
   $('gOpen').addEventListener('change', function () { st.open = $('gOpen').checked; onParam(true); });
   function setComm(on, user) {
+    reassembleIfExploded(true);
     st.comm = !!on;
     $('gSlip').setAttribute('aria-pressed', String(!st.comm));
     $('gComm').setAttribute('aria-pressed', String(st.comm));
@@ -1697,8 +1698,8 @@
     $('record').disabled = false;
     if (voice) { voice.stop(0.1); voice = null; }
     syncKeys();
+    if (m !== 'gen') reassembleIfExploded(true);
     if (m === 'grid' && view3) setView('2d', true);
-    if (view3 && view3.active && m !== 'gen' && view3.isExploded && view3.isExploded()) view3.setExploded(false, true);
     syncExplodeBtn();
     resize();
     onParam(user);
@@ -1715,6 +1716,7 @@
     $('play').setAttribute('aria-pressed', String(!!st.playing));
   }
   $('play').addEventListener('click', function () {
+    if ($('play').disabled || (st.mode === 'gen' && view3 && view3.active && view3.isExploded && view3.isExploded())) return;
     if (!(window.LabShare && window.LabShare.restoring)) userActed = true;
     st.playing = !st.playing; updatePlay(); lastT = 0;
     if (st.mode === 'gen') emitGen();
@@ -1815,14 +1817,41 @@
   // =====================================================================
   let view3 = null, threeLib = null, loadToken = 0, wasPlayingBeforeExplode = false;
   const viewMsg = $('viewMsg'), expBtn = $('explodeBtn');
+  function explodeStatusMsg() {
+    return st.comm
+      ? T('已拆解發電機構造：定子磁極、電樞銅線圈、換向器與石墨電刷。',
+          'Generator exploded: stator poles, armature coil, split-ring commutator, and carbon brushes.')
+      : T('已拆解發電機構造：定子磁極、電樞銅線圈、集電環與石墨電刷。',
+          'Generator exploded: stator poles, armature coil, slip rings, and carbon brushes.');
+  }
   function syncExplodeBtn() {
-    if (!expBtn) return;
     const vis = !!(view3 && view3.active && st.mode === 'gen');
-    expBtn.hidden = !vis;
     const on = !!(vis && view3.isExploded && view3.isExploded());
-    expBtn.setAttribute('aria-pressed', String(on));
-    expBtn.setAttribute('data-en', on ? 'Reassemble' : 'Explode parts');
-    expBtn.textContent = on ? T('組回運轉', 'Reassemble') : T('拆解構造', 'Explode parts');
+    if (expBtn) {
+      expBtn.hidden = !vis;
+      expBtn.setAttribute('aria-pressed', String(on));
+      expBtn.setAttribute('data-en', on ? 'Reassemble' : 'Explode parts');
+      expBtn.textContent = on ? T('組回運轉', 'Reassemble') : T('拆解構造', 'Explode parts');
+    }
+    const playBtn = $('play');
+    if (playBtn) {
+      playBtn.disabled = on;
+      if (on) playBtn.setAttribute('aria-disabled', 'true');
+      else playBtn.removeAttribute('aria-disabled');
+    }
+  }
+  function reassembleIfExploded(immediate) {
+    if (!view3 || !view3.active || !view3.isExploded || !view3.isExploded()) return false;
+    view3.setExploded(false, !!immediate);
+    if (wasPlayingBeforeExplode) {
+      st.playing = true;
+      wasPlayingBeforeExplode = false;
+      updatePlay();
+      lastT = 0;
+    }
+    syncExplodeBtn();
+    requestDraw();
+    return true;
   }
   function webglAvailable() {
     try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); }
@@ -1869,6 +1898,7 @@
       });
     } else {
       loadToken++;
+      reassembleIfExploded(true);
       setPressed3('2d');
       if (view3) { view3.dispose(); view3 = null; }
       stage.classList.remove('is3d');
@@ -1881,6 +1911,7 @@
   }
   function fail3D() {
     if (view3) { try { view3.dispose(); } catch (e) { /* 忽略 */ } view3 = null; }
+    wasPlayingBeforeExplode = false;
     stage.classList.remove('is3d');
     setPressed3('2d');
     $('resetCam').hidden = true;
@@ -1899,13 +1930,14 @@
       if (nowExp) {
         wasPlayingBeforeExplode = !!st.playing;
         if (st.playing) { st.playing = false; updatePlay(); }
-        say(T('已拆解發電機構造：定子磁極、電樞銅線圈、集電環與石墨電刷。', 'Generator exploded: stator poles, armature coil, slip rings or commutator, and carbon brushes.'));
+        syncExplodeBtn();
+        say(explodeStatusMsg());
       } else {
-        if (wasPlayingBeforeExplode && !reduced) { st.playing = true; updatePlay(); lastT = 0; }
+        if (wasPlayingBeforeExplode) { st.playing = true; wasPlayingBeforeExplode = false; updatePlay(); lastT = 0; }
+        syncExplodeBtn();
         say(T('已組回發電機構造。', 'Generator reassembled.'));
         requestDraw();
       }
-      syncExplodeBtn();
     });
   }
   [['s3field', 'field'], ['s3vec', 'vec'], ['s3dots', 'dots']].forEach(function (p) {
@@ -1939,7 +1971,10 @@
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     if (mq.addEventListener) mq.addEventListener('change', onTheme);
   }
-  window.addEventListener('lab:langchange', function () { layerKey = ''; roKey = ''; outs(); updateReadouts(); renderRec(); hints(); warn(); updatePlay(); updateSwitch(); syncExplodeBtn(); setMode(st.mode, false); });
+  window.addEventListener('lab:langchange', function () {
+    layerKey = ''; roKey = ''; outs(); updateReadouts(); renderRec(); hints(); warn(); updatePlay(); updateSwitch(); syncExplodeBtn(); setMode(st.mode, false);
+    if (st.mode === 'gen' && view3 && view3.active && view3.isExploded && view3.isExploded()) say(explodeStatusMsg());
+  });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { lastT = 0; requestDraw(); } });
   outs(); updateSoundButton(); updatePlay(); updateSwitch();
   recompute();
