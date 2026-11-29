@@ -671,7 +671,7 @@
     window.addEventListener('scroll', checkView, { passive: true });
     window.addEventListener('resize', checkView);
   }
-  window.addEventListener('scroll', function () {
+  function pauseDuringScroll() {
     if (!scrollTimer) {
       stopLoop();
       body.classList.add('home-scrolling');
@@ -682,7 +682,9 @@
       body.classList.remove('home-scrolling');
       ensureLoop();
     }, 150);
-  }, { passive: true });
+  }
+  window.addEventListener('scroll', pauseDuringScroll, { passive: true });
+  window.addEventListener('wheel', pauseDuringScroll, { passive: true });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') ensureLoop(); else stopLoop();
   });
