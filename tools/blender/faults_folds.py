@@ -168,81 +168,45 @@ def build_in_blender():
         uv_node = nt.nodes.new("ShaderNodeUVMap")
         uv_node.uv_map = "UVMap"
 
-        # X 方向做圓柱週期映射（cos(2πu), sin(2πu), v）確保左右無縫銜接（Seamless Horizontal Tile）！
-        # 我們直接以高頻多尺度 3D 紋理搭配週期 X 縮放，讓水平沉積層理自然延伸
-        mapping = nt.nodes.new("ShaderNodeMapping")
-        if idx < 14:
-            is_shale = (idx % 2 == 1)
-            # 沉積岩：水平拉長形成清晰沉積紋層（lamination）與微交錯層理
-            mapping.inputs["Scale"].default_value = (3.5, 28.0 if is_shale else 13.0, 1.0)
-            mapping.inputs["Location"].default_value = (idx * 3.17, idx * 1.73, 0.0)
-        elif idx == 14:
-            # 花崗片麻岩基盤：等向偏斜結晶片麻理
-            mapping.inputs["Scale"].default_value = (9.0, 11.0, 1.0)
-            mapping.inputs["Rotation"].default_value = (0.0, 0.0, 0.38)
-        else:
-            # 火成岩脈：緻密斑晶與橫向冷卻節理
-            mapping.inputs["Scale"].default_value = (12.0, 9.0, 1.0)
-        nt.links.new(uv_node.outputs["UV"], mapping.inputs["Vector"])
-
-        # 主層理波紋 + 礦物顆粒雜訊
-        wave = nt.nodes.new("ShaderNodeTexWave")
-        wave.wave_type = "BANDS"
-        wave.bands_direction = "Y"
-        wave.wave_profile = "SIN"
-        wave.inputs["Scale"].default_value = 4.2 if (idx < 14 and idx % 2 == 1) else (2.4 if idx < 14 else 1.6)
-        wave.inputs["Distortion"].default_value = 2.6 if idx < 14 else (6.5 if idx == 14 else 3.2)
-        wave.inputs["Detail"].default_value = 5.0
-        wave.inputs["Detail Scale"].default_value = 3.0
-        nt.links.new(mapping.outputs["Vector"], wave.inputs["Vector"])
-
+        # 純粹依地層分層的乾淨沉積色帶，表面僅疊加極細微、均勻無方向性的細砂岩顆粒質感（絕不用徑向或波狀 Wave 扭曲）
         grain_map = nt.nodes.new("ShaderNodeMapping")
-        grain_map.inputs["Scale"].default_value = (22.0, 22.0, 22.0)
-        grain_map.inputs["Location"].default_value = (idx * 5.1, idx * 2.9, 0.0)
+        grain_map.inputs["Scale"].default_value = (64.0, 64.0, 64.0)
+        grain_map.inputs["Location"].default_value = (idx * 7.13, idx * 3.79, 0.0)
         nt.links.new(uv_node.outputs["UV"], grain_map.inputs["Vector"])
 
-        noise = nt.nodes.new("ShaderNodeTexNoise")
-        noise.inputs["Scale"].default_value = 18.0 if idx != 6 else 11.0
-        noise.inputs["Detail"].default_value = 8.0
-        noise.inputs["Roughness"].default_value = 0.68
-        nt.links.new(grain_map.outputs["Vector"], noise.inputs["Vector"])
+        fine_noise = nt.nodes.new("ShaderNodeTexNoise")
+        fine_noise.inputs["Scale"].default_value = 3.2
+        fine_noise.inputs["Detail"].default_value = 6.0
+        fine_noise.inputs["Roughness"].default_value = 0.58
+        nt.links.new(grain_map.outputs["Vector"], fine_noise.inputs["Vector"])
 
-        vor = nt.nodes.new("ShaderNodeTexVoronoi")
-        vor.feature = "DISTANCE_TO_EDGE"
-        vor.inputs["Scale"].default_value = 14.0 if idx >= 14 else (9.0 if idx % 2 == 0 else 16.0)
-        nt.links.new(grain_map.outputs["Vector"], vor.inputs["Vector"])
+        micro_noise = nt.nodes.new("ShaderNodeTexNoise")
+        micro_noise.inputs["Scale"].default_value = 11.5
+        micro_noise.inputs["Detail"].default_value = 4.0
+        micro_noise.inputs["Roughness"].default_value = 0.52
+        nt.links.new(grain_map.outputs["Vector"], micro_noise.inputs["Vector"])
 
-        # 混合層紋、礦物顆粒與微節理裂隙成單一明暗調變因子 [0.76 ~ 1.16]
-        mix1 = nt.nodes.new("ShaderNodeMix")
-        mix1.data_type = "FLOAT"
-        mix1.inputs["Factor"].default_value = 0.45 if idx < 14 else 0.72
-        nt.links.new(wave.outputs["Fac"], mix1.inputs["A"])
-        nt.links.new(noise.outputs["Fac"], mix1.inputs["B"])
+        mix_grain = nt.nodes.new("ShaderNodeMix")
+        mix_grain.data_type = "FLOAT"
+        mix_grain.inputs["Factor"].default_value = 0.45
+        nt.links.new(fine_noise.outputs["Fac"], mix_grain.inputs["A"])
+        nt.links.new(micro_noise.outputs["Fac"], mix_grain.inputs["B"])
 
-        # 節理細暗線：Voronoi 邊緣距離很小時壓暗
-        crack_ramp = nt.nodes.new("ShaderNodeValToRGB")
-        crack_ramp.color_ramp.elements[0].position = 0.0
-        crack_ramp.color_ramp.elements[0].color = (0.58, 0.58, 0.58, 1.0)
-        crack_ramp.color_ramp.elements[1].position = 0.09 if idx != 15 else 0.14
-        crack_ramp.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
-        nt.links.new(vor.outputs["Distance"], crack_ramp.inputs["Fac"])
-
-        # 將調變因子映射至深淺雙色（嚴格以圖例色為中心，保留自然礦物色差）
+        # 低對比度細砂岩微粒色階（嚴格錨定圖例主色，保持層內乾淨清晰，僅 ±4% 微粒感）
         col_ramp = nt.nodes.new("ShaderNodeValToRGB")
-        c_dark = hex_to_linear_rgba(hex_col, 0.80 if idx < 15 else 0.72)
-        c_light = hex_to_linear_rgba(hex_col, 1.12 if idx < 15 else 1.18)
-        col_ramp.color_ramp.elements[0].position = 0.12
+        c_dark = hex_to_linear_rgba(hex_col, 0.955 if idx < 15 else 0.935)
+        c_light = hex_to_linear_rgba(hex_col, 1.045 if idx < 15 else 1.065)
+        col_ramp.color_ramp.elements[0].position = 0.15
         col_ramp.color_ramp.elements[0].color = c_dark
-        col_ramp.color_ramp.elements[1].position = 0.88
+        col_ramp.color_ramp.elements[1].position = 0.85
         col_ramp.color_ramp.elements[1].color = c_light
-        nt.links.new(mix1.outputs["Result"], col_ramp.inputs["Fac"])
+        nt.links.new(mix_grain.outputs["Result"], col_ramp.inputs["Fac"])
 
-        # 若有 Poly Haven 真實礦物孔隙貼圖，輕量疊加細節（不破壞色相）
         base_out = col_ramp.outputs["Color"]
         if ph_img is not None:
             ph_map = nt.nodes.new("ShaderNodeMapping")
-            ph_map.inputs["Scale"].default_value = (4.0, 1.5, 1.0)
-            ph_map.inputs["Location"].default_value = (idx * 0.37, idx * 0.19, 0.0)
+            ph_map.inputs["Scale"].default_value = (6.0, 6.0, 1.0)
+            ph_map.inputs["Location"].default_value = (idx * 0.41, idx * 0.23, 0.0)
             nt.links.new(uv_node.outputs["UV"], ph_map.inputs["Vector"])
             ph_tex = nt.nodes.new("ShaderNodeTexImage")
             ph_tex.image = ph_img
@@ -251,24 +215,15 @@ def build_in_blender():
             ph_mix = nt.nodes.new("ShaderNodeMix")
             ph_mix.data_type = "RGBA"
             ph_mix.blend_type = "OVERLAY"
-            ph_mix.inputs["Factor"].default_value = 0.24
+            ph_mix.inputs["Factor"].default_value = 0.08
             nt.links.new(base_out, ph_mix.inputs["A"])
             nt.links.new(ph_tex.outputs["Color"], ph_mix.inputs["B"])
             base_out = ph_mix.outputs["Result"]
 
-        # 乘上微節理裂隙暗紋
-        crack_mul = nt.nodes.new("ShaderNodeMix")
-        crack_mul.data_type = "RGBA"
-        crack_mul.blend_type = "MULTIPLY"
-        crack_mul.inputs["Factor"].default_value = 0.65 if idx % 2 == 0 or idx >= 14 else 0.32
-        nt.links.new(base_out, crack_mul.inputs["A"])
-        nt.links.new(crack_ramp.outputs["Color"], crack_mul.inputs["B"])
-        nt.links.new(crack_mul.outputs["Result"], bsdf.inputs["Base Color"])
+        nt.links.new(base_out, bsdf.inputs["Base Color"])
         return mat
 
-    # 建立真實具凹凸層階的 16 帶立體岩壁供烘焙（烘焙目標 UV 1:1 滿版覆蓋 [0,1]×[0,1]）
-    # 為讓 BakeUV 精準落在每一條水平帶 v ∈ [1-(idx+1)/16, 1-idx/16] 且完全零歪斜，
-    # 我們建立一個細分平面並在 Z 方向刻出真實軟硬岩層凹凸階梯與層間縫隙溝槽，讓 Cycles AO 烘出真實立體層界陰影！
+    # 建立乾淨分層的 16 帶立體岩壁供烘焙（僅於層界最邊緣保留柔和微接縫 AO，層內完全平坦無次級肋脊）
     bm_s = bmesh.new()
     nx_s = 64
     ny_per_band = 8
@@ -281,19 +236,15 @@ def build_in_blender():
         band_f = (1.0 - v_norm) * 16.0
         band_idx = min(15, max(0, int(band_f)))
         local_t = band_f - band_idx  # 0 ~ 1 within band
-        # 計算真實幾何層階高度 dz：硬砂岩微凸，軟頁岩微凹，每層上下交界刻出深縫溝槽供 Cycles AO 烘焙！
         edge_dist = min(local_t, 1.0 - local_t)
-        groove = -0.026 * max(0.0, 1.0 - edge_dist / 0.14) if band_idx < 15 else 0.0
-        ledge = 0.016 if (band_idx < 14 and band_idx % 2 == 0) else (-0.010 if band_idx < 14 else 0.012)
-        sub_rib = 0.005 * math.sin(local_t * math.pi * (8.0 if band_idx % 2 == 1 else 4.0))
+        groove = -0.009 * max(0.0, 1.0 - edge_dist / 0.06) if band_idx < 15 else 0.0
+        ledge = 0.006 if (band_idx < 14 and band_idx % 2 == 0) else (-0.004 if band_idx < 14 else 0.005)
         row = []
         for i in range(nx_s + 1):
             u_norm = i / nx_s
-            # 垂直節理凹痕（週期性 cos/sin 保證 u=0 與 u=1 高度完全相同！）
-            joint = -0.010 * (0.5 + 0.5 * math.cos(2.0 * math.pi * (u_norm * 5.0 + band_idx * 0.31))) ** 8
             x = (u_norm - 0.5) * W_S
             y = (v_norm - 0.5) * H_S
-            z = ledge + groove + sub_rib + joint
+            z = ledge + groove
             row.append(bm_s.verts.new((x, y, z)))
         verts_grid.append(row)
 
@@ -387,7 +338,7 @@ def build_in_blender():
         bpy.data.images.remove(ao_img)
         return cb.make_image_material(out_mat_name, final_img, metallic=0.0, roughness=roughness)
 
-    strata_baked_mat = bake_grid_preserve_uv(strata_src, "StrataAtlas_Baked", tex_size=1024, roughness=0.88, ao_strength=0.58)
+    strata_baked_mat = bake_grid_preserve_uv(strata_src, "StrataAtlas_Baked", tex_size=1024, roughness=0.88, ao_strength=0.24)
     bpy.data.objects.remove(strata_src, do_unlink=True)
     bpy.data.meshes.remove(me_s, do_unlink=True)
 

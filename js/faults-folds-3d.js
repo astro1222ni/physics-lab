@@ -255,6 +255,23 @@
       return r < 0 ? r + 1 : r;
     }
 
+    // 32-bit 整數微砂粒雜湊：無方向性、零週期、零三角函數相位折疊（徹底杜絕同心圓旋紋與摩爾波紋）
+    function fineSandGrain(ix, iy) {
+      let h = Math.imul(ix | 0, 374761393) + Math.imul(iy | 0, 668265263);
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296.0 - 0.5;
+    }
+
+    function applyMipmapAniso(tex, maxAniso) {
+      if (!tex) return tex;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      if (maxAniso > 0) tex.anisotropy = maxAniso;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
     /**
      * 寫實烘焙岩石表面貼圖合成器（同步輸出 BaseColor + BumpMap）：
      * pointFn(i, j, outInfo) 填入：
@@ -320,50 +337,33 @@
           const band = cc >= 0 && cc <= 15 ? cc : 0;
           const x0 = x0Arr[srcQ], y0 = y0Arr[srcQ], z0 = z0Arr[srcQ];
 
-          // 三維連續岩石座標映射至 Cycles 烘焙 16 帶圖集
-          let r = 180, g = 170, b = 150;
-          if (flatTop && band < 14 && B.state.mode === 'fault') {
-            // 斷層模式之水平層面（bedding surface）：取該層烘焙基底色搭配多尺度無方向性有機岩石斑駁與石英砂粒
-            const syMid = Math.min(sh - 1, Math.floor(band * bandH + bandH * 0.48));
-            // 以旋轉無理數角度之雙座標柔和取樣橫向礦物微色差，完全不跨越水平肋線，零條紋零格紋
-            const uA = posMod1((x0 * 0.832 + y0 * 0.555 + Math.sin(y0 * 0.0043) * 140.0) / 1350.0);
-            const uB = posMod1((-x0 * 0.555 + y0 * 0.832 + Math.cos(x0 * 0.0039) * 140.0) / 1490.0);
-            const idxA = (syMid * sw + Math.min(sw - 1, Math.floor(uA * sw))) * 4;
-            const idxB = (syMid * sw + Math.min(sw - 1, Math.floor(uB * sw))) * 4;
-            // 多頻有機風化斑駁 + 細緻礦物砂粒（隨上盤剛體平移一起移動）
-            const m1 = Math.sin(x0 * 0.0037 + Math.sin(y0 * 0.0041) * 1.9) * Math.cos(y0 * 0.0033 - Math.sin(x0 * 0.0029) * 1.7);
-            const m2 = Math.sin((x0 * 0.61 + y0 * 0.79) * 0.013 + Math.cos((x0 * 0.79 - y0 * 0.61) * 0.011) * 1.5);
-            const hsh = Math.sin(x0 * 0.173 + y0 * 0.293) * 43758.5453;
-            const sand = (hsh - Math.floor(hsh)) - 0.5;
-            const mod = 1.0 + m1 * 0.038 + m2 * 0.022 + sand * 0.055;
-            r = (sdata[idxA] + sdata[idxB]) * 0.5 * mod;
-            g = (sdata[idxA + 1] + sdata[idxB + 1]) * 0.5 * mod;
-            b = (sdata[idxA + 2] + sdata[idxB + 2]) * 0.5 * mod;
+          // 三維連續岩石座標映射至 Cycles 烘焙 16 帶乾淨沉積岩圖集
+          let uNorm = 0.5, tBand = 0.5, grainMul = 1.0;
+          if (flatTop && !slickOn) {
+            // 平頂層面與褶皺地質圖頂面：取該地層中央純淨細砂岩區並疊加低對比無方向性微砂粒，保持層界色帶清晰無波紋
+            uNorm = posMod1(x0 / 1200.0);
+            tBand = 0.22 + 0.56 * posMod1(y0 / 1200.0);
+            const gVal = fineSandGrain(Math.floor(x0 / 11.0), Math.floor(y0 / 11.0));
+            grainMul = 1.0 + gVal * 0.032;
           } else {
-            let uNorm = posMod1((x0 * 0.743 + y0 * 0.669) / 920.0);
-            let tBand = 0.5;
-            let surfMod = 1.0;
+            uNorm = posMod1((x0 * 0.743 + y0 * 0.669) / 1100.0);
             if (band < 14) {
               const rawT = (-z0 - band * K.H) / K.H;
               tBand = rawT < 0 ? 0 : rawT > 0.999 ? 0.999 : rawT;
-              if (flatTop) {
-                tBand = 0.08 + 0.84 * tBand;
-                const hsh = Math.sin(x0 * 0.061 + y0 * 0.097) * 43758.5453;
-                surfMod = 0.97 + 0.06 * (hsh - Math.floor(hsh));
-              }
             } else if (band === K.BASE) {
-              tBand = posMod1((-z0 - K.NL * K.H) / 520.0);
+              tBand = 0.18 + 0.64 * posMod1((-z0 - K.NL * K.H) / 600.0);
             } else {
-              // 火成岩脈（y0 ∈ [-40, 40]）：精確呈現兩側冷凝暗邊與中央結晶區
               const dt = (y0 + K.DIKE_W * 0.5) / K.DIKE_W;
-              tBand = dt < 0 ? 0 : dt > 0.999 ? 0.999 : dt;
-              uNorm = posMod1((x0 * 0.85 - z0 * 0.52) / 560.0);
+              tBand = 0.15 + 0.70 * (dt < 0 ? 0 : dt > 0.999 ? 0.999 : dt);
+              uNorm = posMod1((x0 * 0.85 - z0 * 0.52) / 720.0);
             }
-            const sx = Math.min(sw - 1, Math.floor(uNorm * sw));
-            const sy = Math.min(sh - 1, Math.floor(band * bandH + 2.0 + tBand * (bandH - 4.0)));
-            const sIdx = (sy * sw + sx) * 4;
-            r = sdata[sIdx] * surfMod; g = sdata[sIdx + 1] * surfMod; b = sdata[sIdx + 2] * surfMod;
+            const gSide = fineSandGrain(Math.floor((x0 + y0) / 13.0), Math.floor(z0 / 13.0));
+            grainMul = 1.0 + gSide * 0.028;
           }
+          const sx = Math.min(sw - 1, Math.floor(uNorm * sw));
+          const sy = Math.min(sh - 1, Math.floor(band * bandH + 2.0 + tBand * (bandH - 4.0)));
+          const sIdx = (sy * sw + sx) * 4;
+          let r = sdata[sIdx] * grainMul, g = sdata[sIdx + 1] * grainMul, b = sdata[sIdx + 2] * grainMul;
 
           // 深色模式下岩脈加亮對齊 #e11d48，一般地層柔和微壓避免刺眼
           if (D.dark) {
@@ -424,20 +424,21 @@
       const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       const mapTex = new THREE.CanvasTexture(cCol);
       mapTex.colorSpace = THREE.SRGBColorSpace;
-      mapTex.anisotropy = maxAniso;
+      applyMipmapAniso(mapTex, maxAniso);
       const bumpTex = new THREE.CanvasTexture(cBmp);
-      bumpTex.anisotropy = Math.min(4, maxAniso);
-      return { map: mapTex, bumpMap: bumpTex };
+      applyMipmapAniso(bumpTex, Math.min(4, maxAniso));
+      return { map: mapTex, bumpMap: bumpTex, flatTop: flatTop };
     }
 
     function rockMat(texOrPair, isSlickFault) {
       if (texOrPair && texOrPair.bumpMap) {
+        const flat = !!texOrPair.flatTop && !isSlickFault;
         return new THREE.MeshStandardMaterial({
           map: texOrPair.map,
           bumpMap: texOrPair.bumpMap,
-          bumpScale: isSlickFault ? 0.085 : 0.042,
-          roughness: isSlickFault ? 0.66 : 0.86,
-          metalness: isSlickFault ? 0.05 : 0.02,
+          bumpScale: isSlickFault ? 0.085 : (flat ? 0.012 : 0.034),
+          roughness: isSlickFault ? 0.66 : (flat ? 0.90 : 0.86),
+          metalness: isSlickFault ? 0.05 : 0.01,
           side: THREE.DoubleSide,
           polygonOffset: true,
           polygonOffsetFactor: 1,
@@ -1013,6 +1014,20 @@
         if (res.reason) wrap.dataset.glbReason = res.reason;
         return;
       }
+      const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      res.scene.traverse(function (node) {
+        if (!node || !node.isMesh || !node.material) return;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (let i = 0; i < mats.length; i++) {
+          const m = mats[i];
+          if (!m) continue;
+          applyMipmapAniso(m.map, maxAniso);
+          applyMipmapAniso(m.bumpMap, maxAniso);
+          applyMipmapAniso(m.normalMap, maxAniso);
+          applyMipmapAniso(m.roughnessMap, maxAniso);
+          applyMipmapAniso(m.aoMap, maxAniso);
+        }
+      });
       const parsed = parseBakedAssets(res.scene);
       if (!parsed) {
         glbFallback = true;
