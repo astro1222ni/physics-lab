@@ -1,0 +1,640 @@
+/* ==========================================================================
+   Astro Ni Lab 設計系統 v2 共用立體光學外殼（css/optical-v2.css）
+   Layer A（光學色彩與景深 Token）＋ Layer B（3D 玻璃板、5px 厚底立體按鈕、舞台極光）
+   涵蓋：學測題目頁（.exam-page）與大考題解大廳（.learn-lobby-page）
+   嚴守 exam-audit.cjs 全部幾何、黏底（overflow-x: clip）、沉浸與側板避讓契約
+   ========================================================================== */
+
+body.exam-page,
+body.learn-lobby-page {
+  --bg: #050a0e;
+  --surface: rgba(15, 27, 33, 0.88);
+  --surface-hi: rgba(24, 42, 50, 0.92);
+  --text: #f3fafa;
+  --muted: #b4cdd3;
+  --accent: #3fe3bc;
+  --accent-soft: rgba(63, 227, 188, 0.16);
+  --border: rgba(110, 215, 196, 0.22);
+  --chalk: #091a22;
+  --lesson-gold: #ffe082;
+  --star: #f6c44f;
+  --probe: #34d399;
+  --ov2-glass: linear-gradient(150deg, rgba(24, 42, 50, 0.84) 0%, rgba(10, 18, 23, 0.93) 60%, rgba(15, 27, 34, 0.89) 100%);
+  --ov2-glass-gold: linear-gradient(150deg, rgba(46, 37, 20, 0.84) 0%, rgba(15, 14, 11, 0.93) 60%, rgba(28, 22, 12, 0.89) 100%);
+  --ov2-slab-shadow: 0 24px 54px -16px rgba(0, 0, 0, 0.78), 0 8px 20px -6px rgba(0, 0, 0, 0.52), inset 0 1.5px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.62);
+  --ov2-chip-bg: linear-gradient(180deg, rgba(34, 52, 60, 0.92), rgba(15, 25, 30, 0.96));
+  --ov2-chip-rim: #060c0f;
+  --ov2-bevel: rgba(255, 255, 255, 0.28);
+  --ov2-choice-bg: linear-gradient(160deg, rgba(24, 40, 48, 0.78), rgba(12, 21, 26, 0.90));
+  background-color: var(--bg);
+  color: var(--text);
+  overflow-x: clip;
+}
+
+html[data-theme="light"] body.exam-page,
+html[data-theme="light"] body.learn-lobby-page {
+  --bg: #edf3f2;
+  --surface: rgba(255, 255, 255, 0.94);
+  --surface-hi: #ffffff;
+  --text: #0f2228;
+  --muted: #355057;
+  --accent: #0d856a;
+  --accent-soft: rgba(13, 133, 106, 0.13);
+  --border: rgba(15, 65, 72, 0.17);
+  --chalk: #0e242c;
+  --lesson-gold: #ffd970;
+  --star: #c9820a;
+  --probe: #0d856a;
+  --ov2-glass: linear-gradient(150deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 247, 245, 0.90) 60%, rgba(255, 255, 255, 0.98) 100%);
+  --ov2-glass-gold: linear-gradient(150deg, rgba(255, 251, 240, 0.97) 0%, rgba(250, 241, 216, 0.91) 60%, rgba(255, 253, 246, 0.98) 100%);
+  --ov2-slab-shadow: 0 20px 46px -16px rgba(12, 42, 46, 0.18), 0 6px 16px -6px rgba(12, 42, 46, 0.10), inset 0 2px 0 #ffffff, inset 0 -1.5px 0 rgba(14, 52, 58, 0.08);
+  --ov2-chip-bg: linear-gradient(180deg, #ffffff, #e4eeec);
+  --ov2-chip-rim: #b7cbc7;
+  --ov2-bevel: rgba(255, 255, 255, 0.95);
+  --ov2-choice-bg: linear-gradient(180deg, #ffffff, #f2f7f6);
+}
+
+/* --- 無 DOM 侵入之全域極光與 Keynote 舞台體積聚光頂光 --- */
+body.exam-page::before,
+body.learn-lobby-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(560px circle at 8% -6%, rgba(45, 212, 191, 0.18), transparent 68%),
+    radial-gradient(620px circle at 94% 12%, rgba(246, 196, 79, 0.14), transparent 70%),
+    radial-gradient(520px circle at 48% 104%, rgba(56, 189, 248, 0.12), transparent 68%);
+}
+html[data-theme="light"] body.exam-page::before,
+html[data-theme="light"] body.learn-lobby-page::before {
+  opacity: 0.65;
+}
+
+body.exam-page::after,
+body.learn-lobby-page::after {
+  content: "";
+  position: fixed;
+  top: -16vh;
+  left: 50%;
+  width: 116vw;
+  height: 64vh;
+  z-index: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  background: conic-gradient(from 156deg at 50% 0%, transparent 0deg, rgba(63, 227, 188, 0.11) 15deg, rgba(255, 255, 255, 0.07) 25deg, rgba(246, 196, 79, 0.10) 37deg, transparent 54deg);
+  filter: blur(28px);
+  animation: ov2BeamSway 12s ease-in-out infinite alternate;
+}
+html[data-theme="light"] body.exam-page::after,
+html[data-theme="light"] body.learn-lobby-page::after { opacity: 0.40; }
+
+@keyframes ov2BeamSway {
+  0% { transform: translateX(-53%) rotate(-2.5deg); opacity: 0.72; }
+  100% { transform: translateX(-47%) rotate(2.5deg); opacity: 1; }
+}
+
+#ov2-star-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.exam-page #learn-unit,
+.learn-lobby-page > .wrap {
+  position: relative;
+  z-index: 1;
+}
+
+/* --- 首次進站歡迎遮罩不擋學測題目與詳解（學測串第 5 條硬規範） --- */
+body.exam-page .lab-welcome,
+body.learn-lobby-page .lab-welcome {
+  display: none !important;
+}
+
+/* ==========================================================================
+   1. 頂部光學導覽艙、金屬拉絲 Ni 獎章與 3D 玻璃工具鍵
+   ========================================================================== */
+.exam-page .learn-mast {
+  position: relative;
+}
+.exam-page .learn-brand {
+  color: var(--text);
+  font-weight: 800;
+  transition: color 0.18s ease;
+}
+.exam-page .learn-brand:hover { color: var(--accent); }
+.exam-page .learn-brand b {
+  position: relative;
+  overflow: hidden;
+  border-radius: 11px;
+  color: #ffffff;
+  background: linear-gradient(145deg, #2d555b 0%, #102025 50%, #224449 100%);
+  box-shadow: 0 3.5px 0 #071114, 0 10px 20px rgba(0, 0, 0, 0.50), inset 0 1.5px 0 rgba(255, 255, 255, 0.48), 0 0 16px rgba(63, 227, 188, 0.24);
+}
+.exam-page .learn-brand b::after {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.42) 50%, transparent 60%);
+  transform: translateX(-120%);
+  animation: ov2MedalSheen 5.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes ov2MedalSheen {
+  0%, 64% { transform: translateX(-120%); }
+  85%, 100% { transform: translateX(120%); }
+}
+.exam-page .course-name {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* 頂列控制鍵（上課模式、沉浸、聲音語速、語言、登入、齒輪）立體玻璃化 */
+.exam-page #class-mode,
+.exam-page .mast-btn,
+.exam-page .lab-account,
+.exam-page .lab-gear,
+.learn-lobby-page .lab-account,
+.learn-lobby-page .lab-gear {
+  border: 1px solid rgba(130, 220, 205, 0.22) !important;
+  border-radius: 12px !important;
+  color: var(--text) !important;
+  background: var(--ov2-chip-bg) !important;
+  box-shadow: 0 3.5px 0 var(--ov2-chip-rim), 0 8px 18px rgba(0, 0, 0, 0.30), inset 0 1.5px 0 var(--ov2-bevel) !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+html[data-theme="light"] .exam-page #class-mode,
+html[data-theme="light"] .exam-page .mast-btn,
+html[data-theme="light"] .exam-page .lab-account,
+html[data-theme="light"] .exam-page .lab-gear,
+html[data-theme="light"] .learn-lobby-page .lab-account,
+html[data-theme="light"] .learn-lobby-page .lab-gear {
+  border-color: rgba(15, 65, 72, 0.16) !important;
+  box-shadow: 0 3px 0 var(--ov2-chip-rim), 0 6px 14px rgba(12, 42, 46, 0.10), inset 0 1.5px 0 #ffffff !important;
+}
+.exam-page #mast-voice {
+  border-color: rgba(63, 227, 188, 0.52) !important;
+}
+.exam-page #class-mode[aria-pressed="true"],
+.exam-page .mast-btn[aria-pressed="true"],
+.exam-page .mast-btn[aria-expanded="true"] {
+  color: #03221b !important;
+  border-color: transparent !important;
+  background: linear-gradient(180deg, #5ef2cd 0%, #20bf9a 60%, #129173 100%) !important;
+  box-shadow: 0 3.5px 0 #084537, 0 10px 22px rgba(63, 227, 188, 0.38), inset 0 1.5px 0 rgba(255, 255, 255, 0.72) !important;
+}
+.exam-page #class-mode[aria-pressed="true"] *,
+.exam-page .mast-btn[aria-pressed="true"] * {
+  color: #03221b !important;
+}
+
+.exam-page .learn-crumbs,
+.learn-lobby-page .crumbs {
+  color: var(--muted);
+  font-size: calc(13.5px * var(--fs, 1));
+  font-weight: 600;
+}
+.exam-page .learn-crumbs a,
+.learn-lobby-page .crumbs a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+/* --- 題號滑軌（#exam-nav）：微浮雕膠囊 ＋ 當前題號翡翠 3D 寶石鍵 --- */
+.exam-page #exam-nav {
+  border-bottom: 1px solid rgba(120, 210, 195, 0.16);
+  padding-bottom: 6px;
+}
+.exam-page #exam-nav a {
+  border-radius: 11px;
+  color: var(--muted);
+  font-size: calc(15px * var(--fs, 1));
+  font-weight: 800;
+  background: rgba(20, 34, 41, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  transition: transform 0.16s ease, background 0.18s ease, color 0.18s ease;
+}
+html[data-theme="light"] .exam-page #exam-nav a {
+  background: rgba(255, 255, 255, 0.76);
+  border-color: rgba(15, 60, 66, 0.12);
+}
+.exam-page #exam-nav a:hover {
+  color: var(--text);
+  background: rgba(36, 60, 70, 0.82);
+}
+html[data-theme="light"] .exam-page #exam-nav a:hover {
+  background: #ffffff;
+}
+.exam-page #exam-nav a[aria-current="page"] {
+  color: #03221b;
+  border-color: transparent;
+  background: linear-gradient(180deg, #62f4cf 0%, #22c29d 58%, #129173 100%);
+  box-shadow: 0 3.5px 0 #084537, 0 8px 20px rgba(63, 227, 188, 0.42), inset 0 1.5px 0 rgba(255, 255, 255, 0.78);
+}
+
+/* ==========================================================================
+   2. 3D 斜切折光玻璃試卷卡（.exam-paper）與發光寶石題型配分標籤
+   ========================================================================== */
+.exam-page .exam-paper,
+.exam-page .exam-block {
+  position: relative;
+  border-radius: 20px;
+  border: 1px solid rgba(110, 220, 198, 0.26);
+  background: var(--ov2-glass);
+  box-shadow: var(--ov2-slab-shadow);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+}
+html[data-theme="light"] .exam-page .exam-paper,
+html[data-theme="light"] .exam-page .exam-block {
+  border-color: rgba(15, 75, 82, 0.16);
+}
+
+.exam-page .exam-heading,
+.exam-page .exam-tools {
+  border-bottom: 1px solid rgba(120, 210, 195, 0.16);
+}
+.exam-page #kind {
+  color: var(--accent);
+  font-size: calc(14px * var(--fs, 1));
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.exam-page .exam-heading h1 {
+  color: var(--text);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+/* 發光立體寶石題型膠囊（單選冰晶藍、多選琥珀橘、非選星雲紫） */
+.exam-page #point-label {
+  --qt: #5cc4ff;
+  border: 1.5px solid color-mix(in srgb, var(--qt) 75%, #ffffff 25%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--qt) 26%, rgba(12, 24, 32, 0.85)), color-mix(in srgb, var(--qt) 14%, rgba(8, 16, 22, 0.92)));
+  color: color-mix(in srgb, var(--qt) 85%, #ffffff 15%);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), 0 6px 18px color-mix(in srgb, var(--qt) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+.exam-page #point-label[data-type="multi"] { --qt: #ffb057; }
+.exam-page #point-label[data-type="open"] { --qt: #cfa5ff; }
+html[data-theme="light"] .exam-page #point-label {
+  --qt: #1570b8;
+  background: linear-gradient(180deg, #ffffff, color-mix(in srgb, var(--qt) 14%, #ffffff));
+  color: var(--qt);
+  border-color: color-mix(in srgb, var(--qt) 65%, transparent);
+  box-shadow: 0 2.5px 0 color-mix(in srgb, var(--qt) 25%, #cbd5e1), 0 6px 14px color-mix(in srgb, var(--qt) 16%, transparent), inset 0 1px 0 #ffffff;
+}
+html[data-theme="light"] .exam-page #point-label[data-type="multi"] { --qt: #c24e0a; }
+html[data-theme="light"] .exam-page #point-label[data-type="open"] { --qt: #6f38b8; }
+
+/* 分享這一題按鈕立體玻璃化 */
+.exam-page .exam-tools .lab-tool {
+  border-radius: 999px !important;
+  border: 1px solid rgba(130, 220, 205, 0.24) !important;
+  color: var(--text) !important;
+  background: var(--ov2-chip-bg) !important;
+  box-shadow: 0 3px 0 var(--ov2-chip-rim), 0 8px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0 var(--ov2-bevel) !important;
+  font-weight: 700 !important;
+}
+
+/* --- 題幹、試卷圖與題組摺疊區 --- */
+.exam-page .exam-source p {
+  color: var(--text);
+  font-weight: 500;
+}
+.exam-page #passage {
+  background: rgba(8, 17, 22, 0.66);
+  border: 1px solid rgba(63, 227, 188, 0.22);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+html[data-theme="light"] .exam-page #passage {
+  background: rgba(235, 244, 242, 0.78);
+  border-color: rgba(13, 133, 106, 0.22);
+}
+.exam-page .exam-canvas {
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(120, 225, 210, 0.20);
+}
+.exam-page figure figcaption {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   3. 立體光學選項卡（.exam-choice）與 4.5px 厚底 3D 行動主按鈕
+   ========================================================================== */
+.exam-page .response-column {
+  border-color: rgba(120, 210, 195, 0.16);
+}
+.exam-page #exam-answer legend {
+  color: var(--text);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.exam-page .exam-choice {
+  border-radius: 12px;
+  border: 1px solid rgba(140, 210, 200, 0.20);
+  background: var(--ov2-choice-bg);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 3px 0 rgba(3, 8, 11, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+html[data-theme="light"] .exam-page .exam-choice {
+  border-color: rgba(15, 65, 72, 0.16);
+  box-shadow: 0 2.5px 0 rgba(15, 55, 62, 0.10), inset 0 1px 0 #ffffff;
+}
+.exam-page .exam-choice:hover {
+  border-color: rgba(63, 227, 188, 0.52);
+}
+.exam-page .exam-choice:has(:checked) {
+  border-color: var(--accent);
+  background: linear-gradient(160deg, rgba(22, 68, 60, 0.78), rgba(11, 36, 33, 0.90));
+  box-shadow: 0 3px 0 #07382e, 0 0 20px rgba(63, 227, 188, 0.24), inset 0 1px 0 rgba(130, 255, 228, 0.42);
+}
+html[data-theme="light"] .exam-page .exam-choice:has(:checked) {
+  background: linear-gradient(180deg, #e6f9f4, #d2f3ea);
+  box-shadow: 0 2.5px 0 #8ad6c2, 0 6px 16px rgba(13, 133, 106, 0.16), inset 0 1px 0 #ffffff;
+}
+.exam-page .exam-choice b {
+  color: var(--accent);
+  font-weight: 900;
+}
+.exam-page .choice-art {
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+
+/* 填充題凹槽輸入艙 */
+.exam-page .numeric-field input,
+.exam-page .numeric-field select,
+.exam-page #sentence {
+  border-radius: 10px;
+  border: 1px solid rgba(130, 215, 200, 0.28);
+  background: rgba(6, 13, 17, 0.82);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.52), 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+html[data-theme="light"] .exam-page .numeric-field input,
+html[data-theme="light"] .exam-page .numeric-field select {
+  background: #ffffff;
+  border-color: rgba(15, 65, 72, 0.24);
+  box-shadow: inset 0 2px 4px rgba(15, 50, 56, 0.08);
+}
+
+/* 「送出作答」：4.5px 厚底翡翠綠 3D 發光主按鈕 */
+.exam-page #send-answer {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 22px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #03221b;
+  background: linear-gradient(180deg, #62f4cf 0%, #22c29d 58%, #129173 100%);
+  box-shadow: 0 4.5px 0 #084537, 0 12px 26px rgba(63, 227, 188, 0.38), inset 0 1.5px 0 rgba(255, 255, 255, 0.76);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+.exam-page #send-answer:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6.5px 0 #084537, 0 18px 34px rgba(63, 227, 188, 0.50), inset 0 2px 0 rgba(255, 255, 255, 0.86);
+}
+.exam-page #send-answer:active:not(:disabled) {
+  transform: translateY(2.5px);
+  box-shadow: 0 1.5px 0 #084537, 0 4px 10px rgba(63, 227, 188, 0.30);
+}
+
+/* 「看解答（#explain）」：4.5px 厚底琥珀金 3D 發光主按鈕（短片導流段重點入口！） */
+.exam-page #explain {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 22px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #261600;
+  background: linear-gradient(180deg, #ffe388 0%, #f1b636 58%, #cf8b12 100%);
+  box-shadow: 0 4.5px 0 #6b4502, 0 12px 28px rgba(246, 196, 79, 0.40), inset 0 1.5px 0 rgba(255, 255, 255, 0.80);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+}
+.exam-page #explain:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6.5px 0 #6b4502, 0 18px 34px rgba(246, 196, 79, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.90);
+}
+.exam-page #explain:active {
+  transform: translateY(2.5px);
+  box-shadow: 0 1.5px 0 #6b4502, 0 4px 10px rgba(246, 196, 79, 0.30);
+}
+
+.exam-page #result {
+  border-radius: 12px;
+  border-left: 4px solid var(--accent);
+  background: rgba(16, 44, 42, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+html[data-theme="light"] .exam-page #result {
+  background: rgba(226, 247, 240, 0.88);
+}
+
+/* ==========================================================================
+   4. 逐句解題動態光學舞台（#explanation -> #workpad，432×768 直式錄影主角！）
+      嚴守 sticky bottom:0 與桌機寬屏 boardGap <= 16px 契約
+   ========================================================================== */
+@media (max-width: 1023px), (max-height: 600px) {
+  html:not(.learn-immersive) body.exam-page #workpad {
+    border-radius: 20px;
+    border: 1.5px solid rgba(246, 196, 79, 0.36);
+    background: linear-gradient(165deg, rgba(16, 30, 38, 0.96), rgba(7, 15, 20, 0.98));
+    box-shadow: 0 28px 64px -14px rgba(0, 0, 0, 0.84), 0 0 48px -14px rgba(63, 227, 188, 0.32), inset 0 1.5px 0 rgba(255, 255, 255, 0.22);
+  }
+}
+
+html body.exam-page #workpad > .page-heading {
+  background: linear-gradient(180deg, #182b34, #0d1920);
+  color: #f3fafa;
+  border-color: rgba(110, 215, 196, 0.28);
+}
+.exam-page #workpad #page-title {
+  color: #ffe082;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+.exam-page #workpad #sentence {
+  background: rgba(5, 12, 16, 0.90);
+  color: #f3fafa;
+  border-color: rgba(120, 220, 202, 0.34);
+}
+.exam-page #workpad #folio {
+  color: #62f4cf;
+  font-weight: 800;
+  opacity: 1;
+}
+
+.exam-page #scene {
+  box-shadow: inset 0 0 0 1px rgba(120, 225, 210, 0.18);
+}
+.exam-page .board-panel {
+  background: linear-gradient(180deg, #0b1f28, #08171e);
+  color: #f4f8f0;
+  border-top: 1px solid rgba(120, 225, 210, 0.20);
+}
+.exam-page .caption-card {
+  background: linear-gradient(90deg, rgba(22, 42, 50, 0.98), rgba(11, 24, 31, 0.98));
+  color: #f7faf8;
+  border-left: 5px solid #f6c44f;
+  box-shadow: inset 4px 0 16px -6px rgba(246, 196, 79, 0.45);
+}
+.exam-page #caption strong {
+  color: #ffe082;
+  text-shadow: 0 0 14px rgba(246, 196, 79, 0.32);
+}
+
+/* 黏底播放控制艙（.transport）與 3D 播放按鈕群 */
+html:not(.learn-immersive) body.exam-page #workpad > .transport,
+html.learn-immersive body.exam-page #workpad > .transport {
+  background: linear-gradient(180deg, rgba(16, 29, 36, 0.97), rgba(9, 17, 22, 0.99));
+  border-top: 1px solid rgba(120, 215, 198, 0.22);
+  color: #eef8f8;
+}
+.exam-page .transport .seek output {
+  color: #b8d4da;
+  font-weight: 700;
+}
+.exam-page .transport .seek input[type="range"] {
+  accent-color: #3fe3bc;
+}
+.exam-page .transport-buttons button,
+.exam-page .transport-buttons button#sound {
+  border-radius: 11px;
+  border: 1px solid rgba(140, 215, 205, 0.24);
+  color: #eef8f8;
+  background: linear-gradient(180deg, rgba(36, 56, 65, 0.94), rgba(16, 27, 33, 0.98));
+  box-shadow: 0 3px 0 #060d10, 0 6px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.exam-page .transport-buttons button#play {
+  border: 0;
+  color: #241400;
+  font-weight: 900;
+  background: linear-gradient(180deg, #ffe388 0%, #f1b636 58%, #cf8b12 100%);
+  box-shadow: 0 3.5px 0 #6b4502, 0 8px 20px rgba(246, 196, 79, 0.42), inset 0 1.5px 0 rgba(255, 255, 255, 0.80);
+}
+.exam-page .transport-buttons button#sound.on,
+.exam-page .transport-buttons button#immersive[aria-pressed="true"] {
+  color: #62f4cf;
+  border-color: rgba(63, 227, 188, 0.58);
+  background: linear-gradient(180deg, rgba(20, 62, 56, 0.92), rgba(10, 34, 31, 0.96));
+  box-shadow: 0 3px 0 #052620, 0 0 16px rgba(63, 227, 188, 0.26), inset 0 1px 0 rgba(130, 255, 228, 0.35);
+}
+.exam-page .transport .auto-next {
+  color: #cde2e6;
+}
+
+/* ==========================================================================
+   5. 全國資料光條、能動手的圖、去 Lab 試膠囊與側板（#edge / #study-side）
+   ========================================================================== */
+.exam-page .stat-track {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+html[data-theme="light"] .exam-page .stat-track { background: rgba(15, 50, 56, 0.12); }
+.exam-page .stat-row.correct i {
+  background: linear-gradient(90deg, #22c29d, #62f4cf);
+  box-shadow: 0 0 10px rgba(63, 227, 188, 0.45);
+}
+.exam-page .stat-row.mistake i {
+  background: linear-gradient(90deg, #dc5b4e, #ff8f7d);
+}
+
+.exam-page #lab-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0 18px;
+  border-radius: 999px;
+  color: var(--accent);
+  background: rgba(63, 227, 188, 0.12);
+  border: 1px solid rgba(63, 227, 188, 0.36);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  font-weight: 800;
+}
+.exam-page #lab-link:hover {
+  background: var(--accent);
+  color: #03221b;
+}
+
+/* 側標籤 #edge：保持零寬度動畫延遲，確保捲動變細把手瞬間生效 */
+.exam-page #edge {
+  background: linear-gradient(180deg, #1b3c3f, #0d2024);
+  color: #ffe294;
+  border-color: #f0b636;
+  box-shadow: -4px 8px 22px rgba(0, 0, 0, 0.55);
+}
+.exam-page #study-side {
+  background: var(--ov2-glass);
+  border: 1px solid rgba(110, 220, 198, 0.28);
+  box-shadow: -16px 24px 60px rgba(0, 0, 0, 0.72), inset 0 1.5px 0 rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+/* ==========================================================================
+   6. 大考題解大廳（learn.html / .learn-lobby-page）立體光學升級
+   ========================================================================== */
+.learn-lobby-page .lobby-door {
+  border: 1px solid rgba(246, 196, 79, 0.36);
+  border-left: 6px solid #f6c44f;
+  border-radius: 24px;
+  background: var(--ov2-glass-gold);
+  box-shadow: var(--ov2-slab-shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.learn-lobby-page .lobby-door:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 30px 64px -14px rgba(0, 0, 0, 0.80), 0 0 38px -8px rgba(246, 196, 79, 0.30);
+}
+.learn-lobby-page .door-tile.exam {
+  background: linear-gradient(145deg, #f0b636, #9e6206);
+  color: #211200;
+  box-shadow: 0 6px 0 #593500, 0 14px 26px rgba(246, 196, 79, 0.35), inset 0 1.5px 0 rgba(255, 255, 255, 0.72);
+}
+.learn-lobby-page .study-link {
+  border-radius: 16px;
+  border: 1px solid rgba(110, 215, 196, 0.22);
+  background: var(--ov2-glass);
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.learn-lobby-page .study-link:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 18px 36px -10px rgba(0, 0, 0, 0.68), 0 0 24px -6px rgba(63, 227, 188, 0.28);
+}
+.learn-lobby-page #exam-years button[aria-selected="true"] {
+  color: #261600;
+  border-color: transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe388 0%, #f1b636 58%, #cf8b12 100%);
+  box-shadow: 0 3.5px 0 #6b4502, 0 8px 20px rgba(246, 196, 79, 0.36), inset 0 1.5px 0 rgba(255, 255, 255, 0.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.exam-page::after,
+  body.learn-lobby-page::after,
+  .exam-page .learn-brand b::after {
+    animation: none !important;
+  }
+}

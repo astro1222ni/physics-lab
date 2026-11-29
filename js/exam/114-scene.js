@@ -9,7 +9,7 @@ window.ExamScene=(()=>{
     function render(){
       const rect=canvas.getBoundingClientRect();
       if(!rect.width||!rect.height)return;
-      const dpr=Math.min(devicePixelRatio||1,2);
+      const dpr=Math.min(devicePixelRatio||1,3);
       const w=Math.round(rect.width*dpr), h=Math.round(rect.height*dpr);
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
       const g=canvas.getContext('2d');
