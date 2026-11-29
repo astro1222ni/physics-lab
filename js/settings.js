@@ -82,7 +82,15 @@
   const st = load();
   // 可分享的語言網址：?lang=en、?lang=zh-Hans、?lang=zh-Hant（國外老師、搜尋引擎直接看到 English 版）
   let hadStored = false;
-  try { hadStored = !!localStorage.getItem(KEY); } catch (e) { /* 忽略 */ }
+  let hasStoredTheme = false;
+  try {
+    const rawStr = localStorage.getItem(KEY);
+    hadStored = !!rawStr;
+    if (rawStr) {
+      const rawObj = JSON.parse(rawStr) || {};
+      hasStoredTheme = rawObj.theme === 'light' || rawObj.theme === 'dark' || rawObj.theme === 'auto';
+    }
+  } catch (e) { /* 忽略 */ }
   const savedLang = st.lang;
   const urlLang = (function () {
     let v = null;
@@ -114,9 +122,31 @@
   }
   window.LabSyncColorScheme = syncColorScheme;
   function applyTheme() {
-    if (st.theme === 'auto') html.removeAttribute('data-theme');
-    else html.setAttribute('data-theme', st.theme);
+    if (html.hasAttribute('data-default-dark')) {
+      if (!hasStoredTheme && st.theme === 'auto') {
+        html.setAttribute('data-theme', 'dark');
+      } else if (st.theme === 'auto') {
+        const sysLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+        html.setAttribute('data-theme', sysLight ? 'light' : 'dark');
+      } else {
+        html.setAttribute('data-theme', st.theme);
+      }
+    } else {
+      if (st.theme === 'auto') html.removeAttribute('data-theme');
+      else html.setAttribute('data-theme', st.theme);
+    }
     syncColorScheme();
+  }
+  if (window.matchMedia) {
+    const schemeMq = window.matchMedia('(prefers-color-scheme: light)');
+    const onScheme = function () {
+      if (st.theme === 'auto' && html.hasAttribute('data-default-dark')) {
+        applyTheme();
+        window.dispatchEvent(new Event('lab:themechange'));
+      }
+    };
+    if (schemeMq.addEventListener) schemeMq.addEventListener('change', onScheme);
+    else if (schemeMq.addListener) schemeMq.addListener(onScheme);
   }
   function applyFont() { html.style.setProperty('--fs', String(st.fs)); }
   applyTheme();
@@ -133,6 +163,7 @@
   }
   function setSetting(name, value) {
     st[name] = value;
+    if (name === 'theme') hasStoredTheme = true;
     save();
     document.querySelectorAll('[data-set="' + name + '"]').forEach(function (x) {
       x.setAttribute('aria-pressed', String(x.getAttribute('data-val') === String(value)));
@@ -397,7 +428,7 @@
         const name = b.getAttribute('data-set');
         const raw = b.getAttribute('data-val');
         const val = (name === 'fs' || name === 'volume') ? parseFloat(raw) : name === 'sound' ? raw === 'true' : raw;
-        if (st[name] === val) return;
+        if (st[name] === val && (name !== 'theme' || hasStoredTheme)) return;
         setSetting(name, val);
       } else if (e.target.closest('.lab-set-reset')) {
         Object.assign(st, DEFAULTS);
@@ -547,8 +578,8 @@
         '--sb-dark-bg': tex([[0, '#07121c'], [0.5, '#05090e'], [1, '#04070b']], null, 'rgba(45,212,191,0.14)'),
         '--sb-dark-card': tex([[0, '#162430'], [0.58, '#0b131a'], [1, '#101c26']], 'rgba(255,255,255,0.22)', 'rgba(63,227,188,0.12)'),
         '--sb-dark-card-gold': tex([[0, '#2e2412'], [0.58, '#120f0a'], [1, '#20180c']], 'rgba(255,232,175,0.26)', 'rgba(246,196,79,0.14)'),
-        '--sb-btn-emerald': tex([[0, '#18b28e'], [0.56, '#0d7f65'], [1, '#085c49']], 'rgba(190,255,240,0.55)', null),
-        '--sb-btn-gold': tex([[0, '#d88d14'], [0.56, '#a46406'], [1, '#784702']], 'rgba(255,242,195,0.62)', null),
+        '--sb-btn-emerald': tex([[0, '#149e7e'], [0.56, '#0b745c'], [1, '#075241']], 'rgba(190,255,240,0.50)', null),
+        '--sb-btn-gold': tex([[0, '#b36808'], [0.56, '#864c04'], [1, '#613602']], 'rgba(255,242,195,0.54)', null),
         '--sb-dark-chip': tex([[0, '#153847'], [0.55, '#0e2834'], [1, '#0a1e28']], 'rgba(170,245,235,0.34)', 'rgba(63,227,188,0.16)')
       };
       Object.keys(vars).forEach(function (k) { root.style.setProperty(k, vars[k]); });

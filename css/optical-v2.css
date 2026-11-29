@@ -885,6 +885,23 @@ body.learn-lobby-page :is(button, a, summary, select, input):focus-visible {
   border: 1px solid rgba(255, 224, 130, 0.58);
   box-shadow: 0 6px 0 #422600, 0 14px 26px rgba(246, 196, 79, 0.35), inset 0 1.5px 0 rgba(255, 240, 190, 0.72);
 }
+.learn-lobby-page .door-new b {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: calc(13px * var(--fs, 1));
+  font-weight: 800;
+  color: #ffffff !important;
+  background-color: #784502 !important;
+  background-image: linear-gradient(180deg, #8e5203 0%, #683b01 100%) !important;
+  border: 1px solid rgba(255, 224, 140, 0.55);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.42);
+}
+html[data-samsung-browser="1"] .learn-lobby-page .door-new b {
+  background-color: transparent !important;
+  background-image: var(--sb-btn-gold) !important;
+  background-size: 100% 100% !important;
+  color: #ffffff !important;
+}
 .learn-lobby-page .study-link {
   border-radius: 16px;
   border: 1px solid rgba(110, 215, 196, 0.22);

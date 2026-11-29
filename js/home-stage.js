@@ -8,6 +8,7 @@
 
   var reducedMq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var isReduced = !!reducedMq.matches;
+  var pagePaused = false;
 
   function langMode() {
     var l = root.lang || 'zh-Hant';
@@ -133,6 +134,7 @@
   var sl1 = document.getElementById('sl1');
   var sl2 = document.getElementById('sl2');
   var autoBtn = document.getElementById('auto-show-btn');
+  var pauseBtn = document.getElementById('home-pause-btn');
   var switchBtn = document.getElementById('sim-switch-btn');
   var fullBtn = document.getElementById('sim-full-btn');
   var openLink = document.getElementById('sim-open-link');
@@ -174,11 +176,22 @@
   function syncAutoBtnText() {
     if (!autoBtn) return;
     autoBtn.setAttribute('aria-pressed', autoShow ? 'true' : 'false');
+    body.classList.toggle('home-auto-off', !autoShow);
     if (autoShow) {
       autoBtn.textContent = tr('✨ 自動演繹：開', '✨ 自动演绎：开', '✨ Auto: ON');
     } else {
       autoBtn.textContent = tr('✨ 自動演繹：關（手動中）', '✨ 自动演绎：关（手动）', '✨ Auto: Manual');
     }
+  }
+  function syncPauseBtnText() {
+    if (!pauseBtn) return;
+    pauseBtn.setAttribute('aria-pressed', pagePaused ? 'true' : 'false');
+    pauseBtn.textContent = pagePaused
+      ? tr('▶ 恢復動畫', '▶ 恢复动画', '▶ Resume')
+      : tr('⏸ 暫停全頁', '⏸ 暂停全页', '⏸ Pause');
+    pauseBtn.setAttribute('aria-label', pagePaused
+      ? tr('恢復全頁背景與模擬動畫', '恢复全页背景与模拟动画', 'Resume all page animations')
+      : tr('暫停全頁背景與模擬動畫', '暂停全页背景与模拟动画', 'Pause all page animations'));
   }
 
   function updateSliders() {
@@ -256,6 +269,7 @@
       }
     }
     syncAutoBtnText();
+    syncPauseBtnText();
     updateSliders();
   }
 
@@ -288,20 +302,45 @@
   if (autoBtn) {
     autoBtn.addEventListener('click', function () {
       autoShow = !autoShow;
+      if (autoShow && pagePaused) {
+        pagePaused = false;
+        body.classList.remove('home-paused');
+        syncPauseBtnText();
+      }
       syncAutoBtnText();
-      ensureLoop();
+      if (!autoShow) {
+        exposure = photonPts.length;
+        stopLoop();
+        drawOnce();
+      } else {
+        ensureLoop();
+      }
+    });
+  }
+  if (pauseBtn) {
+    pauseBtn.addEventListener('click', function () {
+      pagePaused = !pagePaused;
+      body.classList.toggle('home-paused', pagePaused);
+      syncPauseBtnText();
+      if (pagePaused) {
+        stopLoop();
+        drawOnce();
+      } else {
+        ensureLoop();
+      }
     });
   }
   if (switchBtn) {
     switchBtn.addEventListener('click', function () {
       setSim(simMode === 'slit' ? 'kepler' : 'slit');
+      ensureLoop();
     });
   }
   if (sl1 && sl2) {
     sl1.addEventListener('pointerdown', stopAutoOnUser);
     sl2.addEventListener('pointerdown', stopAutoOnUser);
-    sl1.addEventListener('input', function () { stopAutoOnUser(); updateSliders(); if (!rafRunning) drawOnce(); });
-    sl2.addEventListener('input', function () { stopAutoOnUser(); updateSliders(); if (!rafRunning) drawOnce(); });
+    sl1.addEventListener('input', function () { stopAutoOnUser(); updateSliders(); if (!rafRunning) drawOnce(); ensureLoop(); });
+    sl2.addEventListener('input', function () { stopAutoOnUser(); updateSliders(); if (!rafRunning) drawOnce(); ensureLoop(); });
   }
 
   // 畫布直接拖曳互動（左右調主參數、上下調副參數，手感極度靈動！）
@@ -316,6 +355,7 @@
       sl2.value = String(Math.round(Number(sl2.min) + uy * (Number(sl2.max) - Number(sl2.min))));
       updateSliders();
       if (!rafRunning) drawOnce();
+      ensureLoop();
     };
     simC.addEventListener('pointerdown', function (e) {
       draggingCanvas = true;
@@ -505,7 +545,7 @@
       if (!autoShow && lastSlit !== slitKey) exposure = 0;
       lastSlit = slitKey;
       if (advance) exposure += dt * 24;
-      var photonCount = isReduced ? 48 : Math.min(photonPts.length, 1 + Math.floor(exposure));
+      var photonCount = (isReduced || pagePaused) ? photonPts.length : Math.min(photonPts.length, 1 + Math.floor(exposure));
       simX.save();
       simX.beginPath();
       simX.rect(scrX - 6, 16, 14, sh - 32);
@@ -610,21 +650,30 @@
   var rafId = 0;
   var rafRunning = false;
 
+  function shouldAnimate() {
+    return !pagePaused && !isReduced && (autoShow || (simMode === 'slit' && inView && exposure < photonPts.length - 1));
+  }
+
   function tick(now) {
-    if (!heroVisible || document.visibilityState !== 'visible' || isReduced) {
+    if (!heroVisible || document.visibilityState !== 'visible' || !shouldAnimate()) {
       rafRunning = false;
       rafId = 0;
       return;
     }
-    drawBgLayer();
+    if (autoShow) drawBgLayer();
     if (inView) drawSimLayer(true, lastTick ? Math.min((now - lastTick) / 1000, 1 / 30) : 1 / 60);
     lastTick = now;
+    if (!shouldAnimate()) {
+      rafRunning = false;
+      rafId = 0;
+      return;
+    }
     rafId = window.requestAnimationFrame(tick);
   }
   function ensureLoop() {
     if (scrollTimer || !heroVisible || document.visibilityState !== 'visible') return;
-    if (isReduced) {
-      rafRunning = false;
+    if (!shouldAnimate()) {
+      stopLoop();
       drawOnce();
       return;
     }
@@ -642,7 +691,22 @@
     rafRunning = false;
   }
 
+  var onReducedChange = function (e) {
+    isReduced = !!(e ? e.matches : reducedMq.matches);
+    if (isReduced) {
+      autoShow = false;
+      syncAutoBtnText();
+      stopLoop();
+      drawOnce();
+    } else {
+      ensureLoop();
+    }
+  };
+  if (reducedMq.addEventListener) reducedMq.addEventListener('change', onReducedChange);
+  else if (reducedMq.addListener) reducedMq.addListener(onReducedChange);
+
   function syncVisibility() {
+    body.classList.toggle('home-offscreen', !heroVisible);
     if (heroVisible) ensureLoop(); else stopLoop();
   }
   if ('IntersectionObserver' in window && heroEl) {
