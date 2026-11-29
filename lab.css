@@ -1685,13 +1685,12 @@ html.has-subjbar .branch, html.has-subjbar .chapter { scroll-margin-top: calc(74
 .recent-lab > span { min-width:0; }
 .recent-lab strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; font-size:calc(15px * var(--fs,1)); font-weight:600; line-height:1.25; }
 .recent-lab small { display:block; font-size:calc(14px * var(--fs,1)); line-height:1.5; color:var(--muted); }
-.recent-pills { display:flex; gap:6px; overflow:hidden; }
-.status-recent.has-pills { display:flex; align-items:center; gap:6px; }
-.status-recent.has-pills > small { flex:0 0 calc(64px * var(--fs,1)); }
-.recent-pills { flex:1; min-width:0; }
-.recent-pills .recent-lab { min-width:0; flex:1; min-height:44px; gap:4px; border-radius:22px; }
-.recent-pills .module-thumb { width:32px; height:32px; border-radius:50%; }
-.recent-pills strong { display:block; white-space:nowrap; text-overflow:ellipsis; font-size:calc(14px * var(--fs,1)); }
+.recent-pills { display:flex; gap:10px; overflow:hidden; width:100%; min-width:0; }
+.status-recent.has-pills { display:flex; flex-direction:column; align-items:stretch; gap:5px; }
+.status-recent.has-pills > small { flex:none; }
+.recent-pills .recent-lab { min-width:0; flex:1; min-height:44px; height:calc(52px * var(--fs,1)); gap:8px; padding:4px 10px 4px 6px; border-radius:26px; background:rgba(127,160,168,.10); }
+.recent-pills .module-thumb { width:38px; height:38px; border-radius:50%; }
+.recent-pills .recent-lab strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; white-space:normal; overflow:hidden; word-break:keep-all; overflow-wrap:break-word; font-size:calc(14px * var(--fs,1)); line-height:1.25; }
 .home-cta { display:flex; justify-content:center; align-items:center; gap:8px; min-height:44px; border:0; border-radius:22px; font-size:calc(15px * var(--fs,1)); font-weight:600; line-height:1.25; text-decoration:none; padding:8px 12px; text-align:center; width:100%; }
 .status-primary { color:var(--surface); background:var(--accent); padding-inline:8px; gap:6px; }
 .google-icon { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:#fff; color:#285ea8; font:bold 16px Arial; flex:none; }
@@ -1778,6 +1777,7 @@ html.has-subjbar .branch, html.has-subjbar .chapter { scroll-margin-top: calc(74
   :root[lang="en"] .guest-title { max-width:calc(220px * var(--fs,1)); }
   .status-summary { padding:4px 0; }
   .status-recent { grid-column:2; grid-row:2; align-self:center; padding:4px 0; }
+  .status-recent.has-pills { grid-column:1/-1; grid-row:3; padding:6px 0 2px; }
   .status-recent .no-history { max-width:calc(220px * var(--fs,1)); }
   .status-primary { grid-column:2; grid-row:1; align-self:start; }
   .status-links { grid-column:1/-1; }
