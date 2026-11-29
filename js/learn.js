@@ -451,10 +451,10 @@
     }
     function controlLabels(){
       by('play').textContent=playing?'❚❚':'▶';by('play').setAttribute('aria-label',playing?T('暫停','Pause'):T('播放','Play'));
-      // 喇叭旁邊寫字（照龍騰「聽倪講／倪先安靜」），讓人看得出旁白的開關在這裡
+      // 喇叭旁邊寫字：開著寫「聽倪講」、關著寫「開啟旁白」（站長 11/29 定，原「倪先安靜」學生看不出按下去會怎樣）
       const sb=by('sound');sb.classList.toggle('on',!!sound);sb.setAttribute('aria-pressed',String(sound));
-      const dev=isTTS(vpick)&&VO.ready&&!!VO[vpick];sb.innerHTML='<span class="snd-i" aria-hidden="true">'+(sound?'🔊':'🔇')+'</span><span class="snd-t">'+(dev?(sound?T('聽電腦講','Device voice'):T('先安靜','Muted')):(sound?T('聽倪講','Ni speaking'):T('倪先安靜','Ni muted')))+'</span>';
-      sb.setAttribute('aria-label',sound?T('聽倪講：旁白開著（按一下關掉）','Narration on (tap to mute)'):T('倪先安靜：旁白關著（按一下打開）','Narration off (tap to turn on)'));
+      const dev=isTTS(vpick)&&VO.ready&&!!VO[vpick];sb.innerHTML='<span class="snd-i" aria-hidden="true">'+(sound?'🔊':'🔇')+'</span><span class="snd-t">'+(dev?(sound?T('聽電腦講','Device voice'):T('開啟旁白','Turn on narration')):(sound?T('聽倪講','Ni speaking'):T('開啟旁白','Turn on narration')))+'</span>';
+      sb.setAttribute('aria-label',sound?T('聽倪講：旁白開著（按一下關掉）','Narration on (tap to mute)'):T('開啟旁白：旁白關著（按一下打開）','Turn on narration (narration is off)'));
       by('auto').checked=!!auto;by('speed').textContent=speed.toFixed(1)+'×';by('speed').setAttribute('aria-expanded',String(!!document.querySelector('.learn-rmenu')));by('class-mode').setAttribute('aria-pressed',String(klass));
       by('previous').disabled=index===0;by('next').disabled=index===n-1;
     }
