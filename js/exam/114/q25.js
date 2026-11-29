@@ -2,53 +2,64 @@
 (() => {
   const S=String.raw, K=ExamScene.kit, {T,sci,label,line,arrow,box,mark,seg}=K, C=K.colors, P=ExamPhysics;
   const CLOUD=P.electrons(4000,7); // 固定的一群電子落點（u：條紋單位、v：0..1 高度）
-  // 五種圖樣，1:1 對齊大考中心 114 原卷第 25 題實驗影像特徵；畫在 (x,y,w,h) 的黑框裡
+  // 五種圖樣，對齊大考中心 114 原卷第 25 題實驗影像特徵；畫在 (x,y,w,h) 的黑框裡
   function pattern(g,i,x,y,w,h,n=2600){
     g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.fillStyle='#050709';g.fillRect(x,y,w,h);
     const cx=x+w/2,cy=y+h/2,R=Math.min(w,h);
-    if(i===0){ // (A) 單晶勞厄繞射斑點＋右下延伸中央遮光桿
-      const bg=g.createRadialGradient(cx,cy,1,cx,cy,R*.42);bg.addColorStop(0,'rgba(255,255,255,0.22)');bg.addColorStop(1,'rgba(255,255,255,0)');
+    if(i===0){ // (A) 斜向平行排列的規則晶格亮點＋中央擋頭與右下延伸暗色擋桿
+      const bg=g.createRadialGradient(cx,cy,1,cx,cy,R*.48);bg.addColorStop(0,'rgba(235,240,245,0.28)');bg.addColorStop(.52,'rgba(170,182,192,0.10)');bg.addColorStop(1,'rgba(0,0,0,0)');
       g.fillStyle=bg;g.fillRect(x,y,w,h);
-      for(let k=0;k<12;k++){
-        const ang=k*Math.PI/6+.18;
-        for(const [rf,sz,al] of [[.16,2.1,.95],[.26,1.6,.85],[.35,2.3,.92],[.45,1.3,.65],[.54,1.0,.45]]){
-          if(k%2&&rf<.28)continue;
-          g.fillStyle='rgba(240,245,248,'+al+')';
-          g.beginPath();g.arc(cx+Math.cos(ang)*w*rf*.82,cy+Math.sin(ang)*h*rf*.92,sz,0,Math.PI*2);g.fill();
+      for(let a=-7;a<=7;a++)for(let b=-7;b<=7;b++){
+        if(!a&&!b)continue;
+        const u=a*.104+b*.046,v=-a*.048+b*.110;
+        const px=cx+u*R*1.06,py=cy+v*R*1.06;
+        const dist=Math.hypot(a,b),strong=((a-b)%2===0);
+        const al=Math.max(.06,(strong?.96:.62)-dist*.102);
+        const r=Math.max(.6,(strong?2.25:1.35)-dist*.18);
+        if(strong&&dist<4.2){
+          g.fillStyle='rgba(235,242,248,'+(al*.28).toFixed(2)+')';
+          g.beginPath();g.arc(px,py,r*2.2,0,Math.PI*2);g.fill();
         }
+        g.fillStyle='rgba(242,246,250,'+al.toFixed(2)+')';
+        g.beginPath();g.arc(px,py,r,0,Math.PI*2);g.fill();
       }
-      line(g,cx,cy,x+w*.96,y+h*.92,'#c8d2d8',2.2);line(g,cx,cy,x+w*.96,y+h*.92,'#14181c',1);
-      g.fillStyle='#101418';g.beginPath();g.arc(cx,cy,3.4,0,Math.PI*2);g.fill();
-      g.strokeStyle='#dce4e8';g.lineWidth=1;g.stroke();
-    }else if(i===1){ // (B) 二維方格晶格繞射（黑白灰階：明亮十字主軸＋周圍微弱次級點陣）
+      // 中央漫射小亮暈與往右下延伸的暗色遮光擋桿（beam stop）
+      g.fillStyle='rgba(255,255,255,0.75)';g.beginPath();g.arc(cx-1.3,cy-1.1,2.6,0,Math.PI*2);g.fill();
+      line(g,cx,cy,x+w*.98,y+h*.88,'rgba(215,225,232,0.45)',3.2);
+      line(g,cx,cy,x+w*.98,y+h*.88,'#06080b',2.4);
+      g.fillStyle='#080b0f';g.beginPath();g.arc(cx+.6,cy+.5,2.3,0,Math.PI*2);g.fill();
+    }else if(i===1){ // (B) 十字形與方格排列的亮點
       for(let a=-6;a<=6;a++)for(let b=-5;b<=5;b++){
         const main=Math.abs(a)<=1||Math.abs(b)<=1;
-        const dist=Math.hypot(a,b),al=main?Math.max(.18,.95-dist*.12):Math.max(.06,.34-dist*.045);
-        const r=main?Math.max(.8,2.2-dist*.18):.85;
+        const dist=Math.hypot(a,b),al=main?Math.max(.18,.95-dist*.12):Math.max(.06,.32-dist*.045);
+        const r=main?Math.max(.8,2.1-dist*.18):.8;
         g.fillStyle='rgba(238,243,246,'+al.toFixed(2)+')';
         g.beginPath();g.arc(cx+a*w*.065,cy+b*h*.082,r,0,Math.PI*2);g.fill();
       }
-      const cg=g.createRadialGradient(cx,cy,0,cx,cy,R*.14);cg.addColorStop(0,'#ffffff');cg.addColorStop(1,'rgba(255,255,255,0)');
-      g.fillStyle=cg;g.beginPath();g.arc(cx,cy,R*.14,0,Math.PI*2);g.fill();
-    }else if(i===2){ // (C) 多晶同心圓環繞射（中心亮核＋多圈明暗同心環）
+      const cg=g.createRadialGradient(cx,cy,0,cx,cy,R*.13);cg.addColorStop(0,'#ffffff');cg.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle=cg;g.beginPath();g.arc(cx,cy,R*.13,0,Math.PI*2);g.fill();
+    }else if(i===2){ // (C) 同心圓環
       const glow=g.createRadialGradient(cx,cy,0,cx,cy,R*.22);glow.addColorStop(0,'#ffffff');glow.addColorStop(.55,'rgba(240,245,248,0.65)');glow.addColorStop(1,'rgba(240,245,248,0)');
       g.fillStyle=glow;g.fillRect(x,y,w,h);
-      for(const [r,lw,a] of [[.24,3.2,.88],[.33,2.0,.62],[.41,2.4,.78],[.50,1.4,.42],[.59,1.2,.28]]){
+      for(const [r,lw,a] of [[.24,3.0,.86],[.33,1.9,.60],[.41,2.2,.75],[.50,1.3,.40],[.59,1.1,.26]]){
         g.beginPath();g.arc(cx,cy,R*r,0,Math.PI*2);g.strokeStyle='rgba(238,243,247,'+a+')';g.lineWidth=lw;g.stroke();
       }
-    }else if(i===3){ // (D) 大量電子雙狹縫干涉：顆粒狀亮點排成平行亮暗條紋（正解）
+    }else if(i===3){ // (D) 顆粒狀亮點排成平行條紋（保留真實實驗背景雜訊顆粒感）
+      const bgR=P.random(19),bgN=Math.round(Math.min(n,2600)*.22);
+      g.fillStyle='rgba(210,220,228,0.46)';
+      for(let j=0;j<bgN;j++)g.fillRect(x+bgR()*w-.5,y+bgR()*h-.5,1.1,1.1);
+      g.fillStyle='rgba(236,243,247,0.80)';
       for(const [u,v] of CLOUD.slice(0,n)){
-        g.fillStyle='rgba(236,244,248,0.92)';
-        g.fillRect(cx+u/4.6*w/2-.7,y+v*h-.7,1.45,1.45);
+        g.fillRect(cx+u/4.5*w/2-.55,y+v*h-.55,1.15,1.15);
       }
-    }else{ // (E) 原卷中央單一筆直銳利白亮細線
+    }else{ // (E) 單一條亮帶
       const barW=Math.max(2.6,w*.036);
       if(n>=1600){
-        g.fillStyle='rgba(255,255,255,0.22)';g.fillRect(cx-barW*.85,y+h*.03,barW*1.7,h*.94);
+        g.fillStyle='rgba(255,255,255,0.20)';g.fillRect(cx-barW*.8,y+h*.03,barW*1.6,h*.94);
         g.fillStyle='#ffffff';g.fillRect(cx-barW/2,y+h*.03,barW,h*.94);
       }else{
         const r=P.random(3);g.fillStyle='#f4f8fa';
-        for(let j=0;j<n*.6;j++)g.fillRect(cx+(r()-.5)*barW*1.2-.7,y+(.03+r()*.94)*h-.7,1.4,1.4);
+        for(let j=0;j<n*.6;j++)g.fillRect(cx+(r()-.5)*barW*1.2-.65,y+(.03+r()*.94)*h-.65,1.3,1.3);
       }
     }
     g.restore();
@@ -56,7 +67,7 @@
   Exam114.add(25,{
     lab:'slit-interference',labName:['雙狹縫干涉與單狹縫繞射','Double-slit interference and single-slit diffraction'],
     ask:['科學家進行電子雙狹縫實驗，成功觀測到電子經過雙狹縫後產生干涉分布，其圖樣與光通過雙狹縫後的干涉圖樣類似，證明了粒子也具有波動性。下列何者最可能為科學家觀察到大量電子經過雙狹縫後的干涉分布？','Scientists performed the electron double-slit experiment and observed an interference distribution similar to that of light through a double slit, showing that particles also behave as waves. Which is most likely the distribution observed after a large number of electrons pass through the double slit?'],
-    choices:[['對稱放射亮點（中央有擋板）','Symmetric diffraction spots (with a beam stop)'],['十字與方格排列的亮點','Spots in a cross-and-grid array'],['同心圓環','Concentric rings'],['顆粒狀亮點排成平行條紋','Grainy dots forming parallel fringes'],['中央單一細亮線','A single narrow bright line']],
+    choices:[['規則排列的亮點（中央有擋板）','A regular array of spots (with a beam stop)'],['十字形排列的亮點','Spots arranged in a cross'],['同心圓環','Concentric rings'],['顆粒狀亮點排成平行條紋','Grainy dots forming parallel fringes'],['單一條亮帶','A single bright band']],
     choiceArt(canvas,i){const r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);const g=canvas.getContext('2d');g.scale(d,d);pattern(g,i,0,0,r.width,r.height,1800);},
     key:'D',rate:74,shares:[3,11,8,74,5],
     hint:['雙狹縫只有「一個方向」排著兩條縫，條紋該長什麼樣子？電子又是一顆一顆打到屏上的。','A double slit has two slits side by side in one direction. What shape should the fringes have? And electrons arrive one at a time.'],

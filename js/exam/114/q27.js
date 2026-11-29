@@ -125,12 +125,55 @@
     state:()=>({row:'',id:'',part:0,t:0,hands:false,ac:true,freq:1,time:0,battery:0,dc:0}),
     paint,
     preview(g){
-      // 忠於大考中心原卷「圖 5」：呈現連接電源線的充電盤與對齊靜置其上的手機（不預畫磁力線以免直接洩漏正解 D）
-      line(g,52,170,106,170,'#465866',5);box(g,96,165,14,10,2,'#263440','#7a93a6',1);
-      rig(g,206,168,116,.65,0,{field:false});
-      label(g,'9:41',206,111,'rgba(225,242,255,0.75)',12,'center');
-      label(g,T('手機','Phone'),346,118,C.white,21);label(g,T('充電器','Charger'),346,174,C.white,21);
-      label(g,T('圖 5','Fig. 5'),52,36,C.faint,17);
+      // 忠於大考中心原卷「圖 5」實照：手機直接平貼靜置於接電源線的圓形無線充電盤上（不懸空、不外露線圈或磁力線）
+      g.save();
+      // 1. 左側電源線與黑色插頭接進充電盤邊緣
+      line(g,72,121,122,121,'#1a222b',4.2);
+      line(g,72,119.6,122,119.6,'#556677',1.2);
+      box(g,116,115,26,12.5,2.5,'#1f2833','#4d5e70',1);
+      // 2. 圓形無線充電盤（桌面接觸陰影＋亮銀鋁合金底座＋深黑霧面盤面）
+      g.fillStyle='rgba(0,0,0,0.46)';
+      g.beginPath();g.ellipse(234,130,96,45,0,0,Math.PI*2);g.fill();
+      const rimG=g.createLinearGradient(136,120,324,130);
+      rimG.addColorStop(0,'#94a3b8');rimG.addColorStop(.28,'#e2e8f0');rimG.addColorStop(.65,'#64748b');rimG.addColorStop(1,'#cbd5e1');
+      g.fillStyle=rimG;
+      g.beginPath();g.ellipse(230,125,92,42,0,0,Math.PI*2);g.fill();
+      const padG=g.createLinearGradient(142,88,318,158);
+      padG.addColorStop(0,'#222b35');padG.addColorStop(.5,'#11161d');padG.addColorStop(1,'#1a222c');
+      g.fillStyle=padG;
+      g.beginPath();g.ellipse(230,118.5,89,40,0,0,Math.PI*2);g.fill();
+      g.strokeStyle='rgba(226,232,240,0.55)';g.lineWidth=1.3;g.stroke();
+      // 3. 手機直接平貼壓在充電盤正上方（左上頂端 9:41 → 右下充電孔，與原卷照片同方向零懸空）
+      const rr=(x,y,w,h,r)=>{
+        g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();
+      };
+      g.save();
+      g.translate(230,112);
+      g.transform(0.76,-0.33,0.62,0.48,0,0);
+      // 緊貼盤面的薄接觸影
+      g.fillStyle='rgba(0,0,0,0.55)';rr(-55,-105,114,216,18);g.fill();
+      // 金屬機身側邊框厚度（貼合充電盤表面）
+      const sideG=g.createLinearGradient(-56,108,56,108);
+      sideG.addColorStop(0,'#64748b');sideG.addColorStop(.45,'#e2e8f0');sideG.addColorStop(1,'#475569');
+      g.fillStyle=sideG;rr(-56,-102,112,216,18);g.fill();
+      // 手機正面板外框
+      g.fillStyle='#0d1218';rr(-56,-109,112,216,18);g.fill();
+      g.strokeStyle='#cbd5e1';g.lineWidth=1.6;g.stroke();
+      // 鎖定螢幕玻璃反光漸層
+      const scrG=g.createLinearGradient(-50,-100,50,100);
+      scrG.addColorStop(0,'#334155');scrG.addColorStop(.38,'#64748b');scrG.addColorStop(.62,'#cbd5e1');scrG.addColorStop(.82,'#94a3b8');scrG.addColorStop(1,'#475569');
+      g.fillStyle=scrG;rr(-50,-101,100,200,14);g.fill();
+      // 聽筒、9:41 時間與底部小圖示
+      g.fillStyle='#1e293b';rr(-14,-97,28,3.6,1.8);g.fill();
+      g.fillStyle='rgba(248,250,252,0.88)';g.font='600 22px system-ui, sans-serif';g.textAlign='center';
+      g.fillText('9:41',0,-58);
+      g.fillStyle='rgba(241,245,249,0.55)';
+      g.beginPath();g.arc(-30,82,6,0,Math.PI*2);g.arc(30,82,6,0,Math.PI*2);g.fill();
+      // 底部側框充電孔與喇叭孔細節
+      g.fillStyle='#1e293b';rr(-8,109.5,16,2.8,1.2);g.fill();
+      for(const dx of [-26,-21,-16,16,21,26]){g.beginPath();g.arc(dx,111,1.1,0,Math.PI*2);g.fill();}
+      g.restore();
+      g.restore();
     },
     lesson(s,p,part,t){s.row=p.row;s.id=p.id;s.part=part;s.t=t;},
     interactive({s,range,toggle,btn,complete,render,root}){

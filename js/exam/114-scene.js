@@ -246,9 +246,40 @@ window.ExamScene=(()=>{
     g.beginPath();g.moveTo(X,Y);g.lineTo(X-head*Math.cos(a-.42),Y-head*Math.sin(a-.42));g.lineTo(X-head*Math.cos(a+.42),Y-head*Math.sin(a+.42));g.closePath();g.fillStyle=color;g.fill();
     g.restore();
   }
+  // 舊版瀏覽器缺少 Canvas roundRect 時自動退回標準 arcTo 圓角路徑，確保題圖與選項永不中斷
+  function rrectPath(g,x,y,w,h,r){
+    if(w<0){x+=w;w=-w;}
+    if(h<0){y+=h;h=-h;}
+    const raw=Array.isArray(r)?r[0]:r;
+    const rad=Math.max(0,Math.min(+raw||0,w/2,h/2));
+    g.beginPath();
+    if(!rad){g.rect(x,y,w,h);return;}
+    g.moveTo(x+rad,y);
+    g.arcTo(x+w,y,x+w,y+h,rad);
+    g.arcTo(x+w,y+h,x,y+h,rad);
+    g.arcTo(x,y+h,x,y,rad);
+    g.arcTo(x,y,x+w,y,rad);
+    g.closePath();
+  }
+  if(typeof CanvasRenderingContext2D!=='undefined'&&CanvasRenderingContext2D.prototype&&typeof CanvasRenderingContext2D.prototype.roundRect!=='function'){
+    CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
+      if(w<0){x+=w;w=-w;}
+      if(h<0){y+=h;h=-h;}
+      const raw=Array.isArray(r)?r[0]:r;
+      const rad=Math.max(0,Math.min(+raw||0,w/2,h/2));
+      if(!rad){this.rect(x,y,w,h);return this;}
+      this.moveTo(x+rad,y);
+      this.arcTo(x+w,y,x+w,y+h,rad);
+      this.arcTo(x+w,y+h,x,y+h,rad);
+      this.arcTo(x,y+h,x,y,rad);
+      this.arcTo(x,y,x+w,y,rad);
+      this.closePath();
+      return this;
+    };
+  }
   function box(g,x,y,w,h,r,fill,stroke,width=1.5){
     g.save();
-    g.beginPath();g.roundRect(x,y,w,h,r);
+    rrectPath(g,x,y,w,h,r);
     if(fill){
       g.shadowColor='rgba(0,0,0,0.36)';g.shadowBlur=10;g.shadowOffsetY=3;
       g.fillStyle=fill;g.fill();

@@ -48,13 +48,13 @@ html[data-theme="light"] body.learn-lobby-page {
   --surface-hi: #ffffff;
   --text: #18181b;
   --muted: #3f3f46;
-  --accent: #0b7d62;
-  --accent-soft: rgba(11, 125, 98, 0.12);
+  --accent: #065f46;
+  --accent-soft: rgba(6, 95, 70, 0.11);
   --border: rgba(15, 23, 42, 0.14);
   --chalk: #0e2028;
   --lesson-gold: #ffd970;
-  --star: #b87300;
-  --probe: #0b7d62;
+  --star: #854d0e;
+  --probe: #065f46;
   --ov2-glass: linear-gradient(150deg, #ffffff 0%, #f7f9fc 60%, #ffffff 100%);
   --ov2-glass-gold: linear-gradient(150deg, #fffdf7 0%, #fbf3dc 60%, #fffefb 100%);
   --ov2-slab-shadow: 0 20px 46px -16px rgba(15, 23, 42, 0.15), 0 6px 16px -6px rgba(15, 23, 42, 0.08), inset 0 0 0 1px rgba(15, 23, 42, 0.08), inset 0 2px 0 #ffffff;
@@ -929,59 +929,46 @@ body.learn-lobby-page :is(button, a, summary, select, input):focus-visible {
   }
 }
 
-html[data-samsung-browser="1"] body.exam-page,
-html[data-samsung-browser="1"] body.learn-lobby-page {
+html[data-theme="light"] .exam-page #lab-link {
+  color: #064e3b;
+  background: #ecfdf5;
+  border-color: rgba(6, 95, 70, 0.34);
+  font-weight: 700;
+}
+
+html[data-samsung-browser="1"][data-theme="dark"] body.exam-page,
+html[data-samsung-browser="1"][data-theme="dark"] body.learn-lobby-page {
   forced-color-adjust: none;
   background-color: transparent !important;
   background-image: var(--sb-dark-bg) !important;
   background-size: 100% 100% !important;
   background-attachment: fixed;
 }
-html[data-samsung-browser="1"][data-theme="light"] body.exam-page,
-html[data-samsung-browser="1"][data-theme="light"] body.learn-lobby-page {
-  background-image: var(--sb-light-bg) !important;
-  --text: #f8fafc;
-  --muted: #e2e8f0;
-  --accent: #5ef2cd;
-  --border: rgba(165, 230, 255, 0.32);
-}
 
-html[data-samsung-browser="1"]:not([data-theme="light"]) :is(.exam-page .exam-paper, .exam-page .exam-block, .exam-page #study-side, .learn-lobby-page .study-link) {
+html[data-samsung-browser="1"][data-theme="dark"] :is(.exam-page .exam-paper, .exam-page .exam-block, .exam-page #study-side, .learn-lobby-page .study-link) {
   background-color: transparent !important;
   background-image: var(--sb-dark-card) !important;
   background-size: 100% 100% !important;
 }
-html[data-samsung-browser="1"]:not([data-theme="light"]) .learn-lobby-page .lobby-door {
+html[data-samsung-browser="1"][data-theme="dark"] .learn-lobby-page .lobby-door {
   background-color: transparent !important;
   background-image: var(--sb-dark-card-gold) !important;
   background-size: 100% 100% !important;
 }
-html[data-samsung-browser="1"][data-theme="light"] :is(.exam-page .exam-paper, .exam-page .exam-block, .exam-page #study-side, .learn-lobby-page .study-link, .learn-lobby-page .lobby-door) {
-  background-color: transparent !important;
-  background-image: var(--sb-light-card) !important;
-  background-size: 100% 100% !important;
-  border-color: rgba(165, 230, 255, 0.36) !important;
-}
-html[data-samsung-browser="1"][data-theme="light"] .exam-page .exam-choice {
-  background-color: transparent !important;
-  background-image: var(--sb-dark-chip) !important;
-  background-size: 100% 100% !important;
-  color: #f8fafc !important;
-}
 
-html[data-samsung-browser="1"] :is(.exam-page #send-answer, .exam-page .primary, .exam-page #exam-nav a[aria-current="page"], .exam-page .sim-controls button[aria-pressed="true"], .exam-page #class-mode[aria-pressed="true"], .exam-page .mast-btn[aria-pressed="true"]) {
+html[data-samsung-browser="1"][data-theme="dark"] :is(.exam-page #send-answer, .exam-page .primary, .exam-page #exam-nav a[aria-current="page"], .exam-page .sim-controls button[aria-pressed="true"], .exam-page #class-mode[aria-pressed="true"], .exam-page .mast-btn[aria-pressed="true"]) {
   background-color: transparent !important;
   background-image: var(--sb-btn-emerald) !important;
   background-size: 100% 100% !important;
   color: #ffffff !important;
 }
-html[data-samsung-browser="1"] :is(.exam-page #explain, .exam-page .transport-buttons button#play, .learn-lobby-page .door-tile.exam, .learn-lobby-page #exam-years button[aria-selected="true"]) {
+html[data-samsung-browser="1"][data-theme="dark"] :is(.exam-page #explain, .exam-page .transport-buttons button#play, .learn-lobby-page .door-tile.exam, .learn-lobby-page #exam-years button[aria-selected="true"]) {
   background-color: transparent !important;
   background-image: var(--sb-btn-gold) !important;
   background-size: 100% 100% !important;
   color: #ffffff !important;
 }
-html[data-samsung-browser="1"] body :is(.exam-page .mast-btn:not([aria-pressed="true"]), .exam-page #class-mode:not([aria-pressed="true"]), .exam-page .lab-account, .exam-page .lab-gear, .exam-page .sim-controls button:not([aria-pressed="true"]), .learn-lobby-page .mast-btn, .learn-lobby-page .lab-account, .learn-lobby-page .lab-gear) {
+html[data-samsung-browser="1"][data-theme="dark"] body :is(.exam-page .mast-btn:not([aria-pressed="true"]), .exam-page #class-mode:not([aria-pressed="true"]), .exam-page .lab-account, .exam-page .lab-gear, .exam-page .sim-controls button:not([aria-pressed="true"]), .learn-lobby-page .mast-btn, .learn-lobby-page .lab-account, .learn-lobby-page .lab-gear) {
   background-color: transparent !important;
   background-image: var(--sb-dark-chip) !important;
   background-size: 100% 100% !important;
