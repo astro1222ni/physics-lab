@@ -26,8 +26,11 @@ window.Exam113Draw=(()=>{
     return {X,Y};
   }
   function curve(g,f,a,b,X,Y,color,width=2,dash=[],steps=220){
+    g.save();
+    if(!dash.length&&typeof color==='string'&&color.length<=7){g.shadowColor=color;g.shadowBlur=7;}
     g.beginPath();g.setLineDash(dash);g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';
     for(let i=0;i<=steps;i++){const v=a+(b-a)*i/steps,px=X(v),py=Y(f(v));i?g.lineTo(px,py):g.moveTo(px,py);}g.stroke();g.setLineDash([]);
+    g.restore();
   }
   // ── 圖 8：四種射束的吸收劑量
   const BEAM_STYLE={electron:['#7fb6ff',[2,3]],x4:['#eef5f6',[]],x20:['#ffd17e',[9,3,2,3]],proton:['#ff8a80',[7,4]]};
@@ -71,13 +74,19 @@ window.Exam113Draw=(()=>{
       label(g,dir>0?T('逆時針（正）','Counterclockwise (+)'):T('順時針（負）','Clockwise (−)'),ax-14,ay+ra*squash+24,col,13,'right');}
     return {ax,ay,ra,squash};
   }
-  // 磁鐵棒：中心在畫面 (x, y)，長 len，S 在下；傳回兩端位置
+  // 磁鐵棒：立體紅藍拉絲金屬磁鐵（N 紅在上、S 藍在下）
   function magnet(g,x,y,len,w=16){
-    const top=y-len/2,bot=y+len/2,gr=g.createLinearGradient(x-w/2,0,x+w/2,0);gr.addColorStop(0,'#5e6f7c');gr.addColorStop(.45,'#dfe8ee');gr.addColorStop(1,'#4b5966');
+    const top=y-len/2,bot=y+len/2;
+    g.save();g.shadowColor='rgba(0,0,0,0.45)';g.shadowBlur=8;g.shadowOffsetX=2;
+    const gr=g.createLinearGradient(x-w/2,0,x+w/2,0);gr.addColorStop(0,'#9e3128');gr.addColorStop(.42,'#ff8375');gr.addColorStop(1,'#6e1e18');
     g.fillStyle=gr;g.fillRect(x-w/2,top,w,len/2);
-    const gs=g.createLinearGradient(x-w/2,0,x+w/2,0);gs.addColorStop(0,'#3e5c7a');gs.addColorStop(.45,'#9cc7ef');gs.addColorStop(1,'#33506b');g.fillStyle=gs;g.fillRect(x-w/2,y,w,len/2);
-    g.strokeStyle='#ffffff66';g.lineWidth=1;g.strokeRect(x-w/2,top,w,len);
-    label(g,'N',x,top+15,'#ffe1d6',13,'center');label(g,'S',x,bot-5,'#dceeff',13,'center');
+    const gs=g.createLinearGradient(x-w/2,0,x+w/2,0);gs.addColorStop(0,'#24568f');gs.addColorStop(.42,'#7ec0ff');gs.addColorStop(1,'#183a63');
+    g.fillStyle=gs;g.fillRect(x-w/2,y,w,len/2);
+    g.shadowColor='transparent';
+    g.strokeStyle='#ffffff88';g.lineWidth=1;g.strokeRect(x-w/2,top,w,len);
+    line(g,x-w/2,y,x+w/2,y,'#ffffffaa',1);
+    label(g,'N',x,top+15,'#ffffff',13,'center');label(g,'S',x,bot-5,'#ffffff',13,'center');
+    g.restore();
     return {top,bot};
   }
   // ── 圖 19：應電流對時間（0–12 s）；upto：畫到幾秒；from：從幾秒開始畫（只畫後半用 6）

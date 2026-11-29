@@ -17,15 +17,35 @@
     board:{wrong:S`4.3\times10^{17}\div80\approx5\times10^{15}\;?`,solve:S`Q=mL\;\Rightarrow\;m=\dfrac{Q}{L}`,feel:S`V\approx1.5\ \mathrm{km^3},\quad a\approx1.1\ \mathrm{km}`,trick:S`10^{17}\div10^{5}=10^{12},\quad 1.3<\sqrt{10}\approx3.16`,weight:S`31.6\ \mathrm{kg}=\sqrt{10}\times10\ \mathrm{kg}`},
     specific:{Q20_12:S`L=80\times4\ \mathrm{kJ/kg}=3.2\times10^{5}\ \mathrm{J/kg}`,Q20_13:S`m=\dfrac{4.3\times10^{17}}{3.2\times10^{5}}\approx1.3\times10^{12}\ \mathrm{kg}\quad\boxed{B}`}
   });
-  // 臺北 101 的剪影：底座＋八節＋塔尖，高 h（px）
+  // 臺北 101 的立體玻璃帷幕模型：底座＋八節倒梯形竹節（左右受光面）＋塔尖，高 h（px）
   function tower(g,x,ground,h){
-    const w=h*.12;g.fillStyle='#4f7f86';g.fillRect(x-w*.62,ground-h*.16,w*1.24,h*.16);
-    for(let i=0;i<8;i++){const y0=ground-h*.16-i*h*.083,y1=y0-h*.083;g.beginPath();g.moveTo(x-w*.42,y0);g.lineTo(x-w*.56,y1);g.lineTo(x+w*.56,y1);g.lineTo(x+w*.42,y0);g.closePath();g.fillStyle=i%2?'#6aa0a4':'#5d9297';g.fill();}
-    const top=ground-h*.83;g.fillStyle='#7fb3b5';g.fillRect(x-w*.22,top-h*.06,w*.44,h*.06);line(g,x,top-h*.06,x,ground-h,'#a8d2d2',1.5);
+    const w=h*.12;
+    g.save();
+    g.fillStyle='rgba(0,0,0,0.38)';g.beginPath();g.ellipse(x,ground+1.5,w*.85,Math.max(2,h*.02),0,0,Math.PI*2);g.fill();
+    const bg=g.createLinearGradient(x-w*.62,0,x+w*.62,0);bg.addColorStop(0,'#6ba5ad');bg.addColorStop(.5,'#4e838b');bg.addColorStop(1,'#315860');
+    g.fillStyle=bg;g.fillRect(x-w*.62,ground-h*.16,w*1.24,h*.16);
+    for(let i=0;i<8;i++){
+      const y0=ground-h*.16-i*h*.083,y1=y0-h*.083;
+      g.beginPath();g.moveTo(x-w*.42,y0);g.lineTo(x-w*.56,y1);g.lineTo(x,y1);g.lineTo(x,y0);g.closePath();
+      g.fillStyle=i%2?'#82bcc0':'#73acb1';g.fill();
+      g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.lineTo(x+w*.56,y1);g.lineTo(x+w*.42,y0);g.closePath();
+      g.fillStyle=i%2?'#4c7f85':'#416f75';g.fill();
+      line(g,x-w*.55,y1+.5,x+w*.55,y1+.5,'rgba(210,248,250,0.45)',1);
+    }
+    const top=ground-h*.83;g.fillStyle='#8ec5c8';g.fillRect(x-w*.22,top-h*.06,w*.44,h*.06);
+    line(g,x,top-h*.06,x,ground-h,'#ccf2f2',1.6);
+    K.dot(g,x,ground-h,Math.max(1.8,h*.015),'#8ae6d7');
+    g.restore();
   }
   function ice(g,x,y,a,melt=0){
-    cube(g,x,y,a*(1-melt*.35),'#bfe9ff','#e8f8ff','#8fcbe6','#ffffffaa');
-    if(melt){g.beginPath();g.ellipse(x+a*.45,y+3,a*(.55+melt*.6),5+melt*4,0,0,Math.PI*2);g.fillStyle='#5fb7e888';g.fill();}
+    const s=a*(1-melt*.35);
+    if(melt){
+      const wg=g.createRadialGradient(x+a*.45,y+3,2,x+a*.45,y+3,a*(.6+melt*.65));
+      wg.addColorStop(0,'rgba(135,218,255,0.68)');wg.addColorStop(1,'rgba(45,138,196,0.12)');
+      g.beginPath();g.ellipse(x+a*.45,y+3,a*(.58+melt*.62),5+melt*4.5,0,0,Math.PI*2);g.fillStyle=wg;g.fill();
+    }
+    cube(g,x,y,s,'#bfe9ff','#ecf9ff','#7ec0df','#ffffffbb');
+    if(s>18){line(g,x+s*.18,y-s*.25,x+s*.52,y-s*.72,'rgba(255,255,255,0.42)',1.4);line(g,x+s*.36,y-s*.18,x+s*.58,y-s*.48,'rgba(255,255,255,0.28)',1);}
   }
   const seq=(id,list)=>list.indexOf(id);
   function paint(g,s){
@@ -102,9 +122,12 @@
     paint,
     preview(g){
       K.stars(g);
-      g.beginPath();g.moveTo(30,190);g.lineTo(70,120);g.lineTo(98,140);g.lineTo(126,96);g.lineTo(170,190);g.closePath();g.fillStyle='#d9f3ff';g.fill();
-      g.beginPath();g.moveTo(98,140);g.lineTo(126,96);g.lineTo(170,190);g.lineTo(120,190);g.closePath();g.fillStyle='#9fd3ea';g.fill();
-      g.fillStyle='#1f5d80';g.fillRect(0,190,200,60);
+      g.beginPath();g.moveTo(26,190);g.lineTo(70,118);g.lineTo(98,140);g.lineTo(126,94);g.lineTo(174,190);g.closePath();
+      const ig=g.createLinearGradient(30,94,140,190);ig.addColorStop(0,'#f0fbff');ig.addColorStop(1,'#bce6fa');g.fillStyle=ig;g.fill();
+      g.beginPath();g.moveTo(98,140);g.lineTo(126,94);g.lineTo(174,190);g.lineTo(118,190);g.closePath();g.fillStyle='#7abde0';g.fill();
+      g.beginPath();g.moveTo(70,118);g.lineTo(98,140);g.lineTo(82,190);g.lineTo(54,190);g.closePath();g.fillStyle='#9ed3ee';g.fill();
+      const sg=g.createLinearGradient(0,190,0,250);sg.addColorStop(0,'#256d96');sg.addColorStop(1,'#0c2a3f');
+      g.fillStyle=sg;g.fillRect(0,190,200,60);line(g,0,190,200,190,'#8ad8f8',1.5);
       label(g,T('比特幣一年的電能','One year of Bitcoin'),204,50,C.gold,23);
       sci(g,T('1.2×10^{11} 度','1.2×10^{11} kWh'),204,94,C.white,29);sci(g,'≈ 4.3×10^{17} J',204,134,C.white,29);
       label(g,T('冰的融化熱','Heat of fusion'),204,182,C.faint,20);sci(g,'80 kcal/kg，1 kcal ≈ 4 kJ',204,216,C.teal,19);

@@ -77,4 +77,81 @@
   });
   window.addEventListener('resize', function () { resize(); if (!raf) draw(false); });
   window.addEventListener('lab:themechange', function () { if (!raf) draw(false); });
+
+  // --- 頂列一鍵「☀ 淺色／🌙 深色」主題切換鈕（與 LabSettings 齒輪選單 100% 雙向同步） ---
+  function getLang() {
+    if (window.LabSettings && LabSettings.lang) return LabSettings.lang;
+    return document.documentElement.getAttribute('lang') || 'zh-Hant';
+  }
+  function isLight() {
+    return document.documentElement.getAttribute('data-theme') === 'light';
+  }
+  function syncThemeBtn(btn) {
+    if (!btn) return;
+    var light = isLight(), lang = getLang();
+    var icon = light ? '🌙' : '☀';
+    var txt = lang === 'en' ? (light ? 'Dark' : 'Light') : lang === 'zh-Hans' ? (light ? '深色' : '浅色') : (light ? '深色' : '淺色');
+    var tip = lang === 'en' ? (light ? 'Switch to dark mode' : 'Switch to light mode')
+      : lang === 'zh-Hans' ? (light ? '切换深色模式' : '切换浅色模式')
+      : (light ? '切換深色模式' : '切換淺色模式');
+    btn.innerHTML = '<span class="mb-i" aria-hidden="true">' + icon + '</span><span class="mb-t" data-no-convert>' + txt + '</span>';
+    btn.title = tip;
+    btn.setAttribute('aria-label', tip);
+  }
+  function mountThemeBtn() {
+    if (document.getElementById('ov2-theme-btn')) return;
+    var host = body.classList.contains('exam-page')
+      ? document.querySelector('.learn-mast .mast-tools')
+      : body.classList.contains('learn-lobby-page')
+        ? document.querySelector('.site-top')
+        : null;
+    if (!host) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'ov2-theme-btn';
+    btn.className = body.classList.contains('learn-lobby-page') ? 'mast-btn ov2-lobby-theme' : 'mast-btn';
+    syncThemeBtn(btn);
+    btn.addEventListener('click', function () {
+      var next = isLight() ? 'dark' : 'light';
+      if (window.LabSettings && typeof LabSettings.set === 'function') {
+        LabSettings.set('theme', next);
+      } else {
+        document.documentElement.setAttribute('data-theme', next);
+        if (window.LabSyncColorScheme) LabSyncColorScheme();
+      }
+      syncThemeBtn(btn);
+    });
+    host.appendChild(btn);
+    window.addEventListener('lab:themechange', function () { syncThemeBtn(btn); });
+    window.addEventListener('lab:settingschange', function () { syncThemeBtn(btn); });
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  // --- 逐句解題（#workpad）換句光學聚光浮現動效 ---
+  function mountCaptionFlash() {
+    if (reduced || !body.classList.contains('exam-page')) return;
+    var cap = document.getElementById('caption');
+    if (!cap || typeof MutationObserver === 'undefined') return;
+    var lastText = '';
+    var obs = new MutationObserver(function () {
+      var cur = cap.textContent || '';
+      if (!cur || cur === lastText) return;
+      lastText = cur;
+      var card = cap.closest('.caption-card'), board = document.getElementById('board');
+      [card, board].forEach(function (el) {
+        if (!el) return;
+        el.classList.remove('ov2-step-flash');
+        void el.offsetWidth;
+        el.classList.add('ov2-step-flash');
+      });
+    });
+    obs.observe(cap, { childList: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { mountThemeBtn(); mountCaptionFlash(); });
+  } else {
+    mountThemeBtn();
+    mountCaptionFlash();
+  }
 })();

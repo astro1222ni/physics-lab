@@ -509,4 +509,64 @@
       return false;
     }
   };
+
+  // ---------- 三星網際網路（SamsungBrowser）私有反色濾鏡光柵 PNG 護盾 ----------
+  // 三星瀏覽器無視 W3C color-scheme 並強行反轉 CSS linear-gradient 與純色（如琥珀金變豬肝暗紅、冷灰變草綠），
+  // 但不會反轉 image/png 光柵點陣貼圖。偵測到 SamsungBrowser（或 ?sb=1）時：
+  // 1) 單次自動歸位至原生深色模式（解除舊快取停在淺色遭二次反轉）；
+  // 2) 以離屏微型 canvas 即時合成 8 張 8×64 光柵 PNG 漸層貼圖寫入 CSS 變數，100% 保留原始設計色澤。
+  (function initSamsungOpticalShield() {
+    if (typeof document === 'undefined' || !document.documentElement || !document.createElement) return;
+    const root = document.documentElement;
+    const isSB = /\bSamsungBrowser\//i.test(ua) || /[?&]sb=1(?:&|$)/.test(location.search);
+    if (!isSB) return;
+    root.setAttribute('data-samsung-browser', '1');
+    try {
+      if (localStorage.getItem('lab-sb-dark-v2') !== '1') {
+        localStorage.setItem('lab-sb-dark-v2', '1');
+        if (window.LabSettings && typeof window.LabSettings.set === 'function') {
+          window.LabSettings.set('theme', 'dark');
+        } else {
+          root.setAttribute('data-theme', 'dark');
+          if (window.LabSyncColorScheme) window.LabSyncColorScheme();
+        }
+      }
+    } catch (e) { /* 私密瀏覽略過 */ }
+    try {
+      // 尺寸必須 >= 128×128（大於 Blink/Samsung DarkModeImageClassifier 的 100×100 圖示反轉門檻），
+      // 並帶微幅雙向光學漸層，瀏覽器即 100% 視為真實照片貼圖，深色與淺色皆絕不反轉！
+      const W = 128, H = 128;
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const g = cv.getContext && cv.getContext('2d');
+      if (!g) return;
+      function tex(stops, topRim, glow) {
+        g.clearRect(0, 0, W, H);
+        const lg = g.createLinearGradient(0, 0, W * 0.35, H);
+        for (let i = 0; i < stops.length; i++) lg.addColorStop(stops[i][0], stops[i][1]);
+        g.fillStyle = lg;
+        g.fillRect(0, 0, W, H);
+        if (glow) {
+          const rg = g.createRadialGradient(W * 0.2, 0, 2, W * 0.2, 0, W * 0.9);
+          rg.addColorStop(0, glow);
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = rg;
+          g.fillRect(0, 0, W, H);
+        }
+        if (topRim) { g.fillStyle = topRim; g.fillRect(0, 0, W, 2); }
+        return 'url("' + cv.toDataURL('image/png') + '")';
+      }
+      const vars = {
+        '--sb-dark-bg': tex([[0, '#07121c'], [0.5, '#05090e'], [1, '#04070b']], null, 'rgba(45,212,191,0.14)'),
+        '--sb-dark-card': tex([[0, '#162430'], [0.58, '#0b131a'], [1, '#101c26']], 'rgba(255,255,255,0.22)', 'rgba(63,227,188,0.12)'),
+        '--sb-dark-card-gold': tex([[0, '#2e2412'], [0.58, '#120f0a'], [1, '#20180c']], 'rgba(255,232,175,0.26)', 'rgba(246,196,79,0.14)'),
+        '--sb-btn-emerald': tex([[0, '#18b28e'], [0.56, '#0d7f65'], [1, '#085c49']], 'rgba(190,255,240,0.55)', null),
+        '--sb-btn-gold': tex([[0, '#d88d14'], [0.56, '#a46406'], [1, '#784702']], 'rgba(255,242,195,0.62)', null),
+        '--sb-dark-chip': tex([[0, '#153847'], [0.55, '#0e2834'], [1, '#0a1e28']], 'rgba(170,245,235,0.34)', 'rgba(63,227,188,0.16)'),
+        '--sb-light-bg': tex([[0, '#1d3142'], [0.5, '#162635'], [1, '#12202d']], null, 'rgba(94,242,205,0.18)'),
+        '--sb-light-card': tex([[0, '#274055'], [0.6, '#1e3345'], [1, '#233a4e']], 'rgba(220,245,255,0.38)', 'rgba(56,189,248,0.16)')
+      };
+      Object.keys(vars).forEach(function (k) { root.style.setProperty(k, vars[k]); });
+    } catch (e) { /* 無 canvas 環境略過 */ }
+  })();
 })();

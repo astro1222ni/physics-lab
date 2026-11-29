@@ -17,11 +17,20 @@
     specific:{Q22_10:S`\dfrac{1.8\times10^{11}}{2.88\times10^{5}}\approx6\times10^{5}\to10^{6}\;(\mathrm D)`,Q22_12:S`d=3\times10^{8}\times600=1.8\times10^{11}\ \mathrm m`,Q22_13:S`t=200\times24\times3600\approx1.7\times10^{7}\ \mathrm s`,Q22_14:S`v=\dfrac{1.8\times10^{11}}{1.7\times10^{7}}\approx1\times10^{4}\ \mathrm{m/s}\quad\boxed{C}`,Q22_24:S`200\times10^{5}\ \mathrm s=2\times10^{7}\ \mathrm s`}
   });
   function mars(g,x,y,r){
-    const grad=g.createRadialGradient(x-r*.4,y-r*.4,r*.1,x,y,r);grad.addColorStop(0,'#ffb48a');grad.addColorStop(.6,'#c9563a');grad.addColorStop(1,'#5a1d14');
+    g.save();
+    const glow=g.createRadialGradient(x,y,r*.8,x,y,r*1.4);
+    glow.addColorStop(0,'rgba(255,138,101,0.34)');glow.addColorStop(1,'rgba(255,138,101,0)');
+    g.fillStyle=glow;g.beginPath();g.arc(x,y,r*1.4,0,Math.PI*2);g.fill();
+    const grad=g.createRadialGradient(x-r*.38,y-r*.4,r*.08,x,y,r);
+    grad.addColorStop(0,'#ffd0b3');grad.addColorStop(.48,'#d96040');grad.addColorStop(1,'#4d160e');
     g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=grad;g.fill();
+    g.strokeStyle='rgba(255,196,168,0.55)';g.lineWidth=1;g.stroke();
+    g.restore();
   }
   function signal(g,x0,x1,y,t,color=C.teal){
-    g.beginPath();for(let x=x0;x<=x1;x+=2){const yy=y+Math.sin((x-t*60)/7)*4;x===x0?g.moveTo(x,yy):g.lineTo(x,yy);}g.strokeStyle=color;g.lineWidth=1.6;g.stroke();
+    g.save();g.shadowColor=color;g.shadowBlur=7;
+    g.beginPath();for(let x=x0;x<=x1;x+=2){const yy=y+Math.sin((x-t*60)/7)*4.2;x===x0?g.moveTo(x,yy):g.lineTo(x,yy);}g.strokeStyle=color;g.lineWidth=2;g.stroke();
+    g.restore();
   }
   function paint(g,s){
     const r=s.row,k=s.part,id=s.id;

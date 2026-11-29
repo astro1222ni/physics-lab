@@ -19,16 +19,16 @@
   :root:not([data-theme="light"]) {
     --bg: #0f1517;
     --surface: #172024;
-    --text: #e3ecec;
-    --muted: #98a9ab;
+    --text: #f5f5f7;
+    --muted: #d4d4d8;
     --border: #2a383c;
     --accent: #5cc2a8;
     --accent-soft: #1d3330;
     --pos: #ff6f61;
     --neg: #6aa2ff;
-    --field: #c9d6d8;
+    --field: #d4d4d8;
     --equi: #e7b75a;
-    --grid: rgba(227, 236, 236, 0.07);
+    --grid: rgba(245, 245, 247, 0.07);
     --probe: #3fd69a;
     --canvas-bg: #121a1d;
     color-scheme: dark;
@@ -37,16 +37,16 @@
 :root[data-theme="dark"] {
   --bg: #0f1517;
   --surface: #172024;
-  --text: #e3ecec;
-  --muted: #98a9ab;
+  --text: #f5f5f7;
+  --muted: #d4d4d8;
   --border: #2a383c;
   --accent: #5cc2a8;
   --accent-soft: #1d3330;
   --pos: #ff6f61;
   --neg: #6aa2ff;
-  --field: #c9d6d8;
+  --field: #d4d4d8;
   --equi: #e7b75a;
-  --grid: rgba(227, 236, 236, 0.07);
+  --grid: rgba(245, 245, 247, 0.07);
   --probe: #3fd69a;
   --canvas-bg: #121a1d;
   color-scheme: dark;
@@ -60,7 +60,10 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", "Noto Sans TC", "Noto Sans CJK TC", "Source Han Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   line-height: 1.65;
   font-size: calc(16px * var(--fs, 1));
 }
@@ -2305,9 +2308,9 @@ html[data-lab-mode="lab"].lp-docked body { padding-right: 0 !important; }
    ========================================================================== */
 body.home-page {
   --hp-bg: #05080c;
-  --hp-text: #f5f7fa;
-  --hp-muted: #cbd4dc;
-  --hp-soft: #a8b4be;
+  --hp-text: #f5f5f7;
+  --hp-muted: #d4d4d8;
+  --hp-soft: #a1a1aa;
   --hp-ni: #3fe3bc;
   --hp-ni-deep: #0d7a62;
   --hp-ni-rim: #094a3c;
@@ -2331,9 +2334,9 @@ body.home-page {
 
 html[data-theme="light"] body.home-page {
   --hp-bg: #f4f6f9;
-  --hp-text: #14181f;
-  --hp-muted: #424b54;
-  --hp-soft: #58636e;
+  --hp-text: #18181b;
+  --hp-muted: #3f3f46;
+  --hp-soft: #52525b;
   --hp-ni: #0b7d62;
   --hp-ni-deep: #085946;
   --hp-ni-rim: #053b2e;
@@ -3603,4 +3606,87 @@ html[data-theme="light"] .home-page #latest-labs .entry-card:hover {
   .home-page .kn-metrics {
     animation: none !important;
   }
+}
+
+/* ==========================================================================
+   行動端多字重標題光學雕琢 ＋ 三星網際網路（SamsungBrowser）光柵 PNG 防反色護盾
+   ========================================================================== */
+@media (max-width: 820px) {
+  .home-page .hero-h1,
+  .home-page .entry-title,
+  .home-page #latest-title,
+  .home-page .daily-banner #daily-title,
+  .home-page .my-status .guest-title,
+  .home-page .my-status .status-nickname,
+  .home-page .kn-stat .big-n {
+    font-synthesis: weight;
+    -webkit-text-stroke: 0.22px currentColor;
+  }
+}
+
+html[data-samsung-browser="1"] body.home-page {
+  forced-color-adjust: none;
+  background-color: transparent !important;
+  background-image: var(--sb-dark-bg) !important;
+  background-size: 100% 100% !important;
+  background-attachment: fixed;
+}
+html[data-samsung-browser="1"][data-theme="light"] body.home-page {
+  background-image: var(--sb-light-bg) !important;
+}
+
+html[data-samsung-browser="1"]:not([data-theme="light"]) .home-page :is(.slab-3d:not(.slab-exam):not(.gold), .conic-inner, #latest-labs .entry-card, .tele-pill, .search-3d) {
+  background-color: transparent !important;
+  background-image: var(--sb-dark-card) !important;
+  background-size: 100% 100% !important;
+  border: 1px solid rgba(110, 225, 205, 0.24) !important;
+}
+html[data-samsung-browser="1"]:not([data-theme="light"]) .home-page :is(.slab-3d.slab-exam, .kn-stat.gold) {
+  background-color: transparent !important;
+  background-image: var(--sb-dark-card-gold) !important;
+  background-size: 100% 100% !important;
+  border: 1px solid rgba(246, 196, 79, 0.34) !important;
+}
+html[data-samsung-browser="1"][data-theme="light"] .home-page :is(.slab-3d, .conic-inner, #latest-labs .entry-card, .tele-pill, .search-3d) {
+  background-color: transparent !important;
+  background-image: var(--sb-light-card) !important;
+  background-size: 100% 100% !important;
+  border: 1px solid rgba(165, 230, 255, 0.36) !important;
+}
+html[data-samsung-browser="1"][data-theme="light"] body.home-page {
+  --hp-text: #f8fafc;
+  --hp-muted: #e2e8f0;
+  --hp-soft: #cbd5e1;
+  --hp-ni: #5ef2cd;
+  --hp-gold: #ffd972;
+}
+html[data-samsung-browser="1"][data-theme="light"] .home-page .hero-h1 .grad-a,
+html[data-samsung-browser="1"][data-theme="light"] .home-page .hero-h1 .grad,
+html[data-samsung-browser="1"][data-theme="light"] .home-page .kn-stat .big-n { color: #5ef2cd !important; }
+html[data-samsung-browser="1"][data-theme="light"] .home-page .hero-h1 .grad-b,
+html[data-samsung-browser="1"][data-theme="light"] .home-page .kn-stat.gold .big-n { color: #ffd972 !important; }
+
+html[data-samsung-browser="1"] .home-page :is(.btn-hero:not(.btn-hero-gold), .my-status .status-primary, .my-status .home-cta) {
+  background-color: transparent !important;
+  background-image: var(--sb-btn-emerald) !important;
+  background-size: 100% 100% !important;
+  color: #ffffff !important;
+}
+html[data-samsung-browser="1"] .home-page :is(.btn-hero-gold, .daily-banner .daily-primary) {
+  background-color: transparent !important;
+  background-image: var(--sb-btn-gold) !important;
+  background-size: 100% 100% !important;
+  color: #ffffff !important;
+}
+html[data-samsung-browser="1"] body.home-page :is(.btn-glass, .yr-alt, #home-theme-btn, .nav-theme-btn, .lab-account, .lab-gear) {
+  background-color: transparent !important;
+  background-image: var(--sb-dark-chip) !important;
+  background-size: 100% 100% !important;
+  color: #f5f5f7 !important;
+}
+html[data-samsung-browser="1"] .home-page :is(.entry-title, #latest-title, #daily-title, .status-nickname, .guest-title, #sim-title) {
+  color: #f5f5f7 !important;
+}
+html[data-samsung-browser="1"] .home-page :is(.home-intro, .door-meta, .door-meta small, .entry-what, .kn-stat .lbl, .daily-description, #daily-content, .entries-sub) {
+  color: #e2e8f0 !important;
 }

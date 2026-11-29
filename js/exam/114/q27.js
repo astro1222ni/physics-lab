@@ -3,6 +3,7 @@
   const S=String.raw, K=ExamScene.kit, {T,sci,label,line,arrow,box,mark,seg}=K, C=K.colors, P=ExamPhysics;
   Exam114.add(27,{
     lab:'faraday',labName:['法拉第定律與冷次定律','Faraday’s law and Lenz’s law'],
+    phoneArt:true,figs:'fig5',
     stem:['如圖 5 所示，目前許多手機可以進行無線充電。充電時，手機和充電器上各自的線圈系統對齊靠近、靜止置放，而充電器上的線圈電流會隨時間快速變化。','As shown in figure 5, many phones can be charged wirelessly. While charging, the coil systems in the phone and the charger are aligned, close together and at rest, and the current in the charger’s coil changes rapidly with time.'],
     ask:['在充電的過程中，下列敘述何者正確？','During charging, which statement is correct?'],
     choices:[['電流經由導線從充電器流向手機','Current flows through a wire from the charger to the phone.'],
@@ -22,26 +23,46 @@
   const copper='#d98a4e';
   // 側視：充電座在下、手機在上；I＝充電座電流（−1..1），e＝手機感應電動勢（−1..1）
   function rig(g,cx,y1,y2,I,e,{field=true,heat=0,cable=false}={}){
-    // 磁力線：從充電座中心往上穿過手機，再從兩側繞回來
-    if(field&&Math.abs(I)>.02){g.save();g.globalAlpha=Math.min(1,Math.abs(I)*1.1);
+    // 磁力線：立體藍青光暈磁通量環
+    if(field&&Math.abs(I)>.02){g.save();g.globalAlpha=Math.min(1,Math.abs(I)*1.12);
+      g.shadowColor='#7cc4ff';g.shadowBlur=8;
       for(const sgn of [-1,1])for(let j=0;j<3;j++){const w=34+j*20;g.beginPath();g.moveTo(cx+sgn*(8+j*7),y1);g.bezierCurveTo(cx+sgn*(8+j*7),y2-50-j*14,cx+sgn*w*1.6,y2-60-j*18,cx+sgn*w*1.7,(y1+y2)/2);g.bezierCurveTo(cx+sgn*w*1.8,y1+30+j*10,cx+sgn*(8+j*7),y1+44+j*10,cx+sgn*(8+j*7),y1);
-        g.strokeStyle='#7fb6ff';g.lineWidth=1.5;g.stroke();}
-      const dir=I>0?-1:1;for(const sgn of [-1,1])arrow(g,cx+sgn*8,(y1+y2)/2+dir*6,cx+sgn*8,(y1+y2)/2-dir*8,'#7fb6ff',2,8);
+        g.strokeStyle='#88ccff';g.lineWidth=1.8;g.stroke();}
+      g.shadowBlur=0;
+      const dir=I>0?-1:1;for(const sgn of [-1,1])arrow(g,cx+sgn*8,(y1+y2)/2+dir*6,cx+sgn*8,(y1+y2)/2-dir*8,'#88ccff',2.2,8);
       g.restore();}
-    // 充電座
-    g.beginPath();g.ellipse(cx,y1+12,100,20,0,0,Math.PI*2);g.fillStyle='#26323c';g.fill();g.beginPath();g.ellipse(cx,y1,100,20,0,0,Math.PI*2);g.fillStyle=heat?'rgb('+(58+heat*90)+',62,70)':'#3a4650';g.fill();
-    for(let r=18;r<=70;r+=13){g.beginPath();g.ellipse(cx,y1,r,r*.2,0,0,Math.PI*2);g.strokeStyle=copper;g.lineWidth=2.2;g.globalAlpha=.55+.45*Math.abs(I);g.stroke();g.globalAlpha=1;}
-    // 手機
-    box(g,cx-118,y2-14,236,20,7,heat?'rgb('+(40+heat*90)+',44,52)':'#1d2830','#5b6d78');
-    for(let r=18;r<=60;r+=14){g.beginPath();g.ellipse(cx,y2+8,r,r*.16,0,0,Math.PI*2);g.strokeStyle=copper;g.lineWidth=2;g.stroke();}
-    if(Math.abs(e)>.05){g.save();g.globalAlpha=Math.min(1,Math.abs(e));const d=e>0?1:-1;arrow(g,cx-d*28,y2+16,cx+d*28,y2+16,'#ffd17e',2.5,9);g.restore();}
-    if(heat){g.strokeStyle='#ff9f5a';g.lineWidth=2;for(const [x,y] of [[cx-60,y2-20],[cx+60,y2-20],[cx-70,y1-26],[cx+70,y1-26]]){g.globalAlpha=heat;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+6,y-8,x-6,y-14,x,y-22);g.stroke();}g.globalAlpha=1;}
-    if(cable){g.beginPath();g.moveTo(cx+100,y1+6);g.bezierCurveTo(cx+160,y1+10,cx+170,y2-40,cx+118,y2-4);g.strokeStyle='#d7dee2';g.lineWidth=3;g.stroke();}
+    // 充電座：接觸陰影＋金屬拉絲盤＋呼吸燈環
+    g.save();
+    g.fillStyle='rgba(0,0,0,0.45)';g.beginPath();g.ellipse(cx,y1+17,104,21,0,0,Math.PI*2);g.fill();
+    g.beginPath();g.ellipse(cx,y1+12,100,20,0,0,Math.PI*2);g.fillStyle='#19242e';g.fill();
+    g.strokeStyle=Math.abs(I)>.05?'rgba(94,242,205,0.65)':'rgba(120,160,180,0.28)';g.lineWidth=2;g.stroke();
+    const padG=g.createLinearGradient(cx-100,y1-16,cx+100,y1+16);
+    padG.addColorStop(0,heat?'rgb('+(82+heat*95)+',68,72)':'#4a5c6b');
+    padG.addColorStop(.5,heat?'rgb('+(64+heat*90)+',54,60)':'#2d3b47');
+    padG.addColorStop(1,'#1c2630');
+    g.beginPath();g.ellipse(cx,y1,100,20,0,0,Math.PI*2);g.fillStyle=padG;g.fill();
+    g.strokeStyle='rgba(255,255,255,0.24)';g.lineWidth=1.1;g.stroke();
+    for(let r=18;r<=70;r+=13){g.beginPath();g.ellipse(cx,y1,r,r*.2,0,0,Math.PI*2);g.strokeStyle='#f09f60';g.lineWidth=2.3;g.globalAlpha=.58+.42*Math.abs(I);g.stroke();g.globalAlpha=1;}
+    g.restore();
+    // 手機：鈦金屬邊框玻璃機身＋感應紫銅線圈
+    const phFill=heat?'rgb('+(52+heat*92)+',46,54)':'#1c2a36';
+    box(g,cx-118,y2-14,236,21,8,phFill,'#88a4b8',1.4);
+    line(g,cx-108,y2-12,cx+108,y2-12,'rgba(255,255,255,0.38)',1.2);
+    for(let r=18;r<=60;r+=14){g.beginPath();g.ellipse(cx,y2+8,r,r*.16,0,0,Math.PI*2);g.strokeStyle='#f09f60';g.lineWidth=2.1;g.stroke();}
+    if(Math.abs(e)>.05){g.save();g.globalAlpha=Math.min(1,Math.abs(e));const d=e>0?1:-1;arrow(g,cx-d*28,y2+16,cx+d*28,y2+16,'#ffd97d',2.6,9);g.restore();}
+    if(heat){g.strokeStyle='#ff9f5a';g.lineWidth=2.2;for(const [x,y] of [[cx-60,y2-20],[cx+60,y2-20],[cx-70,y1-26],[cx+70,y1-26]]){g.globalAlpha=heat;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+6,y-8,x-6,y-14,x,y-22);g.stroke();}g.globalAlpha=1;}
+    if(cable){g.beginPath();g.moveTo(cx+100,y1+6);g.bezierCurveTo(cx+160,y1+10,cx+170,y2-40,cx+118,y2-4);g.strokeStyle='#e2ecef';g.lineWidth=3.2;g.stroke();}
   }
   function scope(g,x,y,w,h,t,{freq=1,ac=true,showE=true}={}){
-    box(g,x,y,w,h,6,'#081621','#35505f');line(g,x+4,y+h/2,x+w-4,y+h/2,'#35505f',1);
-    for(const [key,c] of [['current','#d98a4e'],...(showE?[['emf','#ffd17e']]:[])]){g.beginPath();for(let i=0;i<=80;i++){const tt=t-2+2*i/80,v=P.induction(tt,{freq,ac})[key]/(key==='emf'?2*Math.PI*freq:1);const px=x+4+(w-8)*i/80,py=y+h/2-v*(h/2-6);i?g.lineTo(px,py):g.moveTo(px,py);}g.strokeStyle=c;g.lineWidth=2;g.stroke();}
-    label(g,'I',x+8,y+16,'#d98a4e',13);if(showE)label(g,'ε',x+22,y+16,'#ffd17e',13);
+    box(g,x,y,w,h,7,'#051018','#466b7d');
+    for(let gx=x+24;gx<x+w-6;gx+=24)line(g,gx,y+4,gx,y+h-4,'rgba(126,243,223,0.08)',1);
+    line(g,x+4,y+h/2,x+w-4,y+h/2,'#3c5c6e',1);
+    for(const [key,c] of [['current','#f59e56'],...(showE?[['emf','#ffd97d']]:[])]){
+      g.save();g.shadowColor=c;g.shadowBlur=6;
+      g.beginPath();for(let i=0;i<=80;i++){const tt=t-2+2*i/80,v=P.induction(tt,{freq,ac})[key]/(key==='emf'?2*Math.PI*freq:1);const px=x+4+(w-8)*i/80,py=y+h/2-v*(h/2-6);i?g.lineTo(px,py):g.moveTo(px,py);}g.strokeStyle=c;g.lineWidth=2.2;g.stroke();
+      g.restore();
+    }
+    label(g,'I',x+8,y+16,'#f59e56',13);if(showE)label(g,'ε',x+22,y+16,'#ffd97d',13);
   }
   function paint(g,s){
     const r=s.row,k=s.part,id=s.id,t=s.t,{current:I,emf}=P.induction(t,{freq:.7}),e=emf/(2*Math.PI*.7);
@@ -103,7 +124,14 @@
   ExamScene.add(27,{
     state:()=>({row:'',id:'',part:0,t:0,hands:false,ac:true,freq:1,time:0,battery:0,dc:0}),
     paint,
-    preview(g){rig(g,204,200,96,.8,.8);label(g,T('手機','Phone'),338,92,C.white,22);label(g,T('充電器','Charger'),338,208,C.white,22);label(g,T('線圈','Coils'),22,154,copper,LabSettings.lang==='en'?17:19);},
+    preview(g){
+      // 忠於大考中心原卷「圖 5」：呈現連接電源線的充電盤與對齊靜置其上的手機（不預畫磁力線以免直接洩漏正解 D）
+      line(g,52,170,106,170,'#465866',5);box(g,96,165,14,10,2,'#263440','#7a93a6',1);
+      rig(g,206,168,116,.65,0,{field:false});
+      label(g,'9:41',206,111,'rgba(225,242,255,0.75)',12,'center');
+      label(g,T('手機','Phone'),346,118,C.white,21);label(g,T('充電器','Charger'),346,174,C.white,21);
+      label(g,T('圖 5','Fig. 5'),52,36,C.faint,17);
+    },
     lesson(s,p,part,t){s.row=p.row;s.id=p.id;s.part=part;s.t=t;},
     interactive({s,range,toggle,btn,complete,render,root}){
       s.hands=true;let frame=0,prev;

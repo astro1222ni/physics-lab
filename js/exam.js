@@ -51,8 +51,29 @@
   function milestone(key){if(!state[key]){state[key]=true;save();}if(key==='viewed')document.dispatchEvent(new CustomEvent('learn:done'));} // 11/21 教室統計第二階段：聽完全部解題＝完成
   const twDay=()=>new Date(Date.now()+8*3600e3).toISOString().slice(0,10);
   function circuit(){
-    const host=by('circuit');
-    host.innerHTML='<svg viewBox="0 0 175 222" role="img"><g fill="none" stroke="currentColor" stroke-width="2.5"><path d="M64 55V30H135V106 M135 119V195H64V171 M64 55V94l-5 4 10 5-10 5 10 5-10 5 5 4v14 M64 146v25"/><path d="M51 137h26 M44 145h40 M126 108h18 M119 117h32"/><rect x="22" y="54" width="83" height="119" rx="3" stroke-width="1.5" stroke-dasharray="4 3"/><path d="M76 94V71m-4 7 4-7 4 7"/></g><g fill="currentColor"><circle cx="64" cy="55" r="3.5"/><circle cx="64" cy="171" r="3.5"/></g><g fill="currentColor" font-size="14" font-family="system-ui"><text x="81" y="78">I<tspan dy="3" font-size="10">Na</tspan></text><text x="76" y="118">R<tspan dy="3" font-size="10">Na</tspan></text><text x="77" y="159">E<tspan dy="3" font-size="10">Na</tspan></text><text x="32" y="136">−</text><text x="32" y="160">+</text><text x="148" y="106">−</text><text x="147" y="133">+</text><text x="151" y="119">V</text><text x="20" y="20">'+T('細胞外部','Outside')+'</text><text x="20" y="215">'+T('細胞內部','Inside')+'</text></g></svg>';
+    const host=by('circuit'),en=LabSettings.lang==='en';
+    host.innerHTML='<svg viewBox="0 0 185 226" role="img">'
+      +'<g fill="none" stroke="currentColor" stroke-width="2.3">'
+      +'<path d="M74 52V28H142V106 M142 117V198H74V172 M74 52V92l-5 4 10 5-10 5 10 5-10 5 5 4v18 M74 147v25"/>'
+      +'<path d="M54 147h40 M125 117h34" stroke-width="2.2"/>'
+      +'<rect x="28" y="52" width="84" height="120" rx="2" stroke-width="1.5" stroke-dasharray="4 3"/>'
+      +'<path d="M84 90V67m-4 7 4-7 4 7"/>'
+      +'</g>'
+      +'<g fill="currentColor">'
+      +'<rect x="65" y="137" width="18" height="4.8" rx="0.6"/>'
+      +'<rect x="133" y="106" width="18" height="5" rx="0.6"/>'
+      +'<circle cx="74" cy="52" r="3.8"/><circle cx="74" cy="172" r="3.8"/>'
+      +'</g>'
+      +'<g fill="currentColor" font-size="14" font-family="system-ui,sans-serif">'
+      +(en?'<text x="40" y="116" font-size="11" transform="rotate(-90 40 116)" text-anchor="middle">Membrane</text>'
+          :'<text x="41" y="88" font-size="13">細</text><text x="41" y="106" font-size="13">胞</text><text x="41" y="124" font-size="13">膜</text>')
+      +'<text x="90" y="78" font-style="italic">I<tspan dy="3" font-size="10" font-style="normal">Na</tspan></text>'
+      +'<text x="85" y="118" font-style="italic">R<tspan dy="3" font-size="10" font-style="normal">Na</tspan></text>'
+      +'<text x="83" y="163" font-style="italic">E<tspan dy="3" font-size="10" font-style="normal">Na</tspan></text>'
+      +'<text x="51" y="140">−</text><text x="51" y="163">+</text>'
+      +'<text x="126" y="133">+</text><text x="148" y="133" font-style="italic">V</text>'
+      +'<text x="26" y="20">'+T('細胞外部','Outside')+'</text><text x="26" y="216">'+T('細胞內部','Inside')+'</text>'
+      +'</g></svg>';
     host.firstChild.setAttribute('aria-label',T('細胞膜電路，電流向上，電池與電壓均為下正上負','Membrane circuit with upward current and both positive terminals at the bottom'));
     host.append(make('figcaption',T('圖 15　虛線框為細胞膜','Figure 15 · Dashed membrane boundary')));
   }

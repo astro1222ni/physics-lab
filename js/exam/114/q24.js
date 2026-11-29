@@ -32,8 +32,11 @@
   }
   const electron=(g,x,y)=>{K.dot(g,x,y,8,'#7fb6ff55');K.dot(g,x,y,5,'#cfe4ff');};
   function photon(g,x,y,len,nm,dir=1){
-    g.beginPath();for(let i=0;i<=len;i++){const yy=y+Math.sin(i/3.2)*4;i?g.lineTo(x+i*dir,yy):g.moveTo(x,yy);}g.strokeStyle=hue(nm);g.lineWidth=2;g.stroke();
-    arrow(g,x+len*dir,y,x+(len+9)*dir,y,hue(nm),2,8);
+    const col=hue(nm);
+    g.save();g.shadowColor=col;g.shadowBlur=8;
+    g.beginPath();for(let i=0;i<=len;i++){const yy=y+Math.sin(i/3.2)*4;i?g.lineTo(x+i*dir,yy):g.moveTo(x,yy);}g.strokeStyle=col;g.lineWidth=2.2;g.stroke();
+    g.restore();
+    arrow(g,x+len*dir,y,x+(len+9)*dir,y,col,2.2,8);
   }
   function jump(g,x,a,b,u,nm){ // a→b，u 0..1
     const ya=LV(a),yb=LV(b);arrow(g,x,ya,x,ya+(yb-ya)*Math.max(.05,u),b<a?hue(nm):C.gold,2.5,9);

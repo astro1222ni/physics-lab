@@ -17,13 +17,23 @@
     board:{wrong:S`1\ \mathrm{m^3}\ \to\ 1000\ \mathrm{kg}`,solve:S`\Delta U=mgh`,check:S`\dfrac{3.2\times10^{5}}{4\times10^{4}}=8`,joke:S`N\approx130`,trick:S`1\ \mathrm{m^3}=1000\ \mathrm{kg}=1\ \mathrm t`},
     specific:{Q21_13:S`m=\rho V=1000\times8\times10^{7}=8\times10^{10}\ \mathrm{kg}`,Q21_14:S`U_1=mgh=8\times10^{10}\times10\times4000=3.2\times10^{15}\ \mathrm J`,Q21_15:S`N=\dfrac{4.3\times10^{17}}{3.2\times10^{15}}\approx130\approx10^{2}\quad\boxed{A}`,Q21_18:S`1.3\times10^{12}\times8\approx1\times10^{13}\ \mathrm{kg},\quad \div8\times10^{10}\approx130`}
   });
-  // 玉山：x0 山腳左、x1 山腳右、海平面 base、山頂 top
+  // 玉山立體稜線光影：x0 山腳左、x1 山腳右、海平面 base、山頂 top
   function mountain(g,x0,x1,base,top){
-    const mid=(x0+x1)/2,pts=[[x0,base],[x0+(mid-x0)*.35,base-(base-top)*.42],[x0+(mid-x0)*.55,base-(base-top)*.36],[mid-12,top+14],[mid,top],[mid+16,top+18],[x1-(x1-mid)*.4,base-(base-top)*.45],[x1,base]];
-    const grad=g.createLinearGradient(0,top,0,base);grad.addColorStop(0,'#5f7f74');grad.addColorStop(1,'#2a4a3e');
-    g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=grad;g.fill();
-    g.beginPath();g.moveTo(mid-12,top+14);g.lineTo(mid,top);g.lineTo(mid+16,top+18);g.lineTo(mid+6,top+13);g.lineTo(mid-3,top+19);g.closePath();g.fillStyle='#e8f3f2';g.fill();
-    g.fillStyle='#1f5d80';g.fillRect(0,base,460,250-base);line(g,0,base,460,base,'#6fb6d8',1.5);
+    const mid=(x0+x1)/2,ridge=[[mid,top],[mid-5,top+34],[mid+9,top+(base-top)*.48],[mid-8,base]];
+    const lpts=[[x0,base],[x0+(mid-x0)*.35,base-(base-top)*.42],[x0+(mid-x0)*.55,base-(base-top)*.36],[mid-12,top+14],[mid,top]];
+    const rpts=[[mid,top],[mid+16,top+18],[x1-(x1-mid)*.4,base-(base-top)*.45],[x1,base]];
+    const gl=g.createLinearGradient(x0,top,mid,base);gl.addColorStop(0,'#749c8e');gl.addColorStop(.55,'#456c5e');gl.addColorStop(1,'#264339');
+    g.beginPath();lpts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));
+    for(let i=1;i<ridge.length;i++)g.lineTo(ridge[i][0],ridge[i][1]);
+    g.closePath();g.fillStyle=gl;g.fill();
+    const gr=g.createLinearGradient(mid,top,x1,base);gr.addColorStop(0,'#4d7065');gr.addColorStop(.6,'#2b4940');gr.addColorStop(1,'#182d27');
+    g.beginPath();rpts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));
+    for(let i=ridge.length-1;i>=1;i--)g.lineTo(ridge[i][0],ridge[i][1]);
+    g.closePath();g.fillStyle=gr;g.fill();
+    g.beginPath();g.moveTo(mid-12,top+14);g.lineTo(mid,top);g.lineTo(mid-2,top+19);g.lineTo(mid-7,top+15);g.closePath();g.fillStyle='#f2fbfa';g.fill();
+    g.beginPath();g.moveTo(mid,top);g.lineTo(mid+16,top+18);g.lineTo(mid+6,top+13);g.lineTo(mid-2,top+19);g.closePath();g.fillStyle='#c4dce0';g.fill();
+    const sg=g.createLinearGradient(0,base,0,250);sg.addColorStop(0,'#246a92');sg.addColorStop(1,'#0d2c42');
+    g.fillStyle=sg;g.fillRect(0,base,460,250-base);line(g,0,base,460,base,'#86d2f5',1.6);
   }
   const water=(g,x,y,a)=>cube(g,x,y,a,'#3f9fd8','#7fd0f5','#2a76a8','#bfe9ff88');
   function paint(g,s){

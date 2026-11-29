@@ -18,7 +18,16 @@
   });
   // 溫度計：x、底部 y、高 h；frac 0..1 是液柱高度
   function thermo(g,x,y,h,frac,color='#ff6a5a'){
-    box(g,x-7,y-h,14,h,7,'#e8f0f2','#9fb3bb',1.5);K.dot(g,x,y+6,12,'#e8f0f2');K.dot(g,x,y+6,9,color);g.fillStyle=color;g.fillRect(x-3,y-(h-10)*frac,6,(h-10)*frac+4);
+    const tube=g.createLinearGradient(x-8,0,x+8,0);
+    tube.addColorStop(0,'#b8ccd6');tube.addColorStop(.38,'#f5fbfd');tube.addColorStop(1,'#8da6b2');
+    box(g,x-7.5,y-h,15,h,7.5,tube,'#adc4cf',1.4);
+    g.beginPath();g.arc(x,y+6,12.5,0,Math.PI*2);g.fillStyle=tube;g.fill();
+    g.save();g.shadowColor=color;g.shadowBlur=6;
+    const colG=g.createLinearGradient(x-4,0,x+4,0);colG.addColorStop(0,color);colG.addColorStop(.4,'#ffd2cc');colG.addColorStop(1,color);
+    g.fillStyle=colG;g.fillRect(x-3.5,y-(h-10)*frac,7,(h-10)*frac+5);
+    g.restore();
+    K.dot(g,x,y+6,9.5,color);
+    for(let ty=y-18;ty>y-h+12;ty-=18)line(g,x+2,ty,x+6.5,ty,'#4a6470',1);
   }
   function paint(g,s){
     const r=s.row,k=s.part,id=s.id;

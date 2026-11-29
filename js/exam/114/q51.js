@@ -46,7 +46,7 @@
     label(g,T('能量夠','enough'),56,196,C.green,14);label(g,T('能量不夠','not enough'),300,60,C.red,14);}
   function point(g,l,eg,tag=true){const E=eV(l),ok=E>=eg-1e-9;line(g,X(l),Y(E),X(l),214,ok?C.green:C.red,1.2,[2,3]);K.dot(g,X(l),Y(E),6,ok?C.green:C.red);
     if(tag)sci(g,l+' nm → '+E.toFixed(2)+' eV',406,Y(eg)+24,ok?C.green:C.red,15,'right');}
-  function wave(g,x,y,len,period,color){g.beginPath();for(let i=0;i<=len;i++){const yy=y+Math.sin(i/period*Math.PI*2)*7;i?g.lineTo(x+i,yy):g.moveTo(x,yy);}g.strokeStyle=color;g.lineWidth=2.5;g.stroke();arrow(g,x+len,y,x+len+10,y,color,2.5,8);}
+  function wave(g,x,y,len,period,color){g.save();g.shadowColor=color;g.shadowBlur=8;g.beginPath();for(let i=0;i<=len;i++){const yy=y+Math.sin(i/period*Math.PI*2)*7;i?g.lineTo(x+i,yy):g.moveTo(x,yy);}g.strokeStyle=color;g.lineWidth=2.6;g.stroke();g.restore();arrow(g,x+len,y,x+len+10,y,color,2.6,8);}
   // 光譜長條（為什麼要摻雜）
   const XS=l=>40+(l-300)*370/400;
   function strip(g,y){for(let l=300;l<700;l+=2){g.fillStyle=hue(l);g.fillRect(XS(l),y,XS(l+2)-XS(l)+.5,26);}

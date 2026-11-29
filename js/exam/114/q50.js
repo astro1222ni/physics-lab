@@ -32,7 +32,7 @@
     const rx=x0-12;line(g,rx,YC,rx,YV,C.faint,1.2);arrow(g,rx,YC+20,rx,YC,C.faint,1.2,6);arrow(g,rx,YV-20,rx,YV,C.faint,1.2,6);label(g,'3.2',rx-4,(YC+YV)/2-2,C.white,14,'right');label(g,'eV',rx-4,(YC+YV)/2+14,C.white,13,'right');
   }
   const hue=nm=>nm<380?'#a99ad8':nm<450?'#7d4dd6':nm<495?'#4d63ff':nm<570?'#4fe06a':nm<590?'#f2e64a':nm<620?'#ff9a3a':'#ff4a3a';
-  function photon(g,x,y,len,nm,ang=0){g.save();g.translate(x,y);g.rotate(ang);g.beginPath();for(let i=0;i<=len;i++){const yy=Math.sin(i/3)*4;i?g.lineTo(i,yy):g.moveTo(0,yy);}g.strokeStyle=hue(nm);g.lineWidth=2;g.stroke();arrow(g,len,0,len+9,0,hue(nm),2,8);g.restore();}
+  function photon(g,x,y,len,nm,ang=0){const col=hue(nm);g.save();g.translate(x,y);g.rotate(ang);g.shadowColor=col;g.shadowBlur=8;g.beginPath();for(let i=0;i<=len;i++){const yy=Math.sin(i/3)*4;i?g.lineTo(i,yy):g.moveTo(0,yy);}g.strokeStyle=col;g.lineWidth=2.2;g.stroke();g.shadowBlur=0;arrow(g,len,0,len+9,0,col,2.2,8);g.restore();}
   // 一顆光子給一顆電子的能量：箭頭長度 ∝ E
   function kick(g,x,E,ok){const len=(YV-YC)*E/GAP;arrow(g,x,YV,x,YV-Math.min(len,YV-YC+6),ok?C.green:C.red,2.5,8);if(!ok)mark(g,x,YV-len-10,false,6);}
   function paint(g,s){
