@@ -97,8 +97,11 @@ html[data-theme="light"] body.learn-lobby-page::after { opacity: 0.40; }
 
 #ov2-star-canvas {
   position: fixed;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 38px;
+  width: calc(100% - 38px);
   height: 100%;
   z-index: 0;
   pointer-events: none;

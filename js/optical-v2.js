@@ -29,7 +29,7 @@
 
   function resize() {
     var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    w = window.innerWidth || 1280;
+    w = Math.max(120, c.clientWidth || (window.innerWidth - 38));
     h = window.innerHeight || 800;
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
