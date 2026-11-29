@@ -63,7 +63,7 @@
     </nav>
 
     <div class="home-nav-actions">
-      <button type="button" id="home-theme-btn" class="btn-glass nav-theme-btn" data-en="☀ Light">☀ 切換淺色</button>
+      <button type="button" id="home-theme-btn" class="btn-glass nav-theme-btn">☀ 切換淺色</button>
       <a class="site-qr btn-glass nav-qr-btn" href="https://lab.astroni.org/" data-url="https://lab.astroni.org/" aria-label="本站網址的 QR code，點一下放大投影" data-en-aria-label="QR code for this site — tap to enlarge for projection" title="放大投影 QR" data-en-title="Enlarge QR for projection">
         <svg class="qr-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7M20 20h1"/></svg>
         <span class="site-qr-label" data-en="QR">QR</span>
@@ -76,11 +76,11 @@
 <section id="home-hero-root" class="home-hero-sec" aria-label="發表會主舞台與入口" data-en-aria-label="Showcase stage and main entries">
   <div id="home-telemetry" class="tele-pill" aria-live="polite">
     <span class="pulse-dot" aria-hidden="true"></span>
-    <span id="tel-live-text" class="mono" data-en="Always open · No install">全天候開放・免安裝</span>
+    <span id="tel-live-text" class="mono"></span>
     <span class="tel-sep" aria-hidden="true">|</span>
-    <span id="tel-labs-meta" class="mono" data-en="17 subjects · 192 interactive sims">17 科 · 192 個互動模擬</span>
+    <span id="tel-labs-meta" class="mono"></span>
     <span class="tel-sep tel-hide-sm" aria-hidden="true">|</span>
-    <span id="tel-exams-meta" class="mono tel-hide-sm" data-en="40 animated GSAT solutions">40 題學測動畫詳解</span>
+    <span id="tel-exams-meta" class="mono tel-hide-sm"></span>
   </div>
 
   <div class="hero-grid">
@@ -111,7 +111,7 @@
                 <span class="entry-name" data-en="Simulation Lab">全科模擬實驗室</span>
               </strong>
               <div class="door-meta">
-                <span id="entry-lab-count" data-en="192 labs">192 個實驗</span>
+                <span id="entry-lab-count"></span>
                 <span class="meta-dot" aria-hidden="true">·</span>
                 <small id="entry-lab-stars" data-en="Hands-on experiments">瀏覽器即開即玩，免登入馬上拖、馬上調</small>
               </div>
@@ -152,7 +152,7 @@
             <strong id="sim-title" data-en="Live Sim: Double-Slit Laser Interference">現場即時模擬：雙狹縫雷射干涉</strong>
           </div>
           <div class="sim-head-actions">
-            <button type="button" class="btn-glass sim-mini-btn" id="auto-show-btn" aria-pressed="true" data-en="✨ Auto: ON">✨ 自動演繹：開</button>
+            <button type="button" class="btn-glass sim-mini-btn" id="auto-show-btn" aria-pressed="true">✨ 自動演繹：開</button>
             <button type="button" class="btn-glass sim-mini-btn" id="sim-switch-btn" data-en="Switch: Kepler ↻">切換：克卜勒軌道 ↻</button>
             <a href="slit-interference.html" class="btn-hero sim-full-btn" id="sim-full-btn" data-en="Full Lab ↗">進完整版 ↗</a>
           </div>
@@ -187,19 +187,19 @@
 
   <div class="kn-metrics" aria-label="站台關鍵數據" data-en-aria-label="Platform highlights">
     <a href="labs.html" class="slab-3d tilt kn-stat">
-      <div class="big-n mono z-mid" data-count="192" data-suffix="+">192+</div>
+      <div class="big-n mono z-mid" id="kn-labs-val"></div>
       <div class="lbl z-mid" data-en="Browser physics &amp; all-subject labs">瀏覽器即時物理與全科模擬</div>
     </a>
     <a href="learn.html?view=exam" class="slab-3d slab-exam tilt kn-stat gold">
-      <div class="big-n mono z-mid" data-count="40" data-suffix="">40</div>
+      <div class="big-n mono z-mid" id="kn-exams-val"></div>
       <div class="lbl z-mid" data-en="2024–2026 GSAT animated solutions">題 113–115 學測動畫詳解＋原聲</div>
     </a>
     <a href="labs.html" class="slab-3d tilt kn-stat">
-      <div class="big-n mono z-mid" data-count="17" data-suffix="">17</div>
+      <div class="big-n mono z-mid" id="kn-subjects-val"></div>
       <div class="lbl z-mid" data-en="Subjects across science, math &amp; arts">科跨自然、數學、人文全領域</div>
     </a>
     <a href="learn.html?view=textbook" class="slab-3d slab-exam tilt kn-stat gold">
-      <div class="big-n mono z-mid" id="kn-ops-val" data-en="60 FPS">60 FPS</div>
+      <div class="big-n mono z-mid" id="kn-ops-val">—</div>
       <div class="lbl z-mid" data-en="Hands-on interactions · Textbook self-study">累計真實操作・含課本自學</div>
     </a>
   </div>
@@ -224,16 +224,16 @@
     </div>
     <div class="entry-grid" id="latest-labs">
 <!-- LATEST-BEGIN（工具產生） -->
-<a class="entry-card" href="english-word-formation.html" data-hans-subject="eng" style="--c:var(--d-eng)"><img class="module-thumb" data-thumb="english-word-formation" src="img/thumbs/english-word-formation-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="English" class="subject-tag">英文</span><h3 data-en="Word Formation">字首字根字尾組字</h3><p data-en="Added 11/29" class="entry-note">11/29 上架</p></a>
-<a class="entry-card" href="election-seats.html" data-hans-subject="civ" style="--c:var(--d-civ)"><img class="module-thumb" data-thumb="election-seats" src="img/thumbs/election-seats-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Civics and Society" class="subject-tag">公民與社會</span><h3 data-en="From Votes to Seats">選票怎麼變成席次</h3><p data-en="Added 11/29" class="entry-note">11/29 上架</p></a>
-<a class="entry-card" href="career-decision-balance.html" data-hans-subject="career" style="--c:var(--d-career)"><img class="module-thumb" data-thumb="career-decision-balance" src="img/thumbs/career-decision-balance-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Career Planning" class="subject-tag">生涯規劃</span><h3 data-en="Decision Balance Sheet">決策平衡單</h3><p data-en="Added 11/28" class="entry-note">11/28 上架</p></a>
-<a class="entry-card" href="school-earthquake-evacuation.html" data-hans-subject="def" style="--c:var(--d-def)"><img class="module-thumb" data-thumb="school-earthquake-evacuation" src="img/thumbs/school-earthquake-evacuation-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Defense Education" class="subject-tag">全民國防</span><h3 data-en="School Earthquake Evacuation">校園地震疏散</h3><p data-en="Added 11/28" class="entry-note">11/28 上架</p></a>
-<a class="entry-card" href="han-character-formation.html" data-hans-subject="chn" style="--c:var(--d-chn)"><img class="module-thumb" data-thumb="han-character-formation" src="img/thumbs/han-character-formation-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Chinese" class="subject-tag">國文</span><h3 data-en="Chinese Character Formation">漢字構造：六書與部件</h3><p data-en="Added 11/27" class="entry-note">11/27 上架</p></a>
-<a class="entry-card" href="sexagenary-cycle.html" data-hans-subject="hist" style="--c:var(--d-hist)"><img class="module-thumb" data-thumb="sexagenary-cycle" src="img/thumbs/sexagenary-cycle-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="History" class="subject-tag">歷史</span><h3 data-en="Gears of the Sexagenary Cycle">干支紀年：天干地支的齒輪</h3><p data-en="Added 11/27" class="entry-note">11/27 上架</p></a>
-<a class="entry-card entry-learn" href="learn.html?view=exam" data-learn-unit="exam-115" data-hans-subject="phy" style="--c:var(--learn)"><img class="module-thumb" data-exam-thumb="exam-115-18" data-v="1f65ba55" src="img/thumbs/exam-115-18-hant-light.webp?v=1f65ba55" alt="" width="720" height="405" loading="lazy"><span data-en="Exam Solutions" class="learn-badge">大考題解</span><span data-en="Exam Solutions · 2026 GSAT Science" class="subject-tag">大考題解・115 學測自然</span><h3 data-en="GSAT physics, 14 worked problems">學測物理 14 題詳解</h3><p data-en="Added 11/27" class="entry-note">11/27 上架</p></a>
-<a class="entry-card entry-learn" href="learn.html?view=exam" data-learn-unit="exam-113" data-hans-subject="phy" style="--c:var(--learn)"><img class="module-thumb" data-exam-thumb="exam-113-27" data-v="86c2bd86" src="img/thumbs/exam-113-27-hant-light.webp?v=86c2bd86" alt="" width="720" height="405" loading="lazy"><span data-en="Exam Solutions" class="learn-badge">大考題解</span><span data-en="Exam Solutions · 2024 GSAT Science" class="subject-tag">大考題解・113 學測自然</span><h3 data-en="GSAT physics, 12 worked problems">學測物理 12 題詳解</h3><p data-en="Added 11/21" class="entry-note">11/21 上架</p></a>
-<a class="entry-card" href="basketball-shot.html" data-hans-subject="pe" style="--c:var(--d-pe)"><img class="module-thumb" data-thumb="basketball-shot" src="img/thumbs/basketball-shot-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Physical Education" class="subject-tag">體育</span><h3 data-en="Basketball Shots and Throwing for Distance">投籃與擲遠</h3><p data-en="Added 11/21" class="entry-note">11/21 上架</p></a>
-<a class="entry-card" href="sir-epidemic.html" data-hans-subject="health" style="--c:var(--d-health)"><img class="module-thumb" data-thumb="sir-epidemic" src="img/thumbs/sir-epidemic-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Health and Nursing" class="subject-tag">健康與護理</span><h3 data-en="How Infections Spread">傳染病的傳播</h3><p data-en="Added 11/21" class="entry-note">11/21 上架</p></a>
+<a class="entry-card" href="english-word-formation.html" data-hans-subject="eng" style="--c:var(--d-eng)"><img class="module-thumb" data-thumb="english-word-formation" src="img/thumbs/english-word-formation-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="English" class="subject-tag">英文</span><h3 data-en="Word Formation">字首字根字尾組字</h3><p data-en="Added 11/29" class="entry-note" data-listed="2026-11-29">11/29 上架</p></a>
+<a class="entry-card" href="election-seats.html" data-hans-subject="civ" style="--c:var(--d-civ)"><img class="module-thumb" data-thumb="election-seats" src="img/thumbs/election-seats-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Civics and Society" class="subject-tag">公民與社會</span><h3 data-en="From Votes to Seats">選票怎麼變成席次</h3><p data-en="Added 11/29" class="entry-note" data-listed="2026-11-29">11/29 上架</p></a>
+<a class="entry-card" href="career-decision-balance.html" data-hans-subject="career" style="--c:var(--d-career)"><img class="module-thumb" data-thumb="career-decision-balance" src="img/thumbs/career-decision-balance-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Career Planning" class="subject-tag">生涯規劃</span><h3 data-en="Decision Balance Sheet">決策平衡單</h3><p data-en="Added 11/28" class="entry-note" data-listed="2026-11-28">11/28 上架</p></a>
+<a class="entry-card" href="school-earthquake-evacuation.html" data-hans-subject="def" style="--c:var(--d-def)"><img class="module-thumb" data-thumb="school-earthquake-evacuation" src="img/thumbs/school-earthquake-evacuation-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Defense Education" class="subject-tag">全民國防</span><h3 data-en="School Earthquake Evacuation">校園地震疏散</h3><p data-en="Added 11/28" class="entry-note" data-listed="2026-11-28">11/28 上架</p></a>
+<a class="entry-card" href="han-character-formation.html" data-hans-subject="chn" style="--c:var(--d-chn)"><img class="module-thumb" data-thumb="han-character-formation" src="img/thumbs/han-character-formation-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Chinese" class="subject-tag">國文</span><h3 data-en="Chinese Character Formation">漢字構造：六書與部件</h3><p data-en="Added 11/27" class="entry-note" data-listed="2026-11-27">11/27 上架</p></a>
+<a class="entry-card" href="sexagenary-cycle.html" data-hans-subject="hist" style="--c:var(--d-hist)"><img class="module-thumb" data-thumb="sexagenary-cycle" src="img/thumbs/sexagenary-cycle-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="History" class="subject-tag">歷史</span><h3 data-en="Gears of the Sexagenary Cycle">干支紀年：天干地支的齒輪</h3><p data-en="Added 11/27" class="entry-note" data-listed="2026-11-27">11/27 上架</p></a>
+<a class="entry-card entry-learn" href="learn.html?view=exam" data-learn-unit="exam-115" data-hans-subject="phy" style="--c:var(--learn)"><img class="module-thumb" data-exam-thumb="exam-115-18" data-v="1f65ba55" src="img/thumbs/exam-115-18-hant-light.webp?v=1f65ba55" alt="" width="720" height="405" loading="lazy"><span data-en="Exam Solutions" class="learn-badge">大考題解</span><span data-en="Exam Solutions · 2026 GSAT Science" class="subject-tag">大考題解・115 學測自然</span><h3 data-en="GSAT physics, 14 worked problems">學測物理 14 題詳解</h3><p data-en="Added 11/27" class="entry-note" data-listed="2026-11-27">11/27 上架</p></a>
+<a class="entry-card entry-learn" href="learn.html?view=exam" data-learn-unit="exam-113" data-hans-subject="phy" style="--c:var(--learn)"><img class="module-thumb" data-exam-thumb="exam-113-27" data-v="86c2bd86" src="img/thumbs/exam-113-27-hant-light.webp?v=86c2bd86" alt="" width="720" height="405" loading="lazy"><span data-en="Exam Solutions" class="learn-badge">大考題解</span><span data-en="Exam Solutions · 2024 GSAT Science" class="subject-tag">大考題解・113 學測自然</span><h3 data-en="GSAT physics, 12 worked problems">學測物理 12 題詳解</h3><p data-en="Added 11/21" class="entry-note" data-listed="2026-11-21">11/21 上架</p></a>
+<a class="entry-card" href="basketball-shot.html" data-hans-subject="pe" style="--c:var(--d-pe)"><img class="module-thumb" data-thumb="basketball-shot" src="img/thumbs/basketball-shot-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Physical Education" class="subject-tag">體育</span><h3 data-en="Basketball Shots and Throwing for Distance">投籃與擲遠</h3><p data-en="Added 11/21" class="entry-note" data-listed="2026-11-21">11/21 上架</p></a>
+<a class="entry-card" href="sir-epidemic.html" data-hans-subject="health" style="--c:var(--d-health)"><img class="module-thumb" data-thumb="sir-epidemic" src="img/thumbs/sir-epidemic-hant-light.webp" alt="" width="720" height="405" loading="lazy"><span data-en="Health and Nursing" class="subject-tag">健康與護理</span><h3 data-en="How Infections Spread">傳染病的傳播</h3><p data-en="Added 11/21" class="entry-note" data-listed="2026-11-21">11/21 上架</p></a>
 <!-- LATEST-END -->
     </div>
   </section>
@@ -247,7 +247,11 @@
 <script src="js/missions/index.js?v=202611291141"></script>
 <script src="js/thumbs.js?v=202611291141"></script>
 <script src="js/home.js?v=202611291141"></script>
+<script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./home-offline.js').catch(function () {});
+</script>
 <script src="js/search.js?v=202611291141"></script>
+<script src="js/exam/114-core.js?v=202611291136"></script>
 <script src="js/home-stage.js?v=202611291141"></script>
 <script src="vendor/katex/katex.min.js"></script>
 <script src="vendor/katex/contrib/auto-render.min.js"></script>

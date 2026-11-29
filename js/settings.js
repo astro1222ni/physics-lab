@@ -131,32 +131,39 @@
     catch (e) { ev = document.createEvent('CustomEvent'); ev.initCustomEvent('lab:settingschange', false, false, { name: name, value: value }); }
     window.dispatchEvent(ev);
   }
+  function setSetting(name, value) {
+    st[name] = value;
+    save();
+    document.querySelectorAll('[data-set="' + name + '"]').forEach(function (x) {
+      x.setAttribute('aria-pressed', String(x.getAttribute('data-val') === String(value)));
+    });
+    if (name === 'lang') {
+      if (urlLang) {
+        try { const u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.href); return; } catch (e) {}
+      }
+      location.reload();
+      return;
+    }
+    if (name === 'theme') applyTheme();
+    if (name === 'fs') applyFont();
+    notify(name, value);
+    if (name === 'theme' || name === 'fs') {
+      window.dispatchEvent(new Event('lab:themechange'));
+      window.dispatchEvent(new Event('resize'));
+    }
+  }
   window.LabSettings = {
     lang: st.lang,
     t: function (zh, en) { return isEn && typeof en === 'string' ? en : zh; }, // 英文可以是空字串
     get: function (name) { return st[name]; },
-    // 開放模組頁面直接切換音效與深淺外觀（使頂列主題鈕與齒輪選單 100% 雙向同步）
     set: function (name, value) {
-      if (name === 'theme') {
-        if (['auto', 'light', 'dark'].indexOf(value) < 0) return;
-        st.theme = value;
-        save();
-        applyTheme();
-        document.querySelectorAll('[data-set="theme"]').forEach(function (x) {
-          x.setAttribute('aria-pressed', String(x.getAttribute('data-val') === st.theme));
-        });
-        notify('theme', st.theme);
-        window.dispatchEvent(new Event('lab:themechange'));
-        window.dispatchEvent(new Event('resize'));
-        return;
-      }
-      if (name !== 'sound') return;
-      st.sound = !!value;
-      save();
-      document.querySelectorAll('[data-set="sound"]').forEach(function (x) {
-        x.setAttribute('aria-pressed', String(x.getAttribute('data-val') === String(st.sound)));
-      });
-      notify('sound', st.sound);
+      if (name === 'sound') value = !!value;
+      else if (name === 'theme') {
+        if (!['light', 'dark', 'auto'].includes(value)) return;
+      } else if (name === 'fs') {
+        if (!FONT_STEPS.some(f => f.v === value)) return;
+      } else return;
+      setSetting(name, value);
     }
   };
 
@@ -391,23 +398,7 @@
         const raw = b.getAttribute('data-val');
         const val = (name === 'fs' || name === 'volume') ? parseFloat(raw) : name === 'sound' ? raw === 'true' : raw;
         if (st[name] === val) return;
-        st[name] = val;
-        save();
-        panel.querySelectorAll('[data-set="' + name + '"]').forEach(function (x) {
-          x.setAttribute('aria-pressed', String(x === b));
-        });
-        if (name === 'lang') { // 語言切換重新載入，確保每段文字都正確；網址帶 ?lang= 時拿掉，改用剛選的語言
-          if (urlLang) {
-            try { const u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.href); return; } catch (e) { /* 舊瀏覽器 */ }
-          }
-          location.reload(); return;
-        }
-        if (name === 'theme') applyTheme();
-        if (name === 'fs') applyFont();
-        notify(name, val);
-        if (name === 'sound' || name === 'volume') return;
-        window.dispatchEvent(new Event('lab:themechange')); // 畫布重畫
-        window.dispatchEvent(new Event('resize'));
+        setSetting(name, val);
       } else if (e.target.closest('.lab-set-reset')) {
         Object.assign(st, DEFAULTS);
         save();

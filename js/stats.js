@@ -74,9 +74,12 @@
   }
   function setOnline(el, n) {
     const item = el.querySelector('.stat-online');
-    if (n == null) { item.hidden = true; return; }
-    item.hidden = false;
-    el.querySelector('[data-k="online"]').textContent = fmtInt(n) + (EN ? '' : ' 人');
+    const value = item.querySelector('[data-k="online"]');
+    const valid = Number.isSafeInteger(n) && n > 0;
+    item.hidden = !valid;
+    value.dataset.count = valid ? String(n) : '';
+    value.textContent = valid ? fmtInt(n) + (EN ? (n === 1 ? ' tab' : ' tabs') :
+      (document.documentElement.lang === 'zh-Hans' ? ' 个分页' : ' 個分頁')) : '—';
   }
   // 瀏覽次數、操作次數用國際單位詞頭（站長 11/14：「改以前綴詞 k M G… 表示」）：
   // 1,000 以上寫 3.39 k、246 k、1.25 M（取三位有效數字、無條件捨去），滑鼠停留看完整數字。
@@ -94,6 +97,7 @@
   }
   function setCount(el, k, n) {
     const v = el.querySelector('[data-k="' + k + '"]');
+    if (n == null) { v.textContent = '—'; v.removeAttribute('title'); return; }
     v.textContent = fmtSI(n);
     v.title = fmtInt(n);
   }
@@ -193,7 +197,7 @@
     if (legacyOn) return;
     legacyOn = true;
     const show = function () {
-      countOnline(onlyHere).then(function (n) { setOnline(targetBar, Math.max(n, document.visibilityState === 'visible' ? 1 : 0)); })
+      countOnline(onlyHere).then(function (n) { setOnline(targetBar, n); })
         .catch(function () { setOnline(targetBar, null); });
     };
     beat().then(function () { show(); if (Math.random() < 0.2) sweepOld(); });
@@ -221,8 +225,7 @@
     const prev = Math.floor(serverNow() / 60000) - 1;
     getJSON('/online/' + prev + (onlineOnlyHere ? '/m/' + here : '/n')).then(function (n) {
       if (onlineMode !== 'new') return;
-      // 剛打開的分頁不在上一分鐘的數字裡；至少算自己一個
-      setOnline(onlineBar, Math.max(+n || 0, document.visibilityState === 'visible' ? 1 : 0));
+      setOnline(onlineBar, n);
     }).catch(function () { setOnline(onlineBar, null); });
   }
   /** 刪掉 KEEP_MINUTES 分鐘以前的計數器（每分鐘由第一個寫入的人做） */
@@ -316,7 +319,11 @@
           const m = all[k] || {};
           ['views', 'ops', 'seconds'].forEach(function (f) { sum[f] += +m[f] || 0; });
         });
-        if (isSummary) fill(totalBar, sum);
+        if (isSummary) {
+          if (!ids.some(id => Number.isFinite(all[id]?.ops))) sum.ops = null;
+          totalBar.hidden = false;
+          fill(totalBar, sum);
+        }
         document.querySelectorAll('.module.live[data-module]').forEach(function (card) {
           if (card === script) return;
           const s = all[card.getAttribute('data-module')] || {};

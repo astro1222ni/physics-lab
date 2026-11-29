@@ -56,7 +56,15 @@
         items.forEach(buildNorm); resolve();
       }
       if (window.LAB_SEARCH_INDEX) { ready(); return; }
-      const script = document.createElement('script'); script.src = 'js/search-index.js?v=home-v2'; script.onload = ready; script.onerror = reject; document.head.appendChild(script);
+      const script = document.createElement('script');
+      script.src = 'js/search-index.js?v=home-v2';
+      script.onload = ready;
+      script.onerror = function () {
+        loading = null;
+        script.remove();
+        reject(new Error('index unavailable'));
+      };
+      document.head.appendChild(script);
     });
     return loading;
   }
@@ -142,7 +150,18 @@
   let renderSeq = 0;
   async function render() {
     const seq = ++renderSeq;
-    if (input.value.trim()) { try { await ensureIndex(); } catch (e) { status.textContent = EN ? "Search could not load. Try again later." : "搜尋暫時無法載入，請稍後再試。"; return; } }
+    if (input.value.trim()) {
+      try { await ensureIndex(); }
+      catch (e) {
+        if (seq !== renderSeq) return;
+        list.replaceChildren();
+        list.hidden = true;
+        status.textContent = navigator.onLine
+          ? (EN ? 'Search could not load. Try again.' : '搜尋暫時無法載入，請再試一次。')
+          : (EN ? 'You are offline. Reconnect to load the search index.' : '目前離線，連線後即可載入搜尋索引。');
+        return;
+      }
+    }
     if (seq !== renderSeq) return;
     reindex();
     const raw = input.value.trim();
@@ -226,6 +245,7 @@
   }
 
   input.addEventListener('input', render);
+  window.addEventListener('online', function () { if (input.value.trim()) render(); });
 
   // Enter：直接進入第一個已上線的結果；方向鍵：在結果之間移動
   input.addEventListener('keydown', function (e) {

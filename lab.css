@@ -2408,6 +2408,15 @@ html[data-theme="light"] .home-page .aurora .orb { opacity: 0.22; filter: blur(8
 }
 html[data-theme="light"] .home-page .keynote-beam { opacity: 0.44; }
 
+/* 捲動中的背景保留目前影格，停下後由同一位置續播。 */
+.home-page.home-scrolling .aurora .orb,
+.home-page.home-scrolling .conic-frame::before,
+.home-page.home-scrolling .ni-medal::after,
+.home-page.home-scrolling .pulse-dot::after,
+.home-page.home-scrolling .hero-h1 .grad,
+.home-page.home-scrolling .keynote-beam { animation-play-state: paused; }
+.home-page .tele-pill [hidden] { display: none; }
+
 @keyframes hpOrbDrift {
   0% { transform: translate3d(0, 0, 0) scale(1); }
   50% { transform: translate3d(40px, 26px, 0) scale(1.07); }

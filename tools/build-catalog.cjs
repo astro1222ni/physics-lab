@@ -216,16 +216,10 @@ const fresh = list.map(x => ({ x, l: x.l, t: firstDates[x.s] && firstDates[x.s].
     return { u, l, t: !u.l && f ? commitTime(f.commit) : 0, o: i };
   }).filter(e => /^\d{4}-\d{2}-\d{2}$/.test(e.l) && e.l <= today))
   .sort((a, b) => b.l.localeCompare(a.l) || b.t - a.t || (!a.u === !b.u ? a.o - b.o : 0));
-const added = l => text(l.slice(5).replace('-', '/') + ' 上架', 'Added ' + l.slice(5).replace('-', '/'), 'p', 'class="entry-note"');
+const added = l => text(l.slice(5).replace('-', '/') + ' 上架', 'Added ' + l.slice(5).replace('-', '/'), 'p', 'class="entry-note" data-listed="' + l + '"');
 const learnCard = (u, meta) => `<a class="entry-card entry-learn" href="${esc(u.href)}" data-learn-unit="${esc(u.id)}" data-hans-subject="${esc(u.subject || 'phy')}" style="--c:var(--learn)">${u.examV ? `<img class="module-thumb" data-exam-thumb="${esc(u.thumb)}" data-v="${u.examV}" src="img/thumbs/${esc(u.thumb)}-hant-light.webp?v=${u.examV}" alt="" width="720" height="405" loading="lazy">` : `<img class="module-thumb" data-thumb="${esc(u.thumb)}" src="img/thumbs/${esc(u.thumb)}-hant-light.webp" alt="" width="720" height="405" loading="lazy">`}${text('大考題解', 'Exam Solutions', 'span', 'class="learn-badge"')}${text('大考題解・' + esc(u.chapter), 'Exam Solutions · ' + esc(u.chapterEn || u.chapter), 'span', 'class="subject-tag"')}${formulaLabel(u.zh, u.en, 'h3')}${meta}</a>`;
 for (const u of learnUnits) if (!u.thumb || !fs.existsSync(path.join(ROOT, 'img/thumbs', u.thumb + '-hant-light.webp'))) throw new Error('大考題解單元缺縮圖 thumb：' + u.id);
 home = marker(home, 'LATEST', fresh.slice(0, 10).map(e => e.u ? learnCard(e.u, added(e.l)) : miniCard(e.x, added(e.l))).join('\n'));
-// 首頁「全科模擬實驗室」入口卡的實驗數
-{
-  const re = /<span id="entry-lab-count" data-en="[^"]*">[^<]*<\/span>/;
-  if (!re.test(home)) throw new Error('首頁缺少 #entry-lab-count');
-  home = home.replace(re, '<span id="entry-lab-count" data-en="' + list.length + ' labs">' + list.length + ' 個實驗</span>');
-}
 const groups = W.LAB_SUBJECT_GROUPS.map(g => {
   const cards = subjects.filter(s => s.group === g.id).map(s => {
     const a = asset(s), live = list.filter(x => x.d === s.dom), plan = dirs[s.id].branches.flatMap(b => b.chapters.flatMap(c => c.modules || [])).filter(m => !W.LAB_LIVE_MODULES.includes(m)).length;

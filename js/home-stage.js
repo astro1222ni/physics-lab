@@ -34,15 +34,13 @@
   function toggleHomeTheme() {
     var next = isLightTheme() ? 'dark' : 'light';
     if (window.LabSettings && LabSettings.set) {
-      LabSettings.set('theme', next);
+      LabSettings.set('theme', next); // 正式設定流程會發 lab:themechange，按鈕文字與減動重畫由監聽處理
     } else {
       root.setAttribute('data-theme', next);
       if (window.LabSyncColorScheme) LabSyncColorScheme();
       try { var cur = JSON.parse(localStorage.getItem('lab-settings') || '{}'); cur.theme = next; localStorage.setItem('lab-settings', JSON.stringify(cur)); } catch (e) {}
       window.dispatchEvent(new Event('lab:themechange'));
     }
-    syncThemeBtnText();
-    if (isReduced) drawOnce();
   }
   if (themeBtn) themeBtn.addEventListener('click', toggleHomeTheme);
   window.addEventListener('lab:themechange', syncThemeBtnText);
@@ -148,15 +146,10 @@
   var trail = [];
   var sectorMarks = [];
 
-  // 固定種子的光子／電子螢幕閃爍點（與 114-core.js 一致的決定性點列）
-  var photonPts = [];
-  (function () {
-    var s = 7;
-    function rnd() { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }
-    for (var k = 0; k < 56; k++) {
-      photonPts.push({ u: rnd(), v: rnd(), phase: rnd() * Math.PI * 2 });
-    }
-  })();
+  // 核心以條紋間距為座標單位，同一種子的短點列是長點列的前綴。
+  var photonPts = window.ExamPhysics.electrons(256, 7);
+  var exposure = 0;
+  var lastSlit = '';
 
   function wlToRGB(nm) {
     var r = 0, g = 0, b = 0;
@@ -268,6 +261,8 @@
 
   function setSim(mode) {
     simMode = mode === 'kepler' ? 'kepler' : 'slit';
+    lastSlit = '';
+    exposure = 0;
     trail.length = 0;
     sectorMarks.length = 0;
     if (sl1 && sl2) {
@@ -402,12 +397,12 @@
     }
   }
 
-  function drawSimLayer(advance) {
+  function drawSimLayer(advance, dt) {
     if (!simX || !sw || !sh || !sl1 || !sl2) return;
     if (advance) {
-      simT += 0.046;
+      simT += 2.76 * dt;
       if (autoShow) {
-        autoPhase += 0.0125;
+        autoPhase += 0.75 * dt;
         if (simMode === 'slit') {
           sl1.value = String(Math.round(540 + Math.sin(autoPhase) * 145));
           sl2.value = String(Math.round(28 + Math.cos(autoPhase * 0.7) * 11));
@@ -492,9 +487,7 @@
       simX.beginPath();
       for (var y = 20; y <= sh - 20; y += 2) {
         var dy = y - cy;
-        var beta = dy * kScale;
-        var env = Math.abs(beta * 0.24) < 0.001 ? 1 : Math.pow(Math.sin(beta * 0.24) / (beta * 0.24), 2);
-        var I = Math.pow(Math.cos(beta), 2) * env;
+        var I = window.ExamPhysics.slit(dy * kScale / Math.PI);
         simX.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',' + (I * 0.96).toFixed(3) + ')';
         simX.fillRect(scrX - 5, y - 1, 12, 2.5);
         var gxCurve = scrX + 16 + I * (sw * 0.165);
@@ -507,30 +500,34 @@
       simX.stroke();
       simX.shadowBlur = 0;
 
-      // 屏幕光子落點微光
-      for (var pi2 = 0; pi2 < photonPts.length; pi2++) {
-        var pt = photonPts[pi2];
-        var py2 = 22 + pt.v * (sh - 44);
-        var b2 = (py2 - cy) * kScale;
-        var env2 = Math.abs(b2 * 0.24) < 0.001 ? 1 : Math.pow(Math.sin(b2 * 0.24) / (b2 * 0.24), 2);
-        var inten = Math.pow(Math.cos(b2), 2) * env2;
-        if (pt.u < inten * 0.92) {
-          var tw = 0.55 + 0.45 * Math.sin(simT * 2.4 + pt.phase);
-          simX.fillStyle = 'rgba(255,255,255,' + (tw * 0.88).toFixed(2) + ')';
-          simX.beginPath();
-          simX.arc(scrX - 4 + (pi2 % 5) * 2.1, py2, 1.35, 0, Math.PI * 2);
-          simX.fill();
-        }
+      // 用同一條紋間距將核心的 u 投影到螢幕，第二個亂數決定橫向位置。
+      var slitKey = nm + '/' + dVal;
+      if (!autoShow && lastSlit !== slitKey) exposure = 0;
+      lastSlit = slitKey;
+      if (advance) exposure += dt * 24;
+      var photonCount = isReduced ? 48 : Math.min(photonPts.length, 1 + Math.floor(exposure));
+      simX.save();
+      simX.beginPath();
+      simX.rect(scrX - 6, 16, 14, sh - 32);
+      simX.clip();
+      simX.fillStyle = 'rgba(255,255,255,0.84)';
+      for (var i = 0; i < photonCount; i++) {
+        var pt = photonPts[i];
+        simX.beginPath();
+        simX.arc(scrX - 4 + pt[1] * 10, cy + pt[0] * Math.PI / kScale, 1.35, 0, Math.PI * 2);
+        simX.fill();
       }
+      simX.restore();
     } else {
       // 克卜勒真實開普勒方程求解（M = E - e sin E）＋ 等面積扇形對比
       var eVal = Number(sl1.value) / 100;
       var spd = Number(sl2.value) / 10;
       if (advance) {
         var prevM = keplerM;
-        keplerM = (keplerM + 0.016 * spd) % (Math.PI * 2);
+        keplerM = (keplerM + 0.96 * dt * spd) % (Math.PI * 2);
         if (Math.floor(keplerM / (Math.PI * 0.5)) !== Math.floor(prevM / (Math.PI * 0.5))) {
-          sectorMarks.push({ m0: keplerM, m1: keplerM + 0.26 });
+          var boundary = Math.floor(keplerM / (Math.PI * 0.5)) * Math.PI * 0.5;
+          sectorMarks.push({ m0: boundary - 0.28, m1: boundary });
           if (sectorMarks.length > 3) sectorMarks.shift();
         }
       }
@@ -544,7 +541,7 @@
       var bAx = a * Math.sqrt(1 - eVal * eVal);
       var c = a * eVal;
       var ox = sw * 0.53, oy = sh * 0.53;
-      var sunX = ox - c, sunY = oy;
+      var sunX = ox + c, sunY = oy;
       var px = ox + a * Math.cos(Ecur), py = oy + bAx * Math.sin(Ecur);
 
       // 軌道橢圓
@@ -600,38 +597,44 @@
   }
 
   function drawOnce() {
-    drawBgLayer();
-    drawSimLayer(false);
+    if (heroVisible) drawBgLayer();
+    if (inView) drawSimLayer(false);
   }
 
   // -------------------- 6. 離屏自動停幀省電（IntersectionObserver + visibilitychange） --------------------
   var heroEl = document.getElementById('home-hero-root') || simC;
-  var inView = true;
+  var heroVisible = false;
+  var inView = false;
+  var lastTick = 0;
+  var scrollTimer = 0;
   var rafId = 0;
   var rafRunning = false;
 
-  function tick() {
-    if (!inView || document.visibilityState !== 'visible' || isReduced) {
+  function tick(now) {
+    if (!heroVisible || document.visibilityState !== 'visible' || isReduced) {
       rafRunning = false;
       rafId = 0;
       return;
     }
     drawBgLayer();
-    drawSimLayer(true);
+    if (inView) drawSimLayer(true, lastTick ? Math.min((now - lastTick) / 1000, 1 / 30) : 1 / 60);
+    lastTick = now;
     rafId = window.requestAnimationFrame(tick);
   }
   function ensureLoop() {
+    if (scrollTimer || !heroVisible || document.visibilityState !== 'visible') return;
     if (isReduced) {
       rafRunning = false;
       drawOnce();
       return;
     }
-    if (!rafRunning && inView && document.visibilityState === 'visible') {
+    if (!rafRunning && heroVisible && document.visibilityState === 'visible') {
       rafRunning = true;
       rafId = window.requestAnimationFrame(tick);
     }
   }
   function stopLoop() {
+    lastTick = 0;
     if (rafId) {
       window.cancelAnimationFrame(rafId);
       rafId = 0;
@@ -639,15 +642,47 @@
     rafRunning = false;
   }
 
-  if ('IntersectionObserver' in window && heroEl) {
-    var heroIo = new IntersectionObserver(function (entries) {
-      for (var i = 0; i < entries.length; i++) {
-        inView = entries[i].isIntersecting;
-      }
-      if (inView) ensureLoop(); else stopLoop();
-    }, { threshold: 0.01 });
-    heroIo.observe(heroEl);
+  function syncVisibility() {
+    if (heroVisible) ensureLoop(); else stopLoop();
   }
+  if ('IntersectionObserver' in window && heroEl) {
+    var stageObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var visible = entry.isIntersecting && entry.intersectionRect.height > 0 && entry.intersectionRect.width > 0;
+        if (entry.target === simC) inView = visible;
+        if (entry.target === heroEl) heroVisible = visible;
+      });
+      syncVisibility();
+    }, { threshold: [0, 0.000001] });
+    stageObserver.observe(heroEl);
+    if (simC && simC !== heroEl) stageObserver.observe(simC);
+  } else {
+    var visible = function (el) {
+      if (!el) return false;
+      var rect = el.getBoundingClientRect();
+      return rect.bottom > 0 && rect.top < window.innerHeight;
+    };
+    var checkView = function () {
+      inView = visible(simC);
+      heroVisible = visible(heroEl);
+      syncVisibility();
+    };
+    checkView();
+    window.addEventListener('scroll', checkView, { passive: true });
+    window.addEventListener('resize', checkView);
+  }
+  window.addEventListener('scroll', function () {
+    if (!scrollTimer) {
+      stopLoop();
+      body.classList.add('home-scrolling');
+    }
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(function () {
+      scrollTimer = 0;
+      body.classList.remove('home-scrolling');
+      ensureLoop();
+    }, 150);
+  }, { passive: true });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') ensureLoop(); else stopLoop();
   });
@@ -666,30 +701,42 @@
 
   function syncTelemetry() {
     if (!totalsEl) return;
-    var txt = totalsEl.textContent || '';
-    // 從 #site-totals 解析目前在線分頁數與操作次數（零後顧正規式）
-    var mOnline = txt.match(/(?:目前在線|目前在线|online now)\s*(\d+)/i) || txt.match(/(\d+)\s*(?:online|人在線|人在线)/i);
-    var mOps = txt.match(/(?:操作次數|操作次数|interactions)\s*([0-9.,]+\s*[kKmM]?)/i);
-    if (mOnline && Number(mOnline[1]) > 0 && telLive) {
-      var n = Number(mOnline[1]);
-      telLive.textContent = tr(
-        '此刻 ' + n + ' 個分頁開著實驗室',
-        '此刻 ' + n + ' 个分页开着实验室',
-        n + (n === 1 ? ' tab open right now' : ' tabs open right now')
-      );
-    } else if (telLive) {
-      telLive.textContent = tr('全天候開放・免安裝', '全天候开放・免安装', 'Always open · No install');
-    }
-    if (mOps && knOps) {
-      knOps.textContent = mOps[1].trim();
-    }
+    var online = totalsEl.querySelector('[data-k="online"]');
+    var ops = totalsEl.querySelector('[data-k="ops"]');
+    var n = online && Number(online.dataset.count);
+    telLive.textContent = n > 0 ? tr('此刻 ' + n + ' 個分頁開著實驗室',
+      '此刻 ' + n + ' 个分页开着实验室', n + (n === 1 ? ' tab' : ' tabs') + ' open right now') : '';
+    telLive.hidden = telLive.previousElementSibling.hidden = telLive.nextElementSibling.hidden = !n;
+    knOps.textContent = ops && !ops.closest('[hidden]') ? ops.textContent : '—';
   }
   if (totalsEl && 'MutationObserver' in window) {
-    new MutationObserver(syncTelemetry).observe(totalsEl, { childList: true, subtree: true, characterData: true });
+    new MutationObserver(syncTelemetry).observe(totalsEl, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'data-count'] });
   }
   syncTelemetry();
 
   // Keynote 數據亮點磚單次輕快數字跳錶（520ms，絕不設 opacity:0 藏內容！）
+  function registryCount(rows, filter) {
+    return Array.isArray(rows) ? (filter ? rows.filter(filter) : rows).length : 0;
+  }
+  var labs = registryCount(window.LAB_LIVE_MODULES);
+  var subjects = registryCount(window.LAB_SUBJECTS);
+  var exams = registryCount(window.LAB_LEARN_UNITS, function (unit) { return /^exam-\d+-\d+$/.test(unit.id); });
+  function metric(id, n) {
+    var el = document.getElementById(id);
+    if (n) {
+      el.dataset.count = String(n);
+      el.textContent = String(n);
+    }
+  }
+  metric('kn-labs-val', labs);
+  metric('kn-subjects-val', subjects);
+  metric('kn-exams-val', exams);
+  var meta = document.getElementById('tel-labs-meta');
+  if (labs && subjects) meta.textContent = tr(subjects + ' 科 · ' + labs + ' 個互動模擬',
+    subjects + ' 科 · ' + labs + ' 个互动模拟', subjects + ' subjects · ' + labs + ' interactive sims');
+  var examMeta = document.getElementById('tel-exams-meta');
+  if (exams) examMeta.textContent = tr(exams + ' 題學測動畫詳解', exams + ' 题学测动画详解', exams + ' animated GSAT solutions');
+  examMeta.previousElementSibling.hidden = !(labs && subjects && exams);
   var counted = false;
   function runCountUp() {
     if (counted || isReduced) return;
@@ -722,20 +769,29 @@
   // 近兩日上架實驗自動標註「剛出爐」（避開已有 .learn-badge 的大考題解卡）
   function markFreshCards() {
     var cards = document.querySelectorAll('#latest-labs .entry-card');
-    for (var i = 0; i < Math.min(4, cards.length); i++) {
+    var today = Math.floor((Date.now() + 8 * 3600000) / 86400000);
+    for (var i = 0; i < cards.length; i++) {
       var c = cards[i];
-      if (c.classList.contains('entry-learn') || c.querySelector('.fresh-pill')) continue;
-      var note = c.querySelector('.entry-note');
-      if (!note) continue;
-      if (/11\/2[89]/.test(note.textContent || '') || i < 2) {
-        var pill = document.createElement('span');
-        pill.className = 'fresh-pill';
+      if (c.classList.contains('entry-learn')) continue;
+      var note = c.querySelector('[data-listed]');
+      var age = note ? today - Date.parse(note.dataset.listed) / 86400000 : NaN;
+      var pill = c.querySelector('.fresh-pill');
+      if (age >= 0 && age < 2) {
+        if (!pill) {
+          pill = document.createElement('span');
+          pill.className = 'fresh-pill';
+          c.appendChild(pill);
+        }
         pill.textContent = tr('剛出爐', '刚出炉', 'NEW');
-        c.appendChild(pill);
-      }
+      } else if (pill) pill.remove();
     }
   }
-  markFreshCards();
+  function refreshFreshCards() {
+    markFreshCards();
+    setTimeout(refreshFreshCards, 86400000 - (Date.now() + 8 * 3600000) % 86400000);
+  }
+  refreshFreshCards();
+  window.addEventListener('pageshow', markFreshCards);
 
   // 語言或主題變更時即時同步所有動態字串與畫布
   window.addEventListener('lab:themechange', function () {
