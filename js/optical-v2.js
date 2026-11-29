@@ -3,7 +3,8 @@
   'use strict';
   var body = document.body;
   if (!body) return;
-  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var motion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  var reduced = motion && motion.matches;
 
   // 建立輕量背景微星塵畫布（不干擾任何 DOM 結構與點擊事件）
   var c = document.createElement('canvas');
@@ -70,11 +71,16 @@
     raf = requestAnimationFrame(loop);
   }
   draw(false);
-  if (!reduced) raf = requestAnimationFrame(loop);
-
-  document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'visible' && !reduced && !raf) raf = requestAnimationFrame(loop);
-  });
+  function syncFrames() {
+    reduced = motion && motion.matches;
+    if (reduced || document.hidden) {
+      cancelAnimationFrame(raf); raf = 0;
+    } else if (!raf) raf = requestAnimationFrame(loop);
+  }
+  if (motion && motion.addEventListener) motion.addEventListener('change', syncFrames);
+  else if (motion && motion.addListener) motion.addListener(syncFrames);
+  document.addEventListener('visibilitychange', syncFrames);
+  syncFrames();
   window.addEventListener('resize', function () { resize(); if (!raf) draw(false); });
   window.addEventListener('lab:themechange', function () { if (!raf) draw(false); });
 

@@ -301,6 +301,16 @@
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const presentation=U.presentation;
     const timing=window.LearnTimings[en?'en':'zh'],scene=LearnScene.create(by('scene')),answers=C?.answers();
+    // 只停畫布，旁白、字幕、板書與學習進度仍沿用播放器的時鐘。
+    const lessonCanvas=by('lesson-art');
+    let sceneVisible=true;
+    if(lessonCanvas && window.IntersectionObserver){
+      sceneVisible=false;
+      new IntersectionObserver(([entry])=>{
+        sceneVisible=entry.intersectionRect.width>0 && entry.intersectionRect.height>0;
+        if(sceneVisible)render();
+      },{threshold:[0,0.00001]}).observe(lessonCanvas);
+    }
     // 11/21 站長：語速照龍騰第 2 章做六檔（0.8–1.8），點一下彈出小選單、記住每個人的選擇（learn-rate）；不在六檔的舊值換成最近一檔（一樣近取靠 1.0 的）
     const RATES=[.8,1,1.2,1.4,1.6,1.8],nearRate=v=>RATES.reduce((a,b)=>{const da=Math.abs(a-v),db=Math.abs(b-v);return db<da-1e-9||(Math.abs(db-da)<1e-9&&Math.abs(b-1)<Math.abs(a-1))?b:a;},1);
     let index=0,t=0,playing=false,speed=nearRate(+read('learn-rate',1)||1),auto=read('learn-auto',true),sound=LabSettings.get('sound');
@@ -531,7 +541,7 @@
         if(wait){board.hidden=false;board.replaceChildren(el('p',null,T('▶ 按播放，本頁 '+rows.length+' 行板書會跟著旁白寫在這裡。','▶ Press play: '+rows.length+' board line'+(rows.length>1?'s':'')+' will be written here as you listen.')));}
         if(p.id.startsWith('6-')&&visible.length)board.scrollTop=board.scrollHeight;
         const disclosure=by('prediction-result');if(disclosure){disclosure.hidden=!r;if(r)rich(disclosure,T(reveal[1],reveal[2]));}}
-      scene.render(p,t,tm,frameModel,en,klass);
+      if(sceneVisible)scene.render(p,t,tm,frameModel,en,klass);
       if(frameModel)readModel();microui();setHaptic(p.id==='1-1'&&playing&&t<(tm.marks.zero??0)&&!document.hidden);
     }
     function heardCurrentTrack(){
