@@ -291,16 +291,17 @@ window.ExamScene=(()=>{
     const mx2=(47-wBot/2)+g.measureText('= ').width+g.measureText('m').width/2;
     line(g,mx1-3.6,y3-9.5,mx1+3.6,y3-1,'#ff8a80',1.6);
     line(g,mx2-3.6,y3+2.5,mx2+3.6,y3+11,'#ff8a80',1.6);
-    // 右側 v 與 a 即時尺度條
+    // 右側 v 與 a 即時尺度條（標註長度為示意）
     const barW=86, bx0=100;
     const vRatio=clamp(cur.speed/7900,0.18,1), vGeoR=clamp(geo.speed/7900,0.18,1);
     const aRatio=clamp(Math.sqrt(cur.acceleration/9.0),0.14,1), aGeoR=clamp(Math.sqrt(geo.acceleration/9.0),0.14,1);
-    fitSci(g,'v',bx0-12,y3-4,16,teal,11,'left',700);
-    box(g,bx0,y3-11,barW*vRatio,5,2,teal);
-    box(g,bx0,y3-5,barW*vGeoR,4,2,gold);
-    fitSci(g,'a',bx0-12,y3+10,16,'#ff8a80',11,'left',700);
-    box(g,bx0,y3+3,barW*aRatio,5,2,'#ff8a80');
-    box(g,bx0,y3+9,barW*aGeoR,4,2,'#fb923c');
+    fitSci(g,'v',bx0-12,y3-5,16,teal,10.5,'left',700);
+    box(g,bx0,y3-12,barW*vRatio,4.5,2,teal);
+    box(g,bx0,y3-6.5,barW*vGeoR,3.5,1.8,gold);
+    fitSci(g,'a',bx0-12,y3+7,16,'#ff8a80',10.5,'left',700);
+    box(g,bx0,y3+0.5,barW*aRatio,4.5,2,'#ff8a80');
+    box(g,bx0,y3+6,barW*aGeoR,3.5,1.8,'#fb923c');
+    fitSci(g,T('長度為示意','Illustrative scale'),bx0+barW,y3+15,92,faint,7.8,'right',600);
     g.restore();
 
     // 第 4 層：重力位能井與 2K = -U 能量天平層（質量陷阱關鍵！）
@@ -318,15 +319,16 @@ window.ExamScene=(()=>{
     const u1x=24+clamp((cur.radius-6791e3)/(geo.radius-6791e3),0,1)*44;
     const u1y=y4-9+22*Math.pow(1-clamp((cur.radius-6791e3)/(geo.radius-6791e3),0,1)*.78,2.1);
     dot(g,u1x,u1y,3.2,teal);dot(g,68,y4-9+22*Math.pow(1-.78,2.1),3.2,gold);
-    // 右半：兩顆衛星質量砝碼與能量天平
-    const tx=138, tilt=s.different?0:(sameR?0:-4.5);
+    // 右半：兩顆衛星質量砝碼與能量天平（小 2：等質量時左端低軌負得更多下沉；質量未知時虛線橫桿＋輕微上下不定擺動，絕不停在 0 水平）
+    const tx=138;
+    const tilt=s.different?(Math.sin((s.wobbleT===undefined?0.62:s.wobbleT)*2.6)*5.4):(sameR?0:-4.8);
     line(g,tx,y4+12,tx,y4-2,'#94a3b8',1.6);
-    line(g,tx-30,y4+2-tilt,tx+30,y4+2+tilt,s.different?'#ff8a80':'#cbd5e1',1.8);
+    line(g,tx-30,y4+2-tilt,tx+30,y4+2+tilt,s.different?'#ff8a80':'#cbd5e1',1.8,s.different?[4,3]:[]);
     box(g,tx-40,y4-12-tilt,22,13,3,s.different?'#4c1d24':'#133a42',teal,1.1);
     fitSci(g,s.different?'m_1?':'m',tx-29,y4-2-tilt,20,s.different?'#ff8a80':teal,9.5,'center',700);
     box(g,tx+18,y4-14+tilt,s.different?26:22,s.different?15:13,3,s.different?'#4c1d24':'#3b2f14',gold,1.1);
     fitSci(g,s.different?'m_2?':'m',tx+(s.different?31:29),y4-3+tilt,24,s.different?'#ffd97d':gold,9.5,'center',700);
-    if(s.different)fitSci(g,'?',tx,y4-4,16,'#ff8a80',13,'center',800);
+    if(s.different)fitSci(g,'↕?',tx,y4-4,22,'#ff8a80',11.5,'center',800);
     g.restore();
 
     // 右側 5 層高對比磨砂資訊卡與虛線引線（x = 210..454，嚴格防超界且動態無矛盾）
@@ -338,9 +340,10 @@ window.ExamScene=(()=>{
     const row3L1=sameR
       ?T('3. 與質量 m 無關：目前已調至 r_1 = r_2','3. Mass m cancels: now at r_1 = r_2')
       :T('3. 與質量 m 無關：T_1 < T_2 ⇒ r_1 < r_2','3. Mass m cancels: T_1 < T_2 ⇒ r_1 < r_2');
+    // 小 1：中英對稱一致同時寫出 v=√(GM/r) 與 a=GM/r^2
     const row3L2=sameR
-      ?T('同軌道 T_1 = T_2 ⇒ v_1 = v_2 · a_1 = a_2','Same orbit: v_1 = v_2 · a_1 = a_2')
-      :T('v = √(GM/r) ⇒ v_1 > v_2 (D✓) · a_1 > a_2 (E✓)','v_1 > v_2 (D✓) · a = GM/r^2 ⇒ a_1 > a_2 (E✓)');
+      ?T('同軌道 T_1 = T_2 ⇒ v_1 = v_2 · a_1 = a_2','Same orbit T_1 = T_2 ⇒ v_1 = v_2 · a_1 = a_2')
+      :T('v=√(GM/r)、a=GM/r^2 ⇒ v_1>v_2 (D✓)、a_1>a_2 (E✓)','v=√(GM/r), a=GM/r^2 ⇒ v_1>v_2 (D✓), a_1>a_2 (E✓)');
     const row4Col=s.different?'#ff8a80':'#7fb6ff';
     const row4L1=s.different
       ?T('4. 質量未知 m_1 ≠ m_2：B、C 無法比較','4. Unknown m_1 ≠ m_2: cannot rank B, C')
@@ -430,6 +433,515 @@ window.ExamScene=(()=>{
     fitSci(g,sameR?T('同軌道：v_1 = v_2 , a_1 = a_2','Same orbit: v_1 = v_2 , a_1 = a_2'):T('必成立：v_1 > v_2 (D) · a_1 > a_2 (E)','Always: v_1 > v_2 (D) · a_1 > a_2 (E)'),rx+8,195,rw-16,sameR?gold:'#6fe0a8',11.2,'left',700);
 
     fitSci(g,s.different?T('質量不同：U、E 隨 m 而異，無法比','Different m: U, E cannot be ranked'):T('軌道同尺度・點下方按鈕拆解五層機制','To scale · Click below to explode layers'),rx+2,226,rw-4,s.different?'#ff8a80':faint,11.2,'left',600);
+  }
+  // ── 114-Q19 真 3D 旋轉拆解舞台（Blender 5.3 烘焙 114-q19.glb + Three.js r160 + KaTeX 銳利浮標 + ?glb=0 幾何退路） ──
+  function buildQ19Scene3D(ctx,s,exploder,onStepRender){
+    const THREE=ctx.THREE, scene=ctx.scene;
+    const disposables=[], track=o=>{if(o)disposables.push(o);return o;};
+    const clonePart=name=>{
+      if(ctx.isFallback)return null;
+      let src=(ctx.parts&&ctx.parts[name])||null;
+      if(!src&&ctx.glb){const rootObj=ctx.glb.scene||ctx.glb;if(rootObj&&typeof rootObj.getObjectByName==='function')src=rootObj.getObjectByName(name);}
+      if(!src)return null;
+      const c=src.clone(true);
+      c.traverse(n=>{
+        if(n.isMesh&&n.material){
+          n.material=Array.isArray(n.material)?n.material.map(m=>track(m.clone())):track(n.material.clone());
+          if(ctx.studioEnv&&!scene.environment)n.material.envMapIntensity=1.15;
+        }
+      });
+      c.position.set(0,0,0);c.rotation.set(0,0,0);c.scale.set(1,1,1);
+      return c;
+    };
+    const setGroupOpacity=(obj,alpha)=>{
+      if(!obj)return;
+      obj.visible=alpha>0.015;
+      if(!obj.visible)return;
+      obj.traverse(n=>{
+        if(n.isMesh&&n.material){
+          const mats=Array.isArray(n.material)?n.material:[n.material];
+          mats.forEach(m=>{
+            if(m.userData&&m.userData.baseOpacity!==undefined){
+              m.transparent=true;m.opacity=m.userData.baseOpacity*alpha;
+            }else if(alpha<0.995){
+              m.transparent=true;m.opacity=alpha;
+            }else{
+              m.opacity=1;m.transparent=!!(m.userData&&m.userData.keepTransparent);
+            }
+          });
+        }
+      });
+    };
+
+    // 攝影棚燈光補充（搭配 PMREM 環境反光凸顯太陽能板、金色隔熱箔與地球晨昏立體感）
+    if(ctx.studioEnv&&!scene.environment)scene.environment=ctx.studioEnv;
+    const hemi=new THREE.HemisphereLight(0xdbeafe,0x091526,0.85);
+    const sun=new THREE.DirectionalLight(0xfffbeb,2.1);sun.position.set(7.5,6.2,5.8);
+    const rim=new THREE.DirectionalLight(0x38bdf8,0.95);rim.position.set(-6.5,-2.5,-5.0);
+    scene.add(hemi,sun,rim);
+
+    // 太空星點背景環
+    const starGeo=track(new THREE.BufferGeometry());
+    const starPos=new Float32Array(240*3);
+    for(let i=0;i<240;i++){
+      const th=i*2.39996, ph=Math.acos(1-2*((i+0.5)/240)), sr=16+((i*7)%9);
+      starPos[i*3]=sr*Math.sin(ph)*Math.cos(th);
+      starPos[i*3+1]=sr*Math.cos(ph);
+      starPos[i*3+2]=sr*Math.sin(ph)*Math.sin(th);
+    }
+    starGeo.setAttribute('position',new THREE.BufferAttribute(starPos,3));
+    const starMat=track(new THREE.PointsMaterial({color:0xbfe8ff,size:0.09,transparent:true,opacity:0.65}));
+    const starPts=new THREE.Points(starGeo,starMat);
+    scene.add(starPts);
+
+    // 建立或載入五大核心模型（含 ?glb=0 基本幾何體退路）
+    let earthObj=clonePart('EarthSphere');
+    if(!earthObj){
+      earthObj=new THREE.Group();
+      const eg=track(new THREE.SphereGeometry(1,32,20));
+      const em=track(new THREE.MeshStandardMaterial({color:0x1d70a2,roughness:0.38,metalness:0.08}));
+      const landG=track(new THREE.TorusGeometry(0.68,0.18,10,24));
+      const landM=track(new THREE.MeshStandardMaterial({color:0x4da876,roughness:0.55}));
+      const landMesh=new THREE.Mesh(landG,landM);landMesh.rotation.x=0.9;landMesh.scale.set(1,1,0.55);
+      earthObj.add(new THREE.Mesh(eg,em),landMesh);
+    }
+    // 地球大氣外層柔和淡青光暈殼
+    const atmoGeo=track(new THREE.SphereGeometry(1.07,28,18));
+    const atmoMat=track(new THREE.MeshBasicMaterial({color:0x67e8f9,transparent:true,opacity:0.16,side:THREE.BackSide}));
+    atmoMat.userData={baseOpacity:0.16,keepTransparent:true};
+    earthObj.add(new THREE.Mesh(atmoGeo,atmoMat));
+
+    let cutawayObj=clonePart('EarthCoreCutaway');
+    if(!cutawayObj){
+      cutawayObj=new THREE.Group();
+      const shell=(r,col,yOff)=>{
+        const g0=track(new THREE.SphereGeometry(r,28,14,0,Math.PI*2,Math.PI*0.5,Math.PI*0.5));
+        const m0=track(new THREE.MeshStandardMaterial({color:col,roughness:0.4,side:THREE.DoubleSide}));
+        const ms=new THREE.Mesh(g0,m0);ms.position.y=yOff;
+        const capG=track(new THREE.CircleGeometry(r,28));
+        const capM=track(new THREE.MeshStandardMaterial({color:col,roughness:0.35}));
+        const cap=new THREE.Mesh(capG,capM);cap.rotation.x=-Math.PI/2;cap.position.y=yOff;
+        const grp=new THREE.Group();grp.add(ms,cap);return grp;
+      };
+      const icG=track(new THREE.SphereGeometry(0.25,20,14));
+      const icM=track(new THREE.MeshStandardMaterial({color:0xfef08a,emissive:0xf59e0b,emissiveIntensity:0.45,roughness:0.25}));
+      const ic=new THREE.Mesh(icG,icM);ic.position.y=0.14;
+      cutawayObj.add(shell(1.0,0x1e88b8,0),shell(0.84,0xea580c,0.04),shell(0.52,0xfbbf24,0.08),ic);
+    }
+
+    let issObj=clonePart('ISS');
+    if(!issObj){
+      issObj=new THREE.Group();
+      const trM=track(new THREE.MeshStandardMaterial({color:0xcbd5e1,metalness:0.7,roughness:0.3}));
+      const mdM=track(new THREE.MeshStandardMaterial({color:0xf1f5f9,metalness:0.55,roughness:0.32}));
+      const pvM=track(new THREE.MeshStandardMaterial({color:0x1d4ed8,metalness:0.45,roughness:0.22}));
+      const gdM=track(new THREE.MeshStandardMaterial({color:0xf59e0b,metalness:0.8,roughness:0.28}));
+      const trG=track(new THREE.BoxGeometry(1.82,0.07,0.07));
+      const md1=new THREE.Mesh(track(new THREE.CylinderGeometry(0.08,0.08,0.82,14)),mdM);md1.rotation.x=Math.PI/2;
+      const md2=new THREE.Mesh(track(new THREE.CylinderGeometry(0.065,0.065,0.52,12)),mdM);md2.rotation.z=Math.PI/2;md2.position.z=0.2;
+      issObj.add(new THREE.Mesh(trG,trM),md1,md2);
+      for(const wx of [-0.82,-0.55,0.55,0.82]){
+        for(const sz of [-0.46,0.46]){
+          const w1=new THREE.Mesh(track(new THREE.BoxGeometry(0.16,0.018,0.64)),pvM);
+          const wf=new THREE.Mesh(track(new THREE.BoxGeometry(0.18,0.012,0.68)),gdM);
+          w1.position.set(wx,0.03,sz);wf.position.set(wx,0.03,sz);
+          issObj.add(wf,w1);
+        }
+      }
+    }
+
+    let geoObj=clonePart('GeoSat');
+    if(!geoObj){
+      geoObj=new THREE.Group();
+      const busM=track(new THREE.MeshStandardMaterial({color:0xf59e0b,metalness:0.82,roughness:0.26}));
+      const dshM=track(new THREE.MeshStandardMaterial({color:0xf8fafc,roughness:0.3,side:THREE.DoubleSide}));
+      const pvM=track(new THREE.MeshStandardMaterial({color:0x1e40af,metalness:0.45,roughness:0.22}));
+      const bus=new THREE.Mesh(track(new THREE.BoxGeometry(0.34,0.36,0.34)),busM);bus.position.x=0.04;
+      const dish=new THREE.Mesh(track(new THREE.SphereGeometry(0.26,20,10,0,Math.PI*2,0,Math.PI*0.42)),dshM);
+      dish.rotation.z=Math.PI/2;dish.position.x=-0.16;
+      const wTop=new THREE.Mesh(track(new THREE.BoxGeometry(0.02,0.66,0.24)),pvM);wTop.position.set(0.04,0.6,0);
+      const wBot=new THREE.Mesh(track(new THREE.BoxGeometry(0.02,0.66,0.24)),pvM);wBot.position.set(0.04,-0.6,0);
+      geoObj.add(bus,dish,wTop,wBot);
+    }
+
+    let wellObj=clonePart('GravityWell');
+    if(!wellObj){
+      const pts=[];
+      for(let i=0;i<=18;i++){
+        const u=i/18, r=0.24+(1.55-0.24)*Math.pow(u,1.35);
+        const y=-0.84*(0.24/r)+0.84*(0.24/1.55);
+        pts.push(new THREE.Vector2(r,y));
+      }
+      const wg=track(new THREE.LatheGeometry(pts,32));
+      const wm=track(new THREE.MeshStandardMaterial({color:0x38bdf8,emissive:0x1d4ed8,emissiveIntensity:0.28,roughness:0.32,transparent:true,opacity:0.72,side:THREE.DoubleSide}));
+      wm.userData={baseOpacity:0.72,keepTransparent:true};
+      wellObj=new THREE.Mesh(wg,wm);
+    }else{
+      wellObj.traverse(n=>{
+        if(n.isMesh&&n.material){
+          const mats=Array.isArray(n.material)?n.material:[n.material];
+          mats.forEach(m=>{m.transparent=true;m.opacity=0.78;m.side=THREE.DoubleSide;m.userData={baseOpacity:0.78,keepTransparent:true};});
+        }
+      });
+    }
+
+    // 3D 立體向量箭頭建構器（高飽和發光圓柱桿 + 圓錐箭頭尖，避免 ACES 曝光沖白）
+    const upAxis=new THREE.Vector3(0,1,0), tmpDir=new THREE.Vector3(), tmpQuat=new THREE.Quaternion();
+    const shaftBaseGeo=track(new THREE.CylinderGeometry(0.036,0.036,1,10));
+    const headBaseGeo=track(new THREE.ConeGeometry(0.095,0.24,12));
+    function makeArrow3D(hex,emHex){
+      const mat=track(new THREE.MeshStandardMaterial({color:hex,emissive:emHex||hex,emissiveIntensity:0.22,roughness:0.35,metalness:0.15}));
+      const grp=new THREE.Group();
+      const shaft=new THREE.Mesh(shaftBaseGeo,mat);
+      const head=new THREE.Mesh(headBaseGeo,mat);
+      grp.add(shaft,head);
+      grp.userData.setVec=(ox,oy,oz,dx,dy,dz,len)=>{
+        if(len<=0.02){grp.visible=false;return;}
+        grp.visible=true;
+        grp.position.set(ox,oy,oz);
+        tmpDir.set(dx,dy,dz).normalize();
+        tmpQuat.setFromUnitVectors(upAxis,tmpDir);
+        grp.quaternion.copy(tmpQuat);
+        const headL=Math.min(0.24,len*0.42), shaftL=Math.max(0.02,len-headL);
+        shaft.scale.set(1,shaftL,1);shaft.position.set(0,shaftL*0.5,0);
+        head.scale.set(1,headL/0.24,1);head.position.set(0,shaftL+headL*0.5,0);
+      };
+      return grp;
+    }
+
+    // 舞台主群組
+    const worldGrp=new THREE.Group();
+    scene.add(worldGrp);
+
+    // 組裝態雙圓軌道環（外圈金色同步軌道 + 內圈青色可調軌道）
+    const R_GEO_3D=4.35, R_MIN_3D=1.12, R_EARTH_3D=0.76;
+    earthObj.scale.setScalar(R_EARTH_3D);
+    worldGrp.add(earthObj);
+
+    const makeOrbitRing=(radius,hex,dashed)=>{
+      if(dashed){
+        const pts=[];
+        for(let i=0;i<=128;i++){const a=i/128*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius));}
+        const lg=track(new THREE.BufferGeometry().setFromPoints(pts));
+        const lm=track(new THREE.LineDashedMaterial({color:hex,dashSize:0.22,gapSize:0.14,transparent:true,opacity:0.85}));
+        lm.userData={baseOpacity:0.85,keepTransparent:true};
+        const ln=new THREE.Line(lg,lm);ln.computeLineDistances();
+        return ln;
+      }
+      const tg=track(new THREE.TorusGeometry(radius,0.024,10,96));
+      const tm=track(new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:0.88}));
+      tm.userData={baseOpacity:0.88,keepTransparent:true};
+      const mesh=new THREE.Mesh(tg,tm);mesh.rotation.x=Math.PI/2;
+      return mesh;
+    };
+    const geoOrbitRing=makeOrbitRing(R_GEO_3D,0xffd97d,true);
+    const curOrbitRing=makeOrbitRing(1.0,0x7ef3df,false);
+    worldGrp.add(geoOrbitRing,curOrbitRing,issObj,geoObj);
+
+    const v1Arrow=makeArrow3D(0x14b8a6,0x0d9488), a1Arrow=makeArrow3D(0xef4444,0xdc2626);
+    const v2Arrow=makeArrow3D(0xf59e0b,0xd97706), a2Arrow=makeArrow3D(0xf97316,0xea580c);
+    worldGrp.add(v1Arrow,a1Arrow,v2Arrow,a2Arrow);
+
+    // ── 五層拆解專屬立體結構（ez > 0 時平滑展開淡入） ──
+    const expRoot=new THREE.Group();
+    worldGrp.add(expRoot);
+
+    // 貫穿五層的中央萬有引力對齊光柱
+    const spineMat=track(new THREE.MeshBasicMaterial({color:0x7ef3df,transparent:true,opacity:0.22}));
+    spineMat.userData={baseOpacity:0.22,keepTransparent:true};
+    const spineMesh=new THREE.Mesh(track(new THREE.CylinderGeometry(0.018,0.018,6.4,10)),spineMat);
+    expRoot.add(spineMesh);
+
+    // 第 1、2 層局部軌道弧段
+    const makeArcTube=(rArc,hex)=>{
+      const tg=track(new THREE.TorusGeometry(rArc,0.022,8,40,Math.PI*0.62));
+      const tm=track(new THREE.MeshBasicMaterial({color:hex,transparent:true,opacity:0.75}));
+      tm.userData={baseOpacity:0.75,keepTransparent:true};
+      const m=new THREE.Mesh(tg,tm);m.rotation.set(Math.PI/2,0,Math.PI*0.19);
+      return m;
+    };
+    const layer1Arc=makeArcTube(1.65,0xffd97d);
+    const layer2Arc=makeArcTube(1.35,0x7ef3df);
+    expRoot.add(layer1Arc,layer2Arc);
+
+    // 第 3 層：克卜勒與向心力質量消去耦合環 + 3D 速率／加速度對照圓柱條
+    const layer3Grp=new THREE.Group();
+    const ring3Mat=track(new THREE.MeshStandardMaterial({color:0x6fe0a8,emissive:0x10b981,emissiveIntensity:0.25,roughness:0.32,transparent:true,opacity:0.85}));
+    ring3Mat.userData={baseOpacity:0.85,keepTransparent:true};
+    const ring3=new THREE.Mesh(track(new THREE.TorusGeometry(1.18,0.026,10,64)),ring3Mat);
+    ring3.rotation.x=Math.PI/2;
+    // 左側一大一小兩顆同軌測試質量球（表現 m 消去，任何質量皆同速率同加速度）
+    const mBig=new THREE.Mesh(track(new THREE.SphereGeometry(0.16,18,14)),track(new THREE.MeshStandardMaterial({color:0x7ef3df,metalness:0.45,roughness:0.25})));
+    const mSmall=new THREE.Mesh(track(new THREE.SphereGeometry(0.085,16,12)),track(new THREE.MeshStandardMaterial({color:0xffd97d,metalness:0.55,roughness:0.25})));
+    mBig.position.set(-0.88,0.08,0.22);mSmall.position.set(-0.56,0.08,0.34);
+    const cancelBar1=new THREE.Mesh(track(new THREE.BoxGeometry(0.42,0.035,0.035)),track(new THREE.MeshBasicMaterial({color:0xff8a80})));
+    cancelBar1.position.set(-0.72,0.08,0.44);cancelBar1.rotation.z=0.58;
+    // 右側四支 3D 橫向比例圓柱（v1, v2, a1, a2）
+    const makeBar3D=(hex,yOff,zOff)=>{
+      const bm=track(new THREE.MeshStandardMaterial({color:hex,emissive:hex,emissiveIntensity:0.3,roughness:0.3}));
+      const b=new THREE.Mesh(track(new THREE.CylinderGeometry(0.042,0.042,1,12)),bm);
+      b.rotation.z=-Math.PI/2;
+      b.userData.setLen=len=>{b.scale.set(1,Math.max(0.08,len),1);b.position.set(-0.22+Math.max(0.08,len)*0.5,yOff,zOff);};
+      return b;
+    };
+    const barV1=makeBar3D(0x7ef3df,0.13,0.18), barV2=makeBar3D(0xffd97d,0.04,0.18);
+    const barA1=makeBar3D(0xff8a80,-0.06,0.18), barA2=makeBar3D(0xfb923c,-0.15,0.18);
+    layer3Grp.add(ring3,mBig,mSmall,cancelBar1,barV1,barV2,barA1,barA2);
+    expRoot.add(layer3Grp);
+
+    // 第 4 層：左側 GravityWell 重力位能漏斗井 + 右側 3D 立體能量天平桿（含小 2 未知質量不定擺動！）
+    const layer4Grp=new THREE.Group();
+    const wellWrap=new THREE.Group();
+    wellObj.scale.setScalar(0.56);
+    wellWrap.position.set(-0.78,0.16,0.05);
+    wellWrap.add(wellObj);
+    // 漏斗井壁上的兩顆軌道能階發光珠（低軌青珠隨高度滑動，同步金珠位於井口外圈）
+    const orbBead1=new THREE.Mesh(track(new THREE.SphereGeometry(0.075,16,12)),track(new THREE.MeshStandardMaterial({color:0x7ef3df,emissive:0x7ef3df,emissiveIntensity:0.65})));
+    const orbBead2=new THREE.Mesh(track(new THREE.SphereGeometry(0.072,16,12)),track(new THREE.MeshStandardMaterial({color:0xffd97d,emissive:0xffd97d,emissiveIntensity:0.6})));
+    const yWellAt=rNorm=>(-0.84*(0.24/rNorm)+0.84*(0.24/1.55))*0.56;
+    orbBead2.position.set(1.38*0.56,yWellAt(1.38),0);
+    wellWrap.add(orbBead1,orbBead2);
+
+    // 右側 3D 能量天平（支點立柱 + 實心樑／未知虛線斷續樑 + 左右衛星砝碼）
+    const scaleWrap=new THREE.Group();
+    scaleWrap.position.set(0.62,-0.18,0.08);
+    const pillarMat=track(new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:0.7,roughness:0.32}));
+    const baseDisc=new THREE.Mesh(track(new THREE.CylinderGeometry(0.24,0.28,0.05,20)),pillarMat);
+    baseDisc.position.y=-0.22;
+    const fulcrum=new THREE.Mesh(track(new THREE.ConeGeometry(0.09,0.34,16)),pillarMat);
+    fulcrum.position.y=-0.03;
+    const beamPivot=new THREE.Group();
+    beamPivot.position.y=0.14;
+    const solidBeamMat=track(new THREE.MeshStandardMaterial({color:0xe2e8f0,metalness:0.65,roughness:0.28}));
+    const solidBeam=new THREE.Mesh(track(new THREE.CylinderGeometry(0.026,0.026,1.24,12)),solidBeamMat);
+    solidBeam.rotation.z=Math.PI/2;
+    // 未知質量時的紅色斷續虛線橫樑段
+    const dashBeamGrp=new THREE.Group();
+    const dashBeamMat=track(new THREE.MeshStandardMaterial({color:0xff8a80,emissive:0xff5252,emissiveIntensity:0.35,roughness:0.3}));
+    for(let k=-2;k<=2;k++){
+      const segM=new THREE.Mesh(track(new THREE.BoxGeometry(0.16,0.045,0.045)),dashBeamMat);
+      segM.position.x=k*0.24;
+      dashBeamGrp.add(segM);
+    }
+    const weight1=new THREE.Mesh(track(new THREE.BoxGeometry(0.22,0.18,0.22)),track(new THREE.MeshStandardMaterial({color:0x14b8a6,metalness:0.45,roughness:0.3})));
+    weight1.position.set(-0.52,0.12,0);
+    const weight2=new THREE.Mesh(track(new THREE.BoxGeometry(0.22,0.18,0.22)),track(new THREE.MeshStandardMaterial({color:0xf59e0b,metalness:0.55,roughness:0.28})));
+    weight2.position.set(0.52,0.12,0);
+    beamPivot.add(solidBeam,dashBeamGrp,weight1,weight2);
+    // 支點上方不定狀態警示雙環（僅 s.different 時顯示）
+    const uncertainRing=new THREE.Mesh(track(new THREE.TorusGeometry(0.13,0.022,8,24)),dashBeamMat);
+    uncertainRing.position.set(0,0.36,0);
+    scaleWrap.add(baseDisc,fulcrum,beamPivot,uncertainRing);
+    layer4Grp.add(wellWrap,scaleWrap);
+    expRoot.add(layer4Grp);
+
+    // 第 5 層（底）：地球內部四層剖面半球引力源
+    const layer5Grp=new THREE.Group();
+    cutawayObj.scale.setScalar(1.06);
+    cutawayObj.rotation.set(0.22,0.35,0);
+    layer5Grp.add(cutawayObj);
+    expRoot.add(layer5Grp);
+
+    let simTime=0, zoomLerp=1;
+    const baseCamDist=Math.hypot(0,4.2,11.2);
+
+    function updateScene(u){
+      const dt=u&&u.dt>0?Math.min(0.1,u.dt):0;
+      const movingExp=exploder&&typeof exploder.step==='function'?exploder.step(dt):false;
+      const ez=clamp(s.explodeK||0,0,1);
+      const reduced=typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(!reduced)simTime+=dt;
+      if(movingExp&&typeof onStepRender==='function')onStepRender();
+
+      const cur=C.orbit(s.height,s.mass), geo=C.orbit(35800,s.mass);
+      const sameR=Math.abs(cur.radius-geo.radius)<80000;
+      const uNorm=clamp((cur.radius-6791e3)/(geo.radius-6791e3),0,1);
+      const rCur3D=R_MIN_3D+(R_GEO_3D-R_MIN_3D)*uNorm;
+
+      // 推進軌道角（組裝態動態繞轉）
+      if(!reduced&&ez<0.995&&dt>0){
+        const rate=0.62*Math.pow(6791e3/cur.radius,1.5);
+        s.orbAngle=(s.orbAngle||0)+dt*Math.max(0.10,rate);
+      }
+      const aCur=-0.75-(s.orbAngle||0);
+      const aGeo=0.95-(s.orbAngle||0)*(cur.period/geo.period);
+
+      // 「放大近地軌道」在組裝態平滑放大整個舞台中心，拆解時自動歸回 1.0 全景比例
+      const targetZoom=(s.zoom>1&&ez<0.5)?2.25:1.0;
+      zoomLerp=reduced?targetZoom:(zoomLerp+(targetZoom-zoomLerp)*Math.min(1,dt*7+0.12));
+      const worldScale=1+(zoomLerp-1)*(1-ez);
+      worldGrp.scale.setScalar(worldScale);
+
+      // 組裝態軌道環與完整地球淡出控制
+      curOrbitRing.scale.set(rCur3D,rCur3D,1);
+      const asmAlpha=clamp(1-ez*1.45,0,1);
+      setGroupOpacity(geoOrbitRing,asmAlpha);
+      setGroupOpacity(curOrbitRing,asmAlpha);
+      earthObj.position.set(0,-2.62*ez,0);
+      earthObj.rotation.y=0.45+simTime*0.14;
+      setGroupOpacity(earthObj,clamp(1-ez*1.35,0,1));
+
+      // 五層鉛直爆炸高度座標（嚴格落在 fov=36° 視野 [-3.5, +3.5] 安全區內）
+      const y1=2.62*ez, y2=1.32*ez, y3=0.04*ez, y4=-1.28*ez, y5=-2.62*ez;
+
+      // 1. GeoSat 位置與姿態：組裝軌道 <-> 第 1 層高軌展示位
+      const gx0=R_GEO_3D*Math.cos(aGeo), gz0=R_GEO_3D*Math.sin(aGeo);
+      const gx1=-0.52, gz1=0.20;
+      const gx=gx0+(gx1-gx0)*ez, gy=y1, gz=gz0+(gz1-gz0)*ez;
+      geoObj.position.set(gx,gy,gz);
+      const geoScale=0.56+0.22*ez;
+      geoObj.scale.setScalar(geoScale);
+      // 組裝態局部 -X 天線精準對準地心 (0,0,0)：rotation.y = -aGeo；拆解態轉為斜朝前下方展示碟盤
+      geoObj.rotation.set(0.18*ez,(-aGeo)*(1-ez)+(-0.65)*ez,-0.22*ez);
+
+      // GeoSat 3D 速度與向心加速度向量
+      const v2OrbitTx=Math.sin(aGeo), v2OrbitTz=-Math.cos(aGeo);
+      const v2Dx=v2OrbitTx*(1-ez)+1.0*ez, v2Dz=v2OrbitTz*(1-ez);
+      const a2Dx=(-Math.cos(aGeo))*(1-ez), a2Dy=-1.0*ez, a2Dz=(-Math.sin(aGeo))*(1-ez);
+      v2Arrow.userData.setVec(gx,gy+0.04*ez,gz,v2Dx,0,v2Dz,0.60+0.10*ez);
+      a2Arrow.userData.setVec(gx,gy-0.06*ez,gz,a2Dx,a2Dy,a2Dz,0.32+0.08*ez);
+
+      // 2. ISS 位置與姿態：組裝近地軌道 <-> 第 2 層低軌展示位
+      const ix0=rCur3D*Math.cos(aCur), iz0=rCur3D*Math.sin(aCur);
+      const ix1=-0.52, iz1=0.20;
+      const ix=ix0+(ix1-ix0)*ez, iy=y2, iz=iz0+(iz1-iz0)*ez;
+      issObj.position.set(ix,iy,iz);
+      const issScale=0.45+0.30*ez;
+      issObj.scale.setScalar(issScale);
+      issObj.rotation.set(0.24*ez,(-aCur+Math.PI*0.5)*(1-ez)+0.32*ez,0.10*ez);
+
+      const v1Len=clamp(0.60*(cur.speed/geo.speed),0.56,1.48);
+      const a1Len=clamp(0.34+0.32*Math.log10(Math.max(1,cur.acceleration/geo.acceleration)),0.34,0.86);
+      const v1Dx=Math.sin(aCur)*(1-ez)+1.0*ez, v1Dz=(-Math.cos(aCur))*(1-ez);
+      const a1Dx=(-Math.cos(aCur))*(1-ez), a1Dy=-1.0*ez, a1Dz=(-Math.sin(aCur))*(1-ez);
+      v1Arrow.userData.setVec(ix,iy+0.05*ez,iz,v1Dx,0,v1Dz,v1Len);
+      a1Arrow.userData.setVec(ix,iy-0.06*ez,iz,a1Dx,a1Dy,a1Dz,a1Len);
+
+      // 3. 五層拆解結構透明度與動態幾何更新
+      const expAlpha=clamp((ez-0.08)/0.82,0,1);
+      expRoot.visible=expAlpha>0.015;
+      if(expRoot.visible){
+        setGroupOpacity(expRoot,expAlpha);
+        spineMesh.scale.set(1,0.82,1);
+        layer1Arc.position.set(-0.50,y1,-0.92);
+        layer2Arc.position.set(-0.50,y2,-0.72);
+        layer3Grp.position.set(0,y3,0);
+        layer4Grp.position.set(0,y4,0);
+        layer5Grp.position.set(-0.12,y5,0);
+
+        // 第 3 層比例尺條更新（與衛星質量滑桿完全無關！）
+        barV1.userData.setLen(1.28*clamp(cur.speed/7900,0.18,1));
+        barV2.userData.setLen(1.28*clamp(geo.speed/7900,0.18,1));
+        barA1.userData.setLen(1.28*clamp(Math.sqrt(cur.acceleration/9.0),0.14,1));
+        barA2.userData.setLen(1.28*clamp(Math.sqrt(geo.acceleration/9.0),0.14,1));
+
+        // 第 4 層位能井能階球與 3D 立體天平更新（修妥小 2：未知質量時天平持續輕微上下不定擺動＋斷續紅樑！）
+        const rWell1=0.30+(1.38-0.30)*uNorm;
+        orbBead1.position.set(-rWell1*0.56,yWellAt(rWell1),0.12);
+        solidBeam.visible=!s.different;
+        dashBeamGrp.visible=!!s.different;
+        uncertainRing.visible=!!s.different;
+        if(s.different){
+          const wob=reduced?-0.22:(Math.sin((simTime||0.65)*2.6)*0.24);
+          beamPivot.rotation.z=wob;
+          weight2.scale.set(1.22,1.28,1.22);
+          uncertainRing.rotation.y=simTime*1.8;
+        }else{
+          // 等質量時：左端低軌衛星 (weight1) 位能更負（U1 < U2, E1 < E2），明確向左下沉 (+0.26 rad)
+          beamPivot.rotation.z=sameR?0:0.26;
+          weight2.scale.set(1,1,1);
+        }
+      }
+
+      // 若處於拆解過渡、動態繞轉或「兩顆質量不同」天平不定擺動狀態，請求下一幀重繪
+      if(movingExp||(!reduced&&(ez<0.995||(s.different&&ez>0.02)))){
+        if(typeof ctx.requestRender==='function')ctx.requestRender();
+      }
+      return baseCamDist;
+    }
+
+    function getCallouts(u){
+      const ez=clamp(s.explodeK||0,0,1);
+      const cur=C.orbit(s.height,s.mass), geo=C.orbit(35800,s.mass);
+      const sameR=Math.abs(cur.radius-geo.radius)<80000;
+      const hStr=Math.round(s.height).toLocaleString('en-US'), r1Str=Math.round(cur.radius/1000).toLocaleString('en-US');
+      const t1Str=cur.period<7200?Math.round(cur.period/60)+'\\text{ min}':(cur.period/3600).toFixed(1)+'\\text{ h}';
+
+      // 組裝態（ez <= 0.04）：右側呈現 2 張即時追蹤繞轉衛星的精簡 KaTeX 對照卡
+      if(ez<=0.04){
+        const uNorm=clamp((cur.radius-6791e3)/(geo.radius-6791e3),0,1);
+        const rCur3D=R_MIN_3D+(R_GEO_3D-R_MIN_3D)*uNorm;
+        const aCur=-0.75-(s.orbAngle||0), aGeo=0.95-(s.orbAngle||0)*(cur.period/geo.period);
+        const ws=worldGrp.scale.x||1;
+        const pIss=[rCur3D*Math.cos(aCur)*ws,0.12,rCur3D*Math.sin(aCur)*ws];
+        const pGeo=[R_GEO_3D*Math.cos(aGeo)*ws,-0.08,R_GEO_3D*Math.sin(aGeo)*ws];
+        const n1=s.height===420?T('ISS 低軌 h=420 km','ISS orbit h=420 km'):T('可調衛星 h='+hStr+' km','Var. sat. h='+hStr+' km');
+        return [
+          {
+            id:'q19-asm-1',pos:pIss,color:teal,highlight:true,
+            title:n1+' · r_{1}='+r1Str+' km',
+            formula:'v_1='+(cur.speed/1000).toFixed(2)+'\\text{ km/s},\\; a_1='+cur.acceleration.toFixed(2)+'\\text{ m/s}^2'
+          },
+          {
+            id:'q19-asm-2',pos:pGeo,color:gold,
+            title:T('同步衛星 h=35,800 km (T_{2}=24 h)','Sync sat. h=35,800 km (T_{2}=24 h)'),
+            formula:sameR
+              ?'r_1=r_2 \\Rightarrow v_1=v_2,\\; a_1=a_2'
+              :'v_2='+(geo.speed/1000).toFixed(2)+'\\text{ km/s},\\; a_2='+geo.acceleration.toFixed(2)+'\\text{ m/s}^2'
+          }
+        ];
+      }
+
+      const y1=2.62*ez, y2=1.32*ez, y3=0.04*ez, y4=-1.28*ez, y5=-2.62*ez;
+      const v1End=-0.52+clamp(0.60*(cur.speed/geo.speed),0.56,1.48);
+
+      // 控制每張卡片 title 與 formula+sub 在寬版 246px 內皆為精準單行（零換行裁切），且下標一律包 {} 避免誤吞標點
+      const c1Title=T('同步高軌 r_{2}=42,171 km','Sync orbit r_{2}=42,171 km');
+      const c1Formula='T_2=24\\text{h},\\; v_2='+(geo.speed/1000).toFixed(2)+'\\text{km/s},\\; a_2='+geo.acceleration.toFixed(2)+'\\text{m/s}^2';
+
+      const c2Name=s.height===420?T('ISS 低軌','ISS orbit'):T('可調軌道','Var. orbit');
+      const c2Title=c2Name+' h='+hStr+' km (r_{1}='+r1Str+' km)';
+      const c2Formula='T_1='+t1Str+',\\; v_1='+(cur.speed/1000).toFixed(2)+'\\text{km/s},\\; a_1='+cur.acceleration.toFixed(2)+'\\text{m/s}^2';
+
+      // 小 1：中英文對稱一致呈現 m 消去、v = √(GM/r)、a = GM/r^2 與 v1>v2 (D✓)、a1>a2 (E✓) 及比例示意
+      const c3Title=sameR
+        ?T('m 消去：同軌 v_{1}=v_{2}、a_{1}=a_{2}','m cancels: same r, v_{1}=v_{2}, a_{1}=a_{2}')
+        :T('m 消去：v_{1}>v_{2}(D✓)、a_{1}>a_{2}(E✓)','m cancels: v_{1}>v_{2}(D✓), a_{1}>a_{2}(E✓)');
+      const c3Formula='v=\\sqrt{GM/r},\\; a=GM/r^2';
+      const c3Sub=T('柱長示意','illustrative');
+
+      // 小 2：等質量低軌負得更多 vs 質量未知天平不定擺動
+      const c4Title=s.different
+        ?T('m_{1}≠m_{2} 天平不定：B、C 無法比','Unknown m_{1}≠m_{2}: cannot rank B, C')
+        :(sameR
+          ?T('等質量同半徑：U_{1}=U_{2}、E_{1}=E_{2}','Equal m, same r: U_{1}=U_{2}, E_{1}=E_{2}')
+          :T('等質量低軌負更多：U_{1}<U_{2}、E_{1}<E_{2}','Equal m: U_{1}<U_{2}, E_{1}<E_{2} (B,C✕)'));
+      const c4Formula=s.different
+        ?'U=-GMm/r,\\; E=-GMm/(2r) \\propto m'
+        :'2K=-U \\Rightarrow E=-K=U/2 < 0';
+
+      const c5Title=T('地心引力源 (M_{E}, R_{E}=6,371 km)','Gravity source (M_{E}, R_{E}=6,371 km)');
+      const c5Formula='GM_E m/r^2 = ma';
+      const c5Sub=T('同一 GM_{E} 定軌道','shared GM_{E}');
+
+      return [
+        {id:'q19-c1',pos:[0.18,y1,0.2],color:gold,title:c1Title,formula:c1Formula,onlyExploded:true},
+        {id:'q19-c2',pos:[Math.min(1.12,v1End),y2,0.2],color:teal,title:c2Title,formula:c2Formula,onlyExploded:true},
+        {id:'q19-c3',pos:[1.15,y3,0.1],color:sameR?gold:'#6fe0a8',highlight:true,title:c3Title,formula:c3Formula,sub:c3Sub,onlyExploded:true},
+        {id:'q19-c4',pos:[1.18,y4,0.1],color:s.different?'#ff8a80':'#7fb6ff',highlight:true,title:c4Title,formula:c4Formula,onlyExploded:true},
+        {id:'q19-c5',pos:[0.86,y5+0.05,0.1],color:faint,title:c5Title,formula:c5Formula,sub:c5Sub,onlyExploded:true}
+      ];
+    }
+
+    updateScene({dt:0,explodeK:s.explodeK||0});
+    return {
+      update:updateScene,
+      getCallouts:getCallouts,
+      dispose(){
+        disposables.forEach(d=>{if(d&&typeof d.dispose==='function')try{d.dispose();}catch(e){}});
+        disposables.length=0;
+      }
+    };
   }
   function spacecraft(g,x,y){
     g.save();g.translate(x,y);g.rotate(-.14);
@@ -664,13 +1176,41 @@ window.ExamScene=(()=>{
     function btn(name,click){const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>{click(b);render();};controls.append(b);return b;}
     function toggle(z,e,cb){const b=btn(T(z,e),b=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);cb(on);});b.setAttribute('aria-pressed','false');return b;}
     if(!def&&q===19){
-      s.hands=true;s.exploded=false;s.explodeK=0;s.orbAngle=0;
+      s.hands=true;s.exploded=false;s.explodeK=0;s.orbAngle=0;s.wobbleT=0.62;
       const reduced=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const easeK=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-      const expLabel=on=>on?T('組回軌道全景','Reassemble orbit view'):T('拆解軌道與力學機制','Explode orbital mechanics');
+      const hasKit=()=>typeof window!=='undefined'&&window.ExamExplodeKit;
+      let stage3DCtl=null;
+      const is3DActive=()=>!!(stage3DCtl&&typeof stage3DCtl.isWebGL==='function'&&stage3DCtl.isWebGL());
+      const notifyStage=()=>{
+        if(stage3DCtl&&typeof stage3DCtl.requestRender==='function')stage3DCtl.requestRender();
+        if(stage3DCtl&&typeof stage3DCtl.syncCallouts==='function')stage3DCtl.syncCallouts();
+      };
+
+      // 以 ExamExplodeKit.bindExploder 統一管理 #q19-explode 雙態緩動（3D 與 ?webgl=0 2D 退路無縫共用！）
+      const exploder=(hasKit()&&typeof window.ExamExplodeKit.bindExploder==='function')
+        ?window.ExamExplodeKit.bindExploder({
+          s:s,
+          root:root,
+          id:'q19-explode',
+          T:T,
+          labels:{
+            off:['拆解 3D 軌道與力學','Explode 3D orbit','拆解 3D 轨道与力学'],
+            on:['組回 3D 軌道全景','Reassemble 3D orbit','组回 3D 轨道全景']
+          },
+          btn:btn,
+          onToggle:()=>{if(!is3DActive())startQ19Loop();notifyStage();},
+          render:()=>{render();notifyStage();}
+        })
+        :null;
+      const expBtn=exploder&&exploder.button?exploder.button:btn(T('拆解軌道與力學機制','Explode orbital mechanics'),b=>{
+        s.exploded=!s.exploded;s.explodeK=s.exploded?1:0;
+        b.setAttribute('aria-pressed',String(s.exploded));
+      });
+      expBtn.id='q19-explode';
+
       let q19Frame=0, q19Prev;
       function startQ19Loop(){
-        if(q19Frame)return;
+        if(is3DActive()||q19Frame)return;
         q19Prev=undefined;
         q19Frame=requestAnimationFrame(tickQ19);
       }
@@ -678,39 +1218,31 @@ window.ExamScene=(()=>{
         if(q19Frame){cancelAnimationFrame(q19Frame);q19Frame=0;}
         q19Prev=undefined;
       }
-      let rawK=0;
       function tickQ19(now){
         q19Frame=0;
+        if(is3DActive())return;
         const details=root.closest('details');
         if(!details||!details.open||document.hidden){q19Prev=undefined;return;}
         const dt=q19Prev===undefined?0:Math.min(.1,(now-q19Prev)/1000);q19Prev=now;
-        const tgt=s.exploded?1:0;
-        let animatingExplode=false;
-        if(reduced()){rawK=tgt;s.explodeK=tgt;}
-        else if(Math.abs(rawK-tgt)>1e-4){rawK=clamp(rawK+(tgt>rawK?1:-1)*dt/.58,0,1);s.explodeK=easeK(rawK);animatingExplode=true;}
-        else{rawK=tgt;s.explodeK=tgt;}
-        if(!reduced()&&s.explodeK<.999){
-          const rate=.55*Math.pow(6791e3/C.orbit(s.height).radius,1.5);
-          s.orbAngle=(s.orbAngle||0)+dt*Math.max(.08,rate);
+        const movingExp=exploder?exploder.step(dt):false;
+        if(!reduced()){
+          if(s.explodeK<.999){
+            const rate=.55*Math.pow(6791e3/C.orbit(s.height).radius,1.5);
+            s.orbAngle=(s.orbAngle||0)+dt*Math.max(.08,rate);
+          }
+          if(s.different&&s.explodeK>.01){
+            s.wobbleT=(s.wobbleT||0)+dt;
+          }
         }
         render();
-        if(animatingExplode||(!reduced()&&s.explodeK<.999))q19Frame=requestAnimationFrame(tickQ19);
+        const needKeep=!reduced()&&(s.explodeK<.999||(s.different&&s.explodeK>.01));
+        if(movingExp||needKeep)q19Frame=requestAnimationFrame(tickQ19);
       }
-      const expBtn=btn(expLabel(false),b=>{
-        s.exploded=!s.exploded;
-        b.setAttribute('aria-pressed',String(s.exploded));
-        b.textContent=expLabel(s.exploded);
-        if(reduced()){rawK=s.exploded?1:0;s.explodeK=rawK;}
-        else startQ19Loop();
-      });
-      expBtn.id='q19-explode';
-      expBtn.setAttribute('aria-pressed','false');
-      expBtn.style.minHeight='44px';expBtn.style.minWidth='44px';expBtn.style.padding='6px 14px';expBtn.style.fontWeight='700';
 
-      const altCtl=range(T('高度 (km)','Altitude (km)'),420,35800,420,v=>{s.height=v;if(Math.abs(C.orbit(v).period/86400-1)<=.01)complete();});
-      const massCtl=range(T('衛星質量 (kg)','Satellite mass (kg)'),1,100,1,v=>s.mass=v);
-      const diffBtn=toggle('兩顆質量不同','Different masses',v=>s.different=v);
-      const zoomBtn=toggle('放大近地軌道','Zoom near Earth',v=>s.zoom=v?3:1);
+      const altCtl=range(T('高度 (km)','Altitude (km)'),420,35800,420,v=>{s.height=v;if(Math.abs(C.orbit(v).period/86400-1)<=.01)complete();notifyStage();});
+      const massCtl=range(T('衛星質量 (kg)','Satellite mass (kg)'),1,100,1,v=>{s.mass=v;notifyStage();});
+      const diffBtn=toggle('兩顆質量不同','Different masses',v=>{s.different=v;if(!is3DActive()&&v)startQ19Loop();notifyStage();});
+      const zoomBtn=toggle('放大近地軌道','Zoom near Earth',v=>{s.zoom=v?3:1;notifyStage();});
       const energy=document.createElement('p'),note=document.createElement('small');
       note.textContent=T('題幹週期取 90 分鐘。模擬以地球平均半徑 6371 km 與指定高度計算圓軌道。','The question rounds the period to 90 minutes. The model uses a mean Earth radius of 6371 km and the selected altitude.');
       readings.append(energy,note);
@@ -734,6 +1266,27 @@ window.ExamScene=(()=>{
         }
         energy.innerHTML=baseHTML+(expHTML?'<br>'+expHTML:'');
       };
+
+      // 優先升級掛載真 3D 旋轉拆解舞台（當 ?webgl=0 或 WebGL 不可用時自動保留上方 2D 退路）
+      if(hasKit()&&typeof window.ExamExplodeKit.mount3DStage==='function'){
+        stage3DCtl=window.ExamExplodeKit.mount3DStage({
+          root:root,
+          canvas2D:canvas,
+          controls:controls,
+          state:s,
+          T:T,
+          id:'q19-3d',
+          glbUrl:'assets/models/exam/114-q19.glb',
+          camera:{pos:[0,4.2,11.2],target:[0,0,0],fov:36,minDistance:3.2,maxDistance:22},
+          explodeBtn:exploder||expBtn,
+          onFallbackRender:()=>{startQ19Loop();render();},
+          buildScene:ctx=>{
+            stopQ19Loop();
+            return buildQ19Scene3D(ctx,s,exploder,()=>render());
+          }
+        });
+      }
+
       const setRangeLabel=(ctl,txt)=>{
         const sp=ctl.input.parentElement&&ctl.input.parentElement.querySelector('span');
         if(sp)sp.textContent=txt;
@@ -741,19 +1294,19 @@ window.ExamScene=(()=>{
       };
       const syncLang=()=>{
         canvas.setAttribute('aria-label',T(...ExamPaper.question.hands));
-        expBtn.textContent=expLabel(s.exploded);
         setRangeLabel(altCtl,T('高度 (km)','Altitude (km)'));
         setRangeLabel(massCtl,T('衛星質量 (kg)','Satellite mass (kg)'));
         diffBtn.textContent=T('兩顆質量不同','Different masses');
         zoomBtn.textContent=T('放大近地軌道','Zoom near Earth');
         note.textContent=T('題幹週期取 90 分鐘。模擬以地球平均半徑 6371 km 與指定高度計算圓軌道。','The question rounds the period to 90 minutes. The model uses a mean Earth radius of 6371 km and the selected altitude.');
+        notifyStage();
         render();
       };
       addEventListener('lab:langchange',syncLang);
-      addEventListener('lab:themechange',()=>render());
+      addEventListener('lab:themechange',()=>{notifyStage();render();});
       const detailsEl=root.closest('details');
-      if(detailsEl)detailsEl.addEventListener('toggle',()=>{if(detailsEl.open)startQ19Loop();else stopQ19Loop();});
-      document.addEventListener('visibilitychange',()=>{if(document.hidden)stopQ19Loop();else startQ19Loop();});
+      if(detailsEl)detailsEl.addEventListener('toggle',()=>{if(detailsEl.open){if(!is3DActive())startQ19Loop();notifyStage();}else stopQ19Loop();});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)stopQ19Loop();else{if(!is3DActive())startQ19Loop();notifyStage();}});
       addEventListener('pagehide',stopQ19Loop);
       startQ19Loop();
     }
