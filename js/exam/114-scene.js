@@ -95,6 +95,7 @@ window.ExamScene=(()=>{
     dot(g,0,0,2.6,color);g.restore();
   }
   function orbit(g,s){
+    if(s.hands)return orbitHands(g,s);
     stars(g);const current=C.orbit(s.height),geo=C.orbit(35800), scale=108*s.zoom/geo.radius, x=133,y=126;
     g.save();g.beginPath();g.rect(0,0,265,250);g.clip();
     for(const [r,color,dash] of [[geo.radius,gold,[5,4]],[current.radius,teal,[]]]){
@@ -136,6 +137,299 @@ window.ExamScene=(()=>{
     label(g,Math.round(s.height).toLocaleString('en-US')+' km',282,149,white,23);
     label(g,T('距地表的高度 h','Altitude above Earth'),282,176,faint,14);
     label(g,T('軌道半徑同尺度','Radii to scale'),282,219,faint,15);
+  }
+  // ── 114-Q19 動手驗證區專屬升級（標竿 114-Q27 同級五層拆解與立體軌道力學，絕不影響詳解錄影與題面圖） ──
+  function fitSci(g,s,x,y,maxW,color=white,size=13,align='left',weight=600){
+    const parts=[],re=/([\^_])(\{[^}]*\}|[A-Za-z0-9]+)/g;let last=0,m;
+    while((m=re.exec(s))){if(m.index>last)parts.push([s.slice(last,m.index),0]);parts.push([m[2].replace(/^\{|\}$/g,''),m[1]==='^'?-1:1]);last=re.lastIndex;}
+    if(last<s.length)parts.push([s.slice(last),0]);
+    const measureAt=sz=>{
+      const fn=k=>weight+' '+(k?sz*.64:sz)+'px system-ui,sans-serif';
+      return parts.reduce((sum,[t,k])=>{g.font=fn(k);return sum+g.measureText(t).width;},0);
+    };
+    let useSize=size*textBoost;
+    const w0=measureAt(useSize);
+    if(maxW>0&&w0>maxW)useSize=Math.max(8.5,useSize*(maxW/w0));
+    const fn=k=>weight+' '+(k?useSize*.64:useSize)+'px system-ui,sans-serif';
+    const widths=parts.map(([t,k])=>{g.font=fn(k);return g.measureText(t).width;}),total=widths.reduce((a,b)=>a+b,0);
+    let pos=x-(align==='right'?total:align==='center'?total/2:0);g.textAlign='left';g.fillStyle=color;
+    parts.forEach(([t,k],i)=>{g.font=fn(k);g.fillText(t,pos,y+(k<0?-useSize*.38:k>0?useSize*.24:0));pos+=widths[i];});
+    return total;
+  }
+  function earthRich(g,x,y,r){
+    g.save();
+    const outer=g.createRadialGradient(x,y,r*.78,x,y,r*1.62);
+    outer.addColorStop(0,'rgba(126,243,223,0.42)');outer.addColorStop(.45,'rgba(56,189,248,0.18)');outer.addColorStop(1,'rgba(56,189,248,0)');
+    g.fillStyle=outer;g.beginPath();g.arc(x,y,r*1.62,0,Math.PI*2);g.fill();
+    g.translate(x,y);g.scale(r,r);g.beginPath();g.arc(0,0,1,0,Math.PI*2);g.clip();
+    const ocean=g.createRadialGradient(-.38,-.42,.04,.2,.22,1.25);
+    ocean.addColorStop(0,'#cffafe');ocean.addColorStop(.36,'#3898c8');ocean.addColorStop(.78,'#0d4a73');ocean.addColorStop(1,'#041527');
+    g.fillStyle=ocean;g.fillRect(-1,-1,2,2);
+    for(const shape of [[[-.98,-.52],[-.63,-.77],[-.39,-.7],[-.23,-.48],[-.42,-.37],[-.46,-.19],[-.64,-.18],[-.58,.02],[-.74,-.08]],[[-.57,.01],[-.34,.08],[-.17,.26],[-.31,.48],[-.52,.79],[-.5,.44]],[[.04,-.44],[.3,-.75],[.7,-.61],[.98,-.46],[.93,-.14],[.64,-.19],[.49,.03],[.3,-.15],[.13,-.08],[.35,.19],[.16,.56],[-.02,.34],[-.13,-.14]]]){
+      g.beginPath();shape.forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.closePath();g.fillStyle='#68c698';g.fill();
+    }
+    g.strokeStyle='rgba(255,255,255,0.34)';g.lineWidth=.09;g.lineCap='round';
+    g.beginPath();g.arc(-.12,-.18,.58,-.4,1.15);g.stroke();
+    g.beginPath();g.arc(.18,.22,.48,1.8,3.1);g.stroke();
+    const term=g.createLinearGradient(-.85,-.65,.92,.72);
+    term.addColorStop(0,'rgba(255,255,255,0.28)');term.addColorStop(.46,'rgba(8,36,56,0)');term.addColorStop(.72,'rgba(3,14,28,0.68)');term.addColorStop(1,'rgba(2,8,18,0.92)');
+    g.fillStyle=term;g.fillRect(-1,-1,2,2);
+    g.restore();
+    g.save();g.strokeStyle='#a5f3fc';g.lineWidth=Math.max(1,r*.075);g.shadowColor='#67e8f9';g.shadowBlur=6;
+    g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.stroke();g.restore();
+  }
+  function issCraft(g,px,py,rot,sc=1){
+    g.save();g.translate(px,py);g.rotate(rot);g.scale(sc,sc);
+    g.fillStyle='rgba(126,243,223,0.22)';g.beginPath();g.arc(0,0,13,0,Math.PI*2);g.fill();
+    // 橫向主桁架與中央加壓實驗艙
+    line(g,-15,0,15,0,'#dbeafe',2.1);
+    const wingG=g.createLinearGradient(0,-11,0,11);
+    wingG.addColorStop(0,'#38bdf8');wingG.addColorStop(.5,'#1d4ed8');wingG.addColorStop(1,'#1e3a8a');
+    for(const wx of [-12.5,-7.2,7.2,12.5]){
+      g.fillStyle=wingG;g.strokeStyle='#7ef3df';g.lineWidth=.85;
+      g.fillRect(wx-2.1,-10.5,4.2,8.2);g.strokeRect(wx-2.1,-10.5,4.2,8.2);
+      g.fillRect(wx-2.1,2.3,4.2,8.2);g.strokeRect(wx-2.1,2.3,4.2,8.2);
+      line(g,wx,-10.2,wx,-2.5,'rgba(224,242,254,0.55)',.6);
+      line(g,wx,2.5,wx,10.2,'rgba(224,242,254,0.55)',.6);
+    }
+    const modG=g.createLinearGradient(-4,-5,4,5);
+    modG.addColorStop(0,'#ffffff');modG.addColorStop(.55,'#cbd5e1');modG.addColorStop(1,'#64748b');
+    box(g,-3.4,-5.4,6.8,10.8,2,modG,'#e2e8f0',.9);
+    box(g,-5.2,-2.2,10.4,4.4,1.5,modG,'#94a3b8',.8);
+    dot(g,0,0,2.2,teal);
+    g.restore();
+  }
+  function geoSatCraft(g,px,py,toEarthAngle,sc=1){
+    g.save();g.translate(px,py);g.rotate(toEarthAngle);g.scale(sc,sc);
+    g.fillStyle='rgba(255,217,125,0.22)';g.beginPath();g.arc(0,0,13,0,Math.PI*2);g.fill();
+    // 上下太陽能翼（垂直於對地指向軸）
+    const pG=g.createLinearGradient(-4,-14,4,14);
+    pG.addColorStop(0,'#2563eb');pG.addColorStop(.5,'#60a5fa');pG.addColorStop(1,'#1e3a8a');
+    g.fillStyle=pG;g.strokeStyle=gold;g.lineWidth=.9;
+    g.fillRect(-2.8,-14.5,5.6,8.8);g.strokeRect(-2.8,-14.5,5.6,8.8);
+    g.fillRect(-2.8,5.7,5.6,8.8);g.strokeRect(-2.8,5.7,5.6,8.8);
+    line(g,0,-14.5,0,14.5,'#fde68a',1.1);
+    // 金色多層隔熱箔（MLI）主艙體
+    const foil=g.createLinearGradient(-5,-4.5,5,4.5);
+    foil.addColorStop(0,'#fef08a');foil.addColorStop(.48,'#f59e0b');foil.addColorStop(1,'#92400e');
+    box(g,-5.2,-4.6,9.2,9.2,2.2,foil,'#fde68a',1);
+    // 朝向 +X（指向地心）的高增益拋物面碟形天線與饋源
+    g.beginPath();g.arc(4.8,0,6.2,-Math.PI*.44,Math.PI*.44);
+    g.strokeStyle='#f8fafc';g.lineWidth=2;g.stroke();
+    line(g,4.8,0,9.6,0,'#cbd5e1',1.1);
+    dot(g,9.8,0,1.7,gold);
+    g.restore();
+  }
+  function earthCoreCutaway(g,cx,cy,r){
+    g.save();
+    // 向上連結高軌與低軌的發光萬有引力場線
+    for(const dx of [-46,-23,0,23,46]){
+      const topY=38, botY=cy-r*.55;
+      line(g,cx+dx*1.12,topY,cx+dx*.42,botY,'rgba(126,243,223,0.20)',1.1,[3,3]);
+      arrow(g,cx+dx*.62,cy-r-15,cx+dx*.46,cy-r-3,'rgba(126,243,223,0.68)',1.5,5.5);
+    }
+    const glow=g.createRadialGradient(cx,cy+4,r*.3,cx,cy+4,r*2.1);
+    glow.addColorStop(0,'rgba(56,189,248,0.34)');glow.addColorStop(1,'rgba(56,189,248,0)');
+    g.fillStyle=glow;g.beginPath();g.arc(cx,cy+4,r*2.1,Math.PI,Math.PI*2);g.fill();
+    // 地球半剖面：外殼海洋、地函、外核、熾亮內核
+    for(const [rk,c0,c1] of [[1,'#38bdf8','#0c4a6e'],[.78,'#f97316','#9a3412'],[.48,'#fbbf24','#d97706'],[.24,'#fef9c3','#fde047']]){
+      const gr=g.createRadialGradient(cx,cy+4,1,cx,cy+4,r*rk);
+      gr.addColorStop(0,c0);gr.addColorStop(1,c1);
+      g.fillStyle=gr;g.beginPath();g.arc(cx,cy+6,r*rk,Math.PI*1.04,Math.PI*1.96);g.closePath();g.fill();
+    }
+    g.strokeStyle='#a5f3fc';g.lineWidth=1.4;g.beginPath();g.arc(cx,cy+6,r,Math.PI*1.04,Math.PI*1.96);g.stroke();
+    line(g,cx-r*.99,cy+6,cx+r*.99,cy+6,'rgba(254,240,138,0.55)',1.1);
+    g.restore();
+  }
+  function orbitHandsExploded(g,s,ez){
+    stars(g);
+    const cur=C.orbit(s.height,s.mass), geo=C.orbit(35800,s.mass);
+    const sameR=Math.abs(cur.radius-geo.radius)<80000;
+    const lerp=(a,b)=>a+(b-a)*ez, cx=102;
+    const y1=lerp(72,27), y2=lerp(100,75), y3=124, y4=lerp(154,173), y5=lerp(196,219);
+    const vLen=clamp(26*(cur.speed/geo.speed),24,64);
+    const aLen=clamp(9+8.5*Math.log10(Math.max(1,cur.acceleration/geo.acceleration)),9,18);
+
+    // 第 5 層（底）：地心萬有引力源（地球剖面與引力場線）
+    g.save();g.globalAlpha=.35+.65*ez;
+    earthCoreCutaway(g,cx,y5,24);
+    fitSci(g,'M_E , R_E = 6,371 km',cx,y5+21,170,white,10.5,'center',700);
+    g.restore();
+
+    // 第 1 層（頂）：高軌同步衛星（T_2 = 24 h）
+    g.save();
+    g.strokeStyle='rgba(255,217,125,0.65)';g.lineWidth=1.6;g.setLineDash([5,4]);
+    g.beginPath();g.arc(cx,y1+130,132,-Math.PI*.67,-Math.PI*.33);g.stroke();g.setLineDash([]);
+    geoSatCraft(g,cx-18,y1,Math.PI*.5,.92);
+    arrow(g,cx-4,y1,cx+26,y1,gold,2.1,6.5);
+    fitSci(g,'v_2',cx+11,y1-8,40,gold,11,'center',700);
+    arrow(g,cx-18,y1+8,cx-18,y1+19,'#fb923c',1.8,5.5);
+    fitSci(g,'a_2',cx-11,y1+19,40,'#fb923c',10.5,'left',700);
+    g.restore();
+
+    // 第 2 層：低軌 ISS／可調衛星（當前 h 與 r_1）
+    g.save();
+    g.strokeStyle='rgba(126,243,223,0.82)';g.lineWidth=1.9;
+    g.beginPath();g.arc(cx,y2+96,98,-Math.PI*.70,-Math.PI*.30);g.stroke();
+    issCraft(g,cx-22,y2,0,.92);
+    arrow(g,cx-6,y2,cx-6+vLen,y2,teal,2.4,7.5);
+    fitSci(g,'v_1',cx-6+vLen*.52,y2-8,44,teal,11.5,'center',700);
+    arrow(g,cx-22,y2+8,cx-22,y2+8+aLen,'#ff8a80',2.2,6);
+    fitSci(g,'a_1',cx-14,y2+20,40,'#ff8a80',10.8,'left',700);
+    g.restore();
+
+    // 第 3 層：克卜勒與運動學耦合層（m 消去，尺度對照條）
+    g.save();g.globalAlpha=ez;
+    box(g,12,y3-17,182,34,7,'#071c28ee','rgba(111,224,168,0.65)',1.2);
+    // 左側 m 約掉徽章（動態精確置中刪除小寫 m）
+    box(g,18,y3-13,58,26,5,'#0d2d3a','#6fe0a8',1);
+    const wTop=fitSci(g,'GMm/r^2',47,y3-2,52,white,9.5,'center',600);
+    g.font='600 '+(9.5*textBoost)+'px system-ui,sans-serif';
+    const mx1=(47-wTop/2)+g.measureText('GM').width+g.measureText('m').width/2;
+    const wBot=fitSci(g,'= ma',47,y3+10,52,'#6fe0a8',10,'center',700);
+    g.font='700 '+(10*textBoost)+'px system-ui,sans-serif';
+    const mx2=(47-wBot/2)+g.measureText('= ').width+g.measureText('m').width/2;
+    line(g,mx1-3.6,y3-9.5,mx1+3.6,y3-1,'#ff8a80',1.6);
+    line(g,mx2-3.6,y3+2.5,mx2+3.6,y3+11,'#ff8a80',1.6);
+    // 右側 v 與 a 即時尺度條
+    const barW=86, bx0=100;
+    const vRatio=clamp(cur.speed/7900,0.18,1), vGeoR=clamp(geo.speed/7900,0.18,1);
+    const aRatio=clamp(Math.sqrt(cur.acceleration/9.0),0.14,1), aGeoR=clamp(Math.sqrt(geo.acceleration/9.0),0.14,1);
+    fitSci(g,'v',bx0-12,y3-4,16,teal,11,'left',700);
+    box(g,bx0,y3-11,barW*vRatio,5,2,teal);
+    box(g,bx0,y3-5,barW*vGeoR,4,2,gold);
+    fitSci(g,'a',bx0-12,y3+10,16,'#ff8a80',11,'left',700);
+    box(g,bx0,y3+3,barW*aRatio,5,2,'#ff8a80');
+    box(g,bx0,y3+9,barW*aGeoR,4,2,'#fb923c');
+    g.restore();
+
+    // 第 4 層：重力位能井與 2K = -U 能量天平層（質量陷阱關鍵！）
+    g.save();g.globalAlpha=ez;
+    box(g,12,y4-17,182,34,7,'#091826ee',s.different?'#ff8a80':'#7fb6ff',1.2);
+    // 左半：負位能井曲線 U(r) < 0
+    line(g,20,y4-10,78,y4-10,'#547488',1,[2,2]);
+    fitSci(g,'0',16,y4-7,10,faint,9,'left');
+    g.beginPath();
+    for(let i=0;i<=24;i++){
+      const u=i/24, px=24+u*52, py=y4-9+22*Math.pow(1-u*.78,2.1);
+      i?g.lineTo(px,py):g.moveTo(px,py);
+    }
+    g.strokeStyle='#7fb6ff';g.lineWidth=1.8;g.stroke();
+    const u1x=24+clamp((cur.radius-6791e3)/(geo.radius-6791e3),0,1)*44;
+    const u1y=y4-9+22*Math.pow(1-clamp((cur.radius-6791e3)/(geo.radius-6791e3),0,1)*.78,2.1);
+    dot(g,u1x,u1y,3.2,teal);dot(g,68,y4-9+22*Math.pow(1-.78,2.1),3.2,gold);
+    // 右半：兩顆衛星質量砝碼與能量天平
+    const tx=138, tilt=s.different?0:(sameR?0:-4.5);
+    line(g,tx,y4+12,tx,y4-2,'#94a3b8',1.6);
+    line(g,tx-30,y4+2-tilt,tx+30,y4+2+tilt,s.different?'#ff8a80':'#cbd5e1',1.8);
+    box(g,tx-40,y4-12-tilt,22,13,3,s.different?'#4c1d24':'#133a42',teal,1.1);
+    fitSci(g,s.different?'m_1?':'m',tx-29,y4-2-tilt,20,s.different?'#ff8a80':teal,9.5,'center',700);
+    box(g,tx+18,y4-14+tilt,s.different?26:22,s.different?15:13,3,s.different?'#4c1d24':'#3b2f14',gold,1.1);
+    fitSci(g,s.different?'m_2?':'m',tx+(s.different?31:29),y4-3+tilt,24,s.different?'#ffd97d':gold,9.5,'center',700);
+    if(s.different)fitSci(g,'?',tx,y4-4,16,'#ff8a80',13,'center',800);
+    g.restore();
+
+    // 右側 5 層高對比磨砂資訊卡與虛線引線（x = 210..454，嚴格防超界且動態無矛盾）
+    g.save();g.globalAlpha=ez;
+    const curName=s.height===420?T('2. ISS 低軌','2. ISS low orbit'):T('2. 可調軌道','2. Variable orbit');
+    const hStr=Math.round(s.height).toLocaleString('en-US'), r1Str=Math.round(cur.radius/1000).toLocaleString('en-US');
+    const t1Str=cur.period<7200?Math.round(cur.period/60)+' min':(cur.period/3600).toFixed(1)+' h';
+    const row3Col=sameR?gold:'#6fe0a8';
+    const row3L1=sameR
+      ?T('3. 與質量 m 無關：目前已調至 r_1 = r_2','3. Mass m cancels: now at r_1 = r_2')
+      :T('3. 與質量 m 無關：T_1 < T_2 ⇒ r_1 < r_2','3. Mass m cancels: T_1 < T_2 ⇒ r_1 < r_2');
+    const row3L2=sameR
+      ?T('同軌道 T_1 = T_2 ⇒ v_1 = v_2 · a_1 = a_2','Same orbit: v_1 = v_2 · a_1 = a_2')
+      :T('v = √(GM/r) ⇒ v_1 > v_2 (D✓) · a_1 > a_2 (E✓)','v_1 > v_2 (D✓) · a = GM/r^2 ⇒ a_1 > a_2 (E✓)');
+    const row4Col=s.different?'#ff8a80':'#7fb6ff';
+    const row4L1=s.different
+      ?T('4. 質量未知 m_1 ≠ m_2：B、C 無法比較','4. Unknown m_1 ≠ m_2: cannot rank B, C')
+      :(sameR
+        ?T('4. 等質量 m_1 = m_2 且同軌道 r_1 = r_2','4. Equal m_1 = m_2 at same radius r_1 = r_2')
+        :T('4. 等質量 m_1 = m_2：2K = −U ⇒ E = U/2 < 0','4. Equal m_1 = m_2: 2K = −U ⇒ E = U/2 < 0'));
+    const row4L2=s.different
+      ?T('U = −GMm/r 與 E = −GMm/(2r) 皆乘上 m','Both U = −GMm/r & E = −GMm/(2r) scale with m')
+      :(sameR
+        ?T('同質量同半徑 ⇒ U_1 = U_2、E_1 = E_2','Same m & r ⇒ U_1 = U_2, E_1 = E_2')
+        :T('r_1 < r_2 負得更多 ⇒ U_1 < U_2、E_1 < E_2','Lower r is more negative ⇒ U_1 < U_2, E_1 < E_2'));
+
+    const cards=[
+      [y1,cx+31,gold,T('1. 同步高軌','1. Sync high orbit')+' (T_2 = 24 h, r_2 = 42,171 km)','v_2 = '+(geo.speed/1000).toFixed(2)+' km/s · a_2 = '+geo.acceleration.toFixed(2)+' m/s^2'],
+      [y2,cx-1+vLen,teal,curName+' (h = '+hStr+' km, r_1 = '+r1Str+' km)','T_1 = '+t1Str+' · v_1 = '+(cur.speed/1000).toFixed(2)+' km/s · a_1 = '+cur.acceleration.toFixed(2)+' m/s^2'],
+      [y3,195,row3Col,row3L1,row3L2],
+      [y4,195,row4Col,row4L1,row4L2],
+      [y5,cx+30,faint,T('5. 地心引力源（R_E = 6,371 km）','5. Earth gravity source (R_E = 6,371 km)'),T('同一地球 GM 固定，決定所有圓軌道運動','Shared Earth GM governs every circular orbit')]
+    ];
+    const bx=210, bw=244, bh=39, maxTxtW=bw-14;
+    cards.forEach(([ry,x0,cCol,l1,l2],idx)=>{
+      const by=clamp(ry-bh/2,3,247-bh);
+      line(g,x0,ry,bx-3,ry,cCol,1.15,[3,2]);
+      box(g,bx,by,bw,bh,6,idx===2?'#0a2834f2':(idx===3&&s.different?'#2a121bf0':'#081622ee'),cCol,idx===2||idx===3?1.45:1.05);
+      fitSci(g,l1,bx+7,by+15,maxTxtW,cCol,11.6,'left',700);
+      fitSci(g,l2,bx+7,by+31.5,maxTxtW,white,10.8,'left',600);
+    });
+    g.restore();
+  }
+  function orbitHands(g,s){
+    const ez=s.explodeK||0;
+    if(ez>.001)return orbitHandsExploded(g,s,ez);
+    stars(g);
+    const current=C.orbit(s.height,s.mass), geo=C.orbit(35800,s.mass);
+    const sameR=Math.abs(current.radius-geo.radius)<80000;
+    const scale=104*s.zoom/geo.radius, cx=132, cy=125;
+
+    g.save();g.beginPath();g.rect(0,0,264,250);g.clip();
+    for(const [r,col,dash] of [[geo.radius,gold,[5,4]],[current.radius,teal,[]]]){
+      g.save();g.shadowColor=col;g.shadowBlur=dash.length?7:11;
+      g.beginPath();g.setLineDash(dash);g.strokeStyle=col;g.lineWidth=1.9;g.arc(cx,cy,r*scale,0,Math.PI*2);g.stroke();
+      g.restore();
+    }
+    g.setLineDash([]);
+    earthRich(g,cx,cy,Math.max(6,C.earthRadius*scale));
+
+    // 同步衛星（逆時針繞行：畫面 y 向下，逆時針為角度遞減，切線方向 (sin a, -cos a)）
+    const aGeo=1.02-(s.orbAngle||0)*(current.period/geo.period), rGeoPx=geo.radius*scale;
+    const gx=cx+rGeoPx*Math.cos(aGeo), gy=cy+rGeoPx*Math.sin(aGeo);
+    if(gx>-30&&gx<290&&gy>-30&&gy<280){
+      const v2Len=clamp(24*(geo.speed/7660),10,28), a2Len=8;
+      arrow(g,gx,gy,gx+Math.sin(aGeo)*v2Len,gy-Math.cos(aGeo)*v2Len,gold,1.9,6);
+      arrow(g,gx,gy,gx-Math.cos(aGeo)*a2Len,gy-Math.sin(aGeo)*a2Len,'#fb923c',1.7,5);
+      geoSatCraft(g,gx,gy,aGeo+Math.PI,.86);
+    }
+
+    // 近地 ISS／可調衛星與即時切線速度 v_1、向心加速度 a_1 向量
+    const aCur=-.73-(s.orbAngle||0), rCurPx=current.radius*scale;
+    const ix=cx+rCurPx*Math.cos(aCur), iy=cy+rCurPx*Math.sin(aCur);
+    const v1Len=clamp(24*(current.speed/7660)*1.35,10,34);
+    const a1Len=clamp(8+14*Math.sqrt(current.acceleration/9.0),8,23);
+    arrow(g,ix,iy,ix+Math.sin(aCur)*v1Len,iy-Math.cos(aCur)*v1Len,teal,2.2,7);
+    arrow(g,ix,iy,ix-Math.cos(aCur)*a1Len,iy-Math.sin(aCur)*a1Len,'#ff8a80',2.1,6.5);
+    issCraft(g,ix,iy,aCur+Math.PI*.5,.88);
+
+    // 左下向量小圖例膠囊
+    box(g,8,220,248,24,6,'rgba(6,18,28,0.84)','rgba(126,243,223,0.28)',1);
+    arrow(g,16,232,32,232,teal,2,5.5);
+    fitSci(g,T('切線速率 v','Speed v'),36,236,88,white,11,'left',600);
+    arrow(g,132,232,148,232,'#ff8a80',2,5.5);
+    fitSci(g,T('向心加速度 a','Centripetal a'),152,236,100,white,11,'left',600);
+    g.restore();
+
+    line(g,266,18,266,232,'#35505f');
+    const rx=274, rw=180;
+    // 右側即時雙衛星數值對照卡
+    box(g,rx,14,rw,94,7,'#081926dd',teal,1.2);
+    fitSci(g,s.height===420?'ISS (h = 420 km)':T('可調衛星','Variable sat.')+' (h = '+Math.round(s.height).toLocaleString('en-US')+' km)',rx+8,33,rw-16,teal,12.5,'left',700);
+    fitSci(g,'r_1 = '+Math.round(current.radius/1000).toLocaleString('en-US')+' km',rx+8,54,rw-16,white,12.5,'left',600);
+    fitSci(g,'v_1 = '+(current.speed/1000).toFixed(2)+' km/s',rx+8,74,rw-16,white,12.5,'left',600);
+    fitSci(g,'a_1 = '+current.acceleration.toFixed(2)+' m/s^2',rx+8,94,rw-16,'#ff8a80',12.5,'left',600);
+
+    box(g,rx,116,rw,88,7,'#081926dd',gold,1.1);
+    fitSci(g,T('同步衛星 (h = 35,800 km)','Sync sat. (h = 35,800 km)'),rx+8,134,rw-16,gold,12,'left',700);
+    fitSci(g,'r_2 = 42,171 km · T_2 = 24 h',rx+8,154,rw-16,white,11.8,'left',600);
+    fitSci(g,'v_2 = '+(geo.speed/1000).toFixed(2)+' km/s · a_2 = '+geo.acceleration.toFixed(2)+' m/s^2',rx+8,174,rw-16,faint,11.2,'left',600);
+    fitSci(g,sameR?T('同軌道：v_1 = v_2 , a_1 = a_2','Same orbit: v_1 = v_2 , a_1 = a_2'):T('必成立：v_1 > v_2 (D) · a_1 > a_2 (E)','Always: v_1 > v_2 (D) · a_1 > a_2 (E)'),rx+8,195,rw-16,sameR?gold:'#6fe0a8',11.2,'left',700);
+
+    fitSci(g,s.different?T('質量不同：U、E 隨 m 而異，無法比','Different m: U, E cannot be ranked'):T('軌道同尺度・點下方按鈕拆解五層機制','To scale · Click below to explode layers'),rx+2,226,rw-4,s.different?'#ff8a80':faint,11.2,'left',600);
   }
   function spacecraft(g,x,y){
     g.save();g.translate(x,y);g.rotate(-.14);
@@ -370,16 +664,98 @@ window.ExamScene=(()=>{
     function btn(name,click){const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=()=>{click(b);render();};controls.append(b);return b;}
     function toggle(z,e,cb){const b=btn(T(z,e),b=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);cb(on);});b.setAttribute('aria-pressed','false');return b;}
     if(!def&&q===19){
-      range(T('高度 (km)','Altitude (km)'),420,35800,420,v=>{s.height=v;if(Math.abs(C.orbit(v).period/86400-1)<=.01)complete();});
-      range(T('衛星質量 (kg)','Satellite mass (kg)'),1,100,1,v=>s.mass=v);
-      toggle('兩顆質量不同','Different masses',v=>s.different=v);
-      toggle('放大近地軌道','Zoom near Earth',v=>s.zoom=v?3:1);
+      s.hands=true;s.exploded=false;s.explodeK=0;s.orbAngle=0;
+      const reduced=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const easeK=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+      const expLabel=on=>on?T('組回軌道全景','Reassemble orbit view'):T('拆解軌道與力學機制','Explode orbital mechanics');
+      let q19Frame=0, q19Prev;
+      function startQ19Loop(){
+        if(q19Frame)return;
+        q19Prev=undefined;
+        q19Frame=requestAnimationFrame(tickQ19);
+      }
+      function stopQ19Loop(){
+        if(q19Frame){cancelAnimationFrame(q19Frame);q19Frame=0;}
+        q19Prev=undefined;
+      }
+      let rawK=0;
+      function tickQ19(now){
+        q19Frame=0;
+        const details=root.closest('details');
+        if(!details||!details.open||document.hidden){q19Prev=undefined;return;}
+        const dt=q19Prev===undefined?0:Math.min(.1,(now-q19Prev)/1000);q19Prev=now;
+        const tgt=s.exploded?1:0;
+        let animatingExplode=false;
+        if(reduced()){rawK=tgt;s.explodeK=tgt;}
+        else if(Math.abs(rawK-tgt)>1e-4){rawK=clamp(rawK+(tgt>rawK?1:-1)*dt/.58,0,1);s.explodeK=easeK(rawK);animatingExplode=true;}
+        else{rawK=tgt;s.explodeK=tgt;}
+        if(!reduced()&&s.explodeK<.999){
+          const rate=.55*Math.pow(6791e3/C.orbit(s.height).radius,1.5);
+          s.orbAngle=(s.orbAngle||0)+dt*Math.max(.08,rate);
+        }
+        render();
+        if(animatingExplode||(!reduced()&&s.explodeK<.999))q19Frame=requestAnimationFrame(tickQ19);
+      }
+      const expBtn=btn(expLabel(false),b=>{
+        s.exploded=!s.exploded;
+        b.setAttribute('aria-pressed',String(s.exploded));
+        b.textContent=expLabel(s.exploded);
+        if(reduced()){rawK=s.exploded?1:0;s.explodeK=rawK;}
+        else startQ19Loop();
+      });
+      expBtn.id='q19-explode';
+      expBtn.setAttribute('aria-pressed','false');
+      expBtn.style.minHeight='44px';expBtn.style.minWidth='44px';expBtn.style.padding='6px 14px';expBtn.style.fontWeight='700';
+
+      const altCtl=range(T('高度 (km)','Altitude (km)'),420,35800,420,v=>{s.height=v;if(Math.abs(C.orbit(v).period/86400-1)<=.01)complete();});
+      const massCtl=range(T('衛星質量 (kg)','Satellite mass (kg)'),1,100,1,v=>s.mass=v);
+      const diffBtn=toggle('兩顆質量不同','Different masses',v=>s.different=v);
+      const zoomBtn=toggle('放大近地軌道','Zoom near Earth',v=>s.zoom=v?3:1);
       const energy=document.createElement('p'),note=document.createElement('small');
       note.textContent=T('題幹週期取 90 分鐘。模擬以地球平均半徑 6371 km 與指定高度計算圓軌道。','The question rounds the period to 90 minutes. The model uses a mean Earth radius of 6371 km and the selected altitude.');
       readings.append(energy,note);
-      additions=(o,geo)=>{energy.classList.toggle('uncertain',s.different);
-        energy.textContent=s.different?T('U、E：質量不知道，比不了','U and E: unknown masses prevent a ranking'):
-          T('兩顆等質量','Equal masses')+' · U = '+(o.potential/1e6).toFixed(2)+' MJ · E = '+(o.energy/1e6).toFixed(2)+' MJ　'+T('同步軌道','Synchronous')+' U = '+(geo.potential/1e6).toFixed(2)+' MJ · E = '+(geo.energy/1e6).toFixed(2)+' MJ';};
+      additions=(o,geo)=>{
+        energy.classList.toggle('uncertain',s.different);
+        const sameR=Math.abs(o.radius-geo.radius)<80000;
+        const baseHTML=s.different
+          ?T('U、E：兩顆衛星質量未知（m<sub>1</sub> ≠ m<sub>2</sub>），U = −GMm/r 與 E = −GMm/(2r) 皆與 m 成正比，無法定出大小。','U and E: with unknown satellite masses (m<sub>1</sub> ≠ m<sub>2</sub>), both U = −GMm/r and E = −GMm/(2r) scale with m and cannot be ranked.')
+          :T('兩顆等質量','Equal masses')+' · U = '+(o.potential/1e6).toFixed(2)+' MJ · E = '+(o.energy/1e6).toFixed(2)+' MJ　'+T('同步軌道','Synchronous')+' U = '+(geo.potential/1e6).toFixed(2)+' MJ · E = '+(geo.energy/1e6).toFixed(2)+' MJ';
+        let expHTML='';
+        if(s.exploded){
+          if(s.different){
+            expHTML=sameR
+              ?T('分層拆解：目前已調至同步軌道高度（r<sub>1</sub> ≈ r<sub>2</sub>），T、v、a 與同步衛星相同；但兩顆衛星質量未知，重力位能 U 與總力學能 E 仍隨各自的 m 而異，無法比較。','Exploded view: at synchronous altitude (r<sub>1</sub> ≈ r<sub>2</sub>), T, v and a match the synchronous satellite; however, with unknown masses, U and E still scale with each satellite’s mass m and cannot be ranked.')
+              :T('分層拆解：萬有引力提供向心力時兩邊衛星質量 m 消去，故 T<sub>1</sub> &lt; T<sub>2</sub> 必得 r<sub>1</sub> &lt; r<sub>2</sub>、v<sub>1</sub> &gt; v<sub>2</sub>（D 對）、a<sub>1</sub> &gt; a<sub>2</sub>（E 對）；但 U = −GMm/r 與 E = −GMm/(2r) 皆乘上未知質量 m，B、C 無法比較。','Exploded view: satellite mass m cancels in circular orbital motion, so T<sub>1</sub> &lt; T<sub>2</sub> guarantees r<sub>1</sub> &lt; r<sub>2</sub>, v<sub>1</sub> &gt; v<sub>2</sub> (choice D) and a<sub>1</sub> &gt; a<sub>2</sub> (choice E); however, U = −GMm/r and E = −GMm/(2r) depend on the unknown mass m, so B and C cannot be ranked.');
+          }else{
+            expHTML=sameR
+              ?T('分層拆解：等質量（m<sub>1</sub> = m<sub>2</sub>）且調至同步軌道高度（r<sub>1</sub> ≈ r<sub>2</sub>）時，兩顆衛星的 T、v、a、U 與 E 皆相同；將高度調低即可觀察 r<sub>1</sub> &lt; r<sub>2</sub> 時 v<sub>1</sub> &gt; v<sub>2</sub>、a<sub>1</sub> &gt; a<sub>2</sub> 與負位能更深的變化。','Exploded view: with equal masses (m<sub>1</sub> = m<sub>2</sub>) at synchronous altitude (r<sub>1</sub> ≈ r<sub>2</sub>), T, v, a, U and E all match; lower the altitude to observe v<sub>1</sub> &gt; v<sub>2</sub>, a<sub>1</sub> &gt; a<sub>2</sub> and deeper negative potential energy.')
+              :T('分層拆解：等質量（m<sub>1</sub> = m<sub>2</sub>）下，由 T<sub>1</sub> &lt; T<sub>2</sub> 得 r<sub>1</sub> &lt; r<sub>2</sub>、v<sub>1</sub> &gt; v<sub>2</sub>（D 對）、a<sub>1</sub> &gt; a<sub>2</sub>（E 對）；且由 2K = −U 得 E = −K = U/2 &lt; 0，軌道越低負得越多，故 U<sub>1</sub> &lt; U<sub>2</sub>、E<sub>1</sub> &lt; E<sub>2</sub>（B、C 皆錯）。','Exploded view: with equal masses (m<sub>1</sub> = m<sub>2</sub>), T<sub>1</sub> &lt; T<sub>2</sub> gives r<sub>1</sub> &lt; r<sub>2</sub>, v<sub>1</sub> &gt; v<sub>2</sub> (choice D) and a<sub>1</sub> &gt; a<sub>2</sub> (choice E); since 2K = −U gives E = −K = U/2 &lt; 0, the lower orbit is more negative, so U<sub>1</sub> &lt; U<sub>2</sub> and E<sub>1</sub> &lt; E<sub>2</sub> (B and C are false).');
+          }
+        }
+        energy.innerHTML=baseHTML+(expHTML?'<br>'+expHTML:'');
+      };
+      const setRangeLabel=(ctl,txt)=>{
+        const sp=ctl.input.parentElement&&ctl.input.parentElement.querySelector('span');
+        if(sp)sp.textContent=txt;
+        ctl.input.setAttribute('aria-label',txt);
+      };
+      const syncLang=()=>{
+        canvas.setAttribute('aria-label',T(...ExamPaper.question.hands));
+        expBtn.textContent=expLabel(s.exploded);
+        setRangeLabel(altCtl,T('高度 (km)','Altitude (km)'));
+        setRangeLabel(massCtl,T('衛星質量 (kg)','Satellite mass (kg)'));
+        diffBtn.textContent=T('兩顆質量不同','Different masses');
+        zoomBtn.textContent=T('放大近地軌道','Zoom near Earth');
+        note.textContent=T('題幹週期取 90 分鐘。模擬以地球平均半徑 6371 km 與指定高度計算圓軌道。','The question rounds the period to 90 minutes. The model uses a mean Earth radius of 6371 km and the selected altitude.');
+        render();
+      };
+      addEventListener('lab:langchange',syncLang);
+      addEventListener('lab:themechange',()=>render());
+      const detailsEl=root.closest('details');
+      if(detailsEl)detailsEl.addEventListener('toggle',()=>{if(detailsEl.open)startQ19Loop();else stopQ19Loop();});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)stopQ19Loop();else startQ19Loop();});
+      addEventListener('pagehide',stopQ19Loop);
+      startQ19Loop();
     }
     let move, hit;
     if(def){const r=def.interactive({s,canvas,controls,readings,output,range,btn,toggle,complete,render:()=>render(),root})||{};hit=r.hit;move=r.move;}
