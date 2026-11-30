@@ -103,22 +103,188 @@
       return;
     }
   }
+  // 分層拆解：1. 礦機電能 Q → 2. kcal↔J 單位閘門 → 3. 0 °C 潛熱融冰 → 4. √10 數量級天平 → 5. 101 尺度底座
+  const L=(zh,en)=>window.LabSettings&&LabSettings.lang==='en'?en:T(zh,en);
+  function handsExploded(g,s,ez){
+    const {mass}=s.unitJ?P.melt(s.energy):{mass:s.energy/80},side=Math.cbrt(mass/ICE);
+    const exp0=Math.floor(Math.log10(mass)),mant=mass/10**exp0,roundUp=mant>=Math.sqrt(10),mag=P.magnitude(mass);
+    const lerp=(a,b)=>a+(b-a)*ez,cx=102,bx=208,bw=244,bh=37;
+    const y1=lerp(96,28),y2=lerp(116,76),y3=lerp(136,125),y4=lerp(156,174),y5=lerp(182,222);
+    // 鉛直能量流主軸與層間傳遞箭頭
+    g.save();g.globalAlpha=.36*ez;
+    line(g,cx,y1+14,cx,y5-12,s.unitJ?'#7ef3df':'#ff8a80',1.3,[4,3]);
+    g.globalAlpha=.8*ez;
+    arrow(g,cx,y1+14,cx,y2-14,'#ffb17a',1.8,6);
+    arrow(g,cx,y2+14,cx,y3-14,s.unitJ?C.teal:C.red,1.8,6);
+    arrow(g,cx,y3+14,cx,y4-14,C.gold,1.8,6);
+    arrow(g,cx,y4+14,cx,y5-14,s.unitJ?C.teal:C.red,1.8,6);
+    g.restore();
+
+    // 第 1 層：全球礦機機櫃陣列（電能輸入 Q）
+    g.save();
+    for(let i=-1;i<=1;i++){
+      const rx=cx+i*46-18,ry=y1-13;
+      // 立體機櫃斜頂受光面
+      g.beginPath();g.moveTo(rx,ry);g.lineTo(rx+6,ry-4);g.lineTo(rx+42,ry-4);g.lineTo(rx+36,ry);g.closePath();
+      g.fillStyle='#3d566b';g.fill();
+      box(g,rx,ry,36,24,3,'#162432','#6e8fa8',1.1);
+      for(let r=0;r<3;r++){
+        const sy=ry+4+r*6.5;
+        line(g,rx+4,sy+2,rx+24,sy+2,'#345068',1.6);
+        const blink=Math.sin((s.animT||0)*4+i*1.7+r)>.1;
+        K.dot(g,rx+30,sy+2,1.8,blink?'#5ef2cd':'#ffb17a');
+      }
+      // 機櫃散熱熱流
+      const ho=((s.animT||0)*14+i*5)%8;
+      g.strokeStyle='rgba(255,177,122,0.65)';g.lineWidth=1.3;
+      g.beginPath();g.moveTo(rx+18,ry-5-ho*.3);g.bezierCurveTo(rx+22,ry-9,rx+14,ry-12,rx+18,ry-15);g.stroke();
+    }
+    g.restore();
+
+    // 第 2 層：kcal ↔ J 單位轉換閘門（關鍵陷阱層）
+    g.save();
+    const gateCol=s.unitJ?C.teal:C.red;
+    box(g,cx-76,y2-13,152,26,6,s.unitJ?'#0b2c2ee8':'#2e1218e8',gateCol,1.5);
+    label(g,'kcal',cx-66,y2+4,C.faint,11.5);
+    label(g,'J',cx+62,y2+4,s.unitJ?C.teal:C.faint,12,'right');
+    if(s.unitJ){
+      line(g,cx-36,y2,cx+44,y2,C.teal,2.4);
+      box(g,cx-26,y2-9,56,18,4,'#134e4a',C.teal,1.1);
+      label(g,'× 4000',cx+2,y2+4,C.white,11.5,'center');
+      mark(g,cx+44,y2,true,6.5);
+    }else{
+      line(g,cx-38,y2+2,cx-14,y2+2,C.red,2.2);
+      line(g,cx-14,y2+2,cx+8,y2-9,C.red,2.2); // 斷開閘刀
+      line(g,cx+16,y2+2,cx+40,y2+2,'#6b4c52',1.8,[3,2]);
+      label(g,'÷ 80 ?!',cx+2,y2+10,C.red,11,'center');
+      mark(g,cx+45,y2,false,6.5);
+    }
+    g.restore();
+
+    // 第 3 層：0 °C 冰晶潛熱融化層（m = Q ÷ L）
+    g.save();
+    box(g,cx-76,y3-13,152,26,6,'#0a1d2ce6','#5b8fb0',1.1);
+    // 左側六角冰晶雪花
+    const ix=cx-48,iy=y3;
+    g.strokeStyle='#bceaff';g.lineWidth=1.4;
+    for(let a=0;a<3;a++){
+      const th=a*Math.PI/3,dx=Math.cos(th)*9,dy=Math.sin(th)*9;
+      line(g,ix-dx,iy-dy,ix+dx,iy+dy,'#bceaff',1.4);
+    }
+    cube(g,cx-26,y3+8,14,'#bfe9ff','#ecf9ff','#7ec0df','#ffffffaa');
+    arrow(g,cx-4,y3,cx+18,y3,'#ffb17a',1.9,6.5);
+    // 右側 0 °C 融水盤與水滴
+    g.fillStyle='rgba(96,195,250,0.45)';g.beginPath();g.ellipse(cx+46,y3+5,22,6,0,0,Math.PI*2);g.fill();
+    g.strokeStyle='#8ad8f8';g.lineWidth=1;g.stroke();
+    label(g,'0 °C',cx+46,y3-2,'#bfe9ff',10.5,'center');
+    g.restore();
+
+    // 第 4 層：√10 ≈ 3.16 對數數量級天平
+    g.save();
+    box(g,cx-78,y4-14,156,28,6,'#071521f0','#48687a',1.1);
+    const xL=cx-66,wL=132,xLog=v=>xL+Math.log10(Math.max(1,Math.min(10,v)))*wL;
+    const xMid=xLog(Math.sqrt(10));
+    g.fillStyle='rgba(94,242,205,0.14)';g.fillRect(xL,y4-10,xMid-xL,11);
+    g.fillStyle='rgba(255,138,128,0.14)';g.fillRect(xMid,y4-10,xL+wL-xMid,11);
+    line(g,xL,y4-2,xL+wL,y4-2,C.white,1.5);
+    for(const v of [1,10]){line(g,xLog(v),y4-6,xLog(v),y4+2,C.faint,1.2);}
+    line(g,xMid,y4-11,xMid,y4+3,C.gold,2);
+    label(g,'1',xL+2,y4+11,C.faint,9.2,'left');
+    label(g,'√10≈3.16',xMid,y4+11,C.gold,9.2,'center');
+    label(g,'10',xL+wL-2,y4+11,C.faint,9.2,'right');
+    K.dot(g,xLog(mant),y4-2,4.4,roundUp?C.red:C.teal);
+    g.restore();
+
+    // 第 5 層：臺北 101 實體立方體尺度底座
+    g.save();
+    const gy=y5+11;
+    g.fillStyle='rgba(18,58,84,0.65)';g.beginPath();g.ellipse(cx,gy+1,78,10,0,0,Math.PI*2);g.fill();
+    g.strokeStyle='#63a4c4';g.lineWidth=1.1;g.stroke();
+    tower(g,cx-38,gy,18);
+    label(g,'101',cx-38,gy+9,C.faint,9.5,'center');
+    const cubeA=s.unitJ?Math.max(10,Math.min(26,18*(side/508)*0.55)):28;
+    ice(g,cx-4,gy,cubeA,.18);
+    if(!s.unitJ&&side>8848){
+      arrow(g,cx+38,gy-2,cx+38,y5-14,C.red,2,6.5);
+      label(g,'×'+(side/508).toFixed(0),cx+54,y5+2,C.red,11,'center');
+    }else{
+      label(g,'×'+(side/508).toFixed(1),cx+44,y5+2,C.teal,11.5,'center');
+    }
+    g.restore();
+
+    // 右側 5 張高對比磨砂引線標示卡（隨拆解進度淡入，保證英文不超 460px 右緣）
+    g.save();g.globalAlpha=ez;
+    const sideTxt=side>=1000?(side/1000).toFixed(1)+' km':Math.round(side)+' m';
+    const cards=[
+      {y:y1,x0:cx+64,col:'#f59e56',bg:'#091824ee',draw:(x,y)=>{
+        label(g,L('1. 礦機耗電轉熱 Q','1. Mining heat input Q'),x,y-4,'#ffb17a',12);
+        sci(g,'Q = '+sciText(s.energy)+' J ('+s.kwh8+L(' 億度)','×10^{8} kWh)'),x,y+12,C.white,11.2);
+      }},
+      {y:y2,x0:cx+78,col:s.unitJ?C.teal:C.red,bg:s.unitJ?'#0a262bf2':'#281117f2',emph:true,draw:(x,y)=>{
+        if(s.unitJ){
+          label(g,L('2. 單位換算：統一成焦耳','2. Unit gate: kcal → J'),x,y-4,C.teal,12);
+          sci(g,'L = 80×4 kJ = 3.2×10^{5} J/kg',x,y+12,C.white,11.3);
+        }else{
+          label(g,L('2. 陷阱：未換成焦耳！','2. Trap: kcal not converted!'),x,y-4,C.red,12);
+          label(g,L('誤拿 80 直接除（差 4000 倍）','Divided by 80 (off by 4000×)'),x,y+12,'#ffc2bc',11.2);
+        }
+      }},
+      {y:y3,x0:cx+78,col:C.gold,bg:'#091824ee',draw:(x,y)=>{
+        label(g,L('3. 0 °C 潛熱融冰 m = Q ÷ L','3. 0 °C ice melt: m = Q ÷ L'),x,y-4,C.gold,12);
+        sci(g,'m ≈ '+sciText(mass)+' kg',x,y+12,C.white,11.5);
+      }},
+      {y:y4,x0:cx+80,col:s.unitJ?C.green:C.red,bg:'#091824ee',draw:(x,y)=>{
+        label(g,L('4. √10 判準：','4. √10 check: ')+mant.toFixed(2)+(roundUp?' ≥ 3.16':' < 3.16'),x,y-4,roundUp?C.red:C.teal,11.8);
+        const tag=s.unitJ&&mag===12?L('（正解 B）',' (choice B)'):!s.unitJ&&mag===16?L('（錯選 C）',' (trap C)'):'';
+        sci(g,(roundUp?L('進位 → 10^{','Round up → 10^{'):L('不進位 → 10^{','Stay → 10^{'))+mag+'} kg'+tag,x,y+12,s.unitJ?C.green:C.red,11.4);
+      }},
+      {y:y5,x0:cx+80,col:s.unitJ?C.faint:C.red,bg:'#091824ee',draw:(x,y)=>{
+        label(g,L('5. 正方體冰山邊長 ≈ ','5. Ice cube side ≈ ')+sideTxt,x,y-4,C.white,11.8);
+        label(g,!s.unitJ&&side>8848?L('超越聖母峰（8.8 km）！','Taller than Mt. Everest!'):L('約 '+(side/508).toFixed(1)+' 棟臺北 101 高','≈ '+(side/508).toFixed(1)+' × Taipei 101'),x,y+12,!s.unitJ&&side>8848?C.red:C.teal,11.3);
+      }}
+    ];
+    cards.forEach(c=>{
+      line(g,c.x0,c.y,bx-3,c.y,c.col,1.2,[3,2]);
+      box(g,bx,c.y-bh/2,bw,bh,6,c.bg,c.col,c.emph?1.6:1.1);
+      c.draw(bx+8,c.y);
+    });
+    g.restore();
+  }
   // 能動手的圖：L 用錯單位時，冰山有多大
   function hands(g,s){
-    const {mass}=s.unitJ?P.melt(s.energy):{mass:s.energy/80},side=Math.cbrt(mass/ICE),ground=226,px=170/1136,a=side*px;
-    line(g,10,ground,300,ground,'#5d7c88',1.5);tower(g,40,ground,508*px);label(g,'101',40,ground+16,C.faint,12,'center');
-    g.save();g.beginPath();g.rect(0,0,300,250);g.clip();ice(g,92,ground,Math.min(a,1e4));g.restore();
-    if(a>200){arrow(g,150,40,150,12,C.red,3);label(g,T('衝出畫面','off the top'),160,30,C.red,14);}
-    line(g,302,20,302,230,'#35505f');
-    sci(g,'Q = '+sciText(s.energy)+' J',314,44,C.white,15);
-    sci(g,s.unitJ?'L = 3.2×10^{5} J/kg':'L = 80（kcal/kg）',314,74,s.unitJ?C.teal:C.red,15);
-    sci(g,'m = '+sciText(mass)+' kg',314,112,C.gold,16);
-    label(g,T('冰山邊長','Iceberg side'),314,150,C.faint,13);label(g,side>=1000?(side/1000).toFixed(1)+' km':Math.round(side)+' m',314,176,C.white,20);
-    if(!s.unitJ&&side>8848)label(g,T('比聖母峰還高','taller than Everest'),314,206,C.red,14);
-    if(s.unitJ)label(g,T('約 '+(side/508).toFixed(1)+' 棟 101 高','≈ '+(side/508).toFixed(1)+' × Taipei 101'),314,206,C.teal,14);
+    const ez=s.explodeK||0;
+    if(ez>.001)return handsExploded(g,s,ez);
+    const {mass}=s.unitJ?P.melt(s.energy):{mass:s.energy/80},mag=P.magnitude(mass),side=Math.cbrt(mass/ICE),ground=224,px=164/1136,a=side*px;
+    // 海平面光澤與深海層
+    const seaG=g.createLinearGradient(0,ground,0,250);seaG.addColorStop(0,'#174a6bcc');seaG.addColorStop(1,'#061523ee');
+    g.fillStyle=seaG;g.fillRect(8,ground,290,26);
+    line(g,8,ground,298,ground,'#7fd4f5',1.6);
+    for(let wx=24;wx<286;wx+=44){
+      const sh=((s.animT||0)*16+wx)%18-9;
+      line(g,wx+sh,ground+7,wx+sh+18,ground+7,'rgba(165,232,255,0.28)',1);
+    }
+    tower(g,42,ground,508*px);
+    label(g,'101',42,ground+14,C.white,11.5,'center');
+    label(g,'508 m',42,ground-508*px-6,C.faint,10.5,'center');
+    g.save();g.beginPath();g.rect(0,0,298,250);g.clip();ice(g,94,ground,Math.min(a,1e4),.16);g.restore();
+    if(a>200){
+      box(g,106,10,136,26,6,'#2b1016ee',C.red,1.3);
+      arrow(g,122,31,122,15,C.red,2.4,7);
+      label(g,L('衝出畫面！','Off the top!'),134,28,C.red,13.5);
+    }
+    box(g,304,14,148,222,8,'#081724dd','#355466',1.2);
+    sci(g,'Q = '+sciText(s.energy)+' J',314,39,C.white,14.2);
+    sci(g,s.unitJ?'L = 3.2×10^{5} J/kg':L('L = 80（未換 J）','L = 80 (kcal/kg)'),314,65,s.unitJ?C.teal:C.red,14.2);
+    line(g,314,79,442,79,'#264152',1);
+    sci(g,'m = '+sciText(mass)+' kg',314,103,C.gold,15);
+    sci(g,L('數量級 10^{'+mag+'} kg','Order: 10^{'+mag+'} kg'),314,129,s.unitJ?C.green:C.red,14);
+    label(g,L('正方體冰山邊長','Ice cube side'),314,158,C.faint,12.5);
+    label(g,side>=1000?(side/1000).toFixed(1)+' km':Math.round(side)+' m',314,184,C.white,20);
+    if(!s.unitJ&&side>8848)label(g,L('比聖母峰還高！','Taller than Everest!'),314,214,C.red,13);
+    else label(g,L('約 '+(side/508).toFixed(1)+' 棟 101 高','≈ '+(side/508).toFixed(1)+' × Taipei 101'),314,214,C.teal,13);
   }
   ExamScene.add(20,{
-    state:()=>({row:'',id:'',part:0,t:0,hands:false,unitJ:false,energy:ENERGY}),
+    state:()=>({row:'',id:'',part:0,t:0,hands:false,unitJ:false,energy:ENERGY,kwh8:1200,exploded:false,explodeK:0,animT:0}),
     paint,
     preview(g){
       K.stars(g);
@@ -133,14 +299,90 @@
       label(g,T('冰的融化熱','Heat of fusion'),204,182,C.faint,20);sci(g,'80 kcal/kg，1 kcal ≈ 4 kJ',204,216,C.teal,19);
     },
     lesson(s,p,part,t){s.row=p.row;s.id=p.id;s.part=part;s.t=t;},
-    interactive({s,controls,range,btn,complete,output,render}){
-      s.hands=true;
-      const wrong=btn(T('L 用 80（不換單位）','L = 80 (no conversion)'),()=>{s.unitJ=false;sync();}),right=btn(T('L 換成 J/kg','Convert L to J/kg'),()=>{s.unitJ=true;sync();complete();});
-      function sync(){wrong.setAttribute('aria-pressed',!s.unitJ);right.setAttribute('aria-pressed',s.unitJ);}sync();
-      range(T('一年耗電（億度）','Yearly use (100 million kWh)'),200,2000,1200,v=>s.energy=v*1e8*3.6e6);
+    interactive({s,canvas,range,btn,complete,render,root}){
+      s.hands=true;let frame=0,prev,rawK=0;
+      const details=root.closest('details');
+      const reduced=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const easeK=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+      const expLabel=on=>on?L('組回冰山尺度圖','Reassemble iceberg view'):L('拆解能量與單位轉換鏈','Explode energy chain');
+      const styleBtn=b=>{b.style.minHeight='44px';b.style.minWidth='44px';b.style.padding='6px 14px';};
+      function ensureLoop(){if(!frame)frame=requestAnimationFrame(tick);}
+      const expBtn=btn(expLabel(false),b=>{
+        s.exploded=!s.exploded;
+        b.setAttribute('aria-pressed',String(s.exploded));
+        b.textContent=expLabel(s.exploded);
+        if(reduced()){rawK=s.exploded?1:0;s.explodeK=rawK;}else ensureLoop();
+        render();
+      });
+      expBtn.id='q20-explode';
+      expBtn.setAttribute('aria-pressed','false');
+      styleBtn(expBtn);expBtn.style.fontWeight='700';
+      const wrong=btn(L('L 用 80（不換單位）','L = 80 (no conversion)'),()=>{s.unitJ=false;sync();render();});
+      const right=btn(L('L 換成 J/kg','Convert L to J/kg'),()=>{s.unitJ=true;sync();complete();render();});
+      styleBtn(wrong);styleBtn(right);
+      function sync(){wrong.setAttribute('aria-pressed',String(!s.unitJ));right.setAttribute('aria-pressed',String(s.unitJ));}
+      sync();
+      const yr=range(L('一年耗電（億度）','Yearly use (100M kWh)'),200,2000,1200,v=>{
+        s.kwh8=v;
+        s.energy=v===1200?ENERGY:v*1e8*3.6e6;
+      });
+      const syncLang=()=>{
+        const zh=zhStr=>window.LabSettings&&LabSettings.lang==='zh-Hans'&&LabSettings.toHans?LabSettings.toHans(zhStr):zhStr;
+        const tr2=(z,e)=>window.LabSettings&&LabSettings.lang==='en'?e:zh(z);
+        expBtn.textContent=s.exploded?tr2('組回冰山尺度圖','Reassemble iceberg view'):tr2('拆解能量與單位轉換鏈','Explode energy chain');
+        wrong.textContent=tr2('L 用 80（不換單位）','L = 80 (no conversion)');
+        right.textContent=tr2('L 換成 J/kg','Convert L to J/kg');
+        const sp=yr.input.parentElement&&yr.input.parentElement.querySelector('span');
+        if(sp){const lb=tr2('一年耗電（億度）','Yearly use (100M kWh)');sp.textContent=lb;yr.input.setAttribute('aria-label',lb);}
+        if(canvas)canvas.setAttribute('aria-label',tr2('冰山有多大','How big is the iceberg'));
+        render();
+      };
+      addEventListener('lab:langchange',syncLang);
+      addEventListener('lab:themechange',()=>render());
+      function tick(now){
+        frame=0;
+        if(!details||!details.open||document.hidden){prev=undefined;return;}
+        const dt=prev===undefined?0:Math.min(.1,(now-prev)/1000);prev=now;
+        const tgt=s.exploded?1:0;
+        if(reduced()){
+          rawK=tgt;s.explodeK=tgt;render();return;
+        }
+        s.animT=(s.animT||0)+dt;
+        if(Math.abs(rawK-tgt)>1e-4){rawK=Math.max(0,Math.min(1,rawK+(tgt>rawK?1:-1)*dt/.58));s.explodeK=easeK(rawK);}
+        else{rawK=tgt;s.explodeK=tgt;}
+        render();
+        frame=requestAnimationFrame(tick);
+      }
+      if(details)details.addEventListener('toggle',()=>{if(details.open&&!document.hidden){prev=undefined;ensureLoop();}});
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden&&details&&details.open){prev=undefined;ensureLoop();}});
+      addEventListener('pagehide',()=>{if(frame)cancelAnimationFrame(frame);frame=0;});
+      if(details&&details.open&&!document.hidden)ensureLoop();
       return {};
     },
-    read(s,output){const m=s.unitJ?P.melt(s.energy).mass:s.energy/80;output.innerHTML='m = Q ÷ L = '+sciHTML(m)+' kg　'+T('數量級','Order of magnitude')+' 10<sup>'+P.magnitude(m)+'</sup>'+(s.unitJ?'':'　<b>'+T('（L 沒換成 J/kg）','(L not in J/kg)')+'</b>');}
+    read(s,output){
+      const m=s.unitJ?P.melt(s.energy).mass:s.energy/80,mag=P.magnitude(m);
+      const exp0=Math.floor(Math.log10(m)),mant=(m/10**exp0).toFixed(2),up=m/10**exp0>=Math.sqrt(10);
+      const side=Math.cbrt(m/ICE),sideStr=side>=1000?(side/1000).toFixed(1)+' km':Math.round(side)+' m';
+      const base='m = Q ÷ L = '+sciHTML(m)+' kg　'+L('數量級','Order of magnitude')+' 10<sup>'+mag+'</sup>'+(s.unitJ?'':'　<b>'+L('（L 沒換成 J/kg）','(L not in J/kg)')+'</b>');
+      let exp='';
+      if(s.exploded){
+        if(s.unitJ){
+          const bTag=mag===12?L('（正解 B）',' (choice B)'):'';
+          exp='<br>'+L(
+            '分層拆解：先將融化熱換算為 L = 80 × 4 kJ/kg = 3.2×10<sup>5</sup> J/kg，與電能 Q 同為焦耳後相除得 m ≈ '+sciHTML(m)+' kg；前數 '+mant+(up?' ≥ ':' &lt; ')+'√10（≈ 3.16）'+(up?'進位':'不進位')+'，數量級為 10<sup>'+mag+'</sup> kg'+bTag+'，相當於邊長約 '+sideStr+' 的正方體冰山。',
+            'Exploded chain: convert L = 80 × 4 kJ/kg = 3.2×10<sup>5</sup> J/kg so both Q and L are in joules, giving m ≈ '+sciHTML(m)+' kg; since '+mant+(up?' ≥ ':' &lt; ')+'√10 (≈ 3.16), it '+(up?'rounds up to':'stays at')+' 10<sup>'+mag+'</sup> kg'+bTag+', an ice cube about '+sideStr+' on a side.'
+          );
+        }else{
+          const cTag=mag===16?L('（誤選 C）',' (trap C)'):'';
+          const tall=side>8848?L('（比聖母峰還高）',' (taller than Mt. Everest)'):'';
+          exp='<br>'+L(
+            '分層拆解：若未將 80 kcal/kg 換成 J/kg 就直接拿焦耳除以 80，分母少算 4000 倍，質量暴增為 m ≈ '+sciHTML(m)+' kg；前數 '+mant+(up?' ≥ ':' &lt; ')+'√10（≈ 3.16）'+(up?'進位成':'得')+' 10<sup>'+mag+'</sup> kg'+cTag+'，冰山邊長暴衝至 '+sideStr+tall+'！',
+            'Exploded chain: dividing joules directly by 80 without converting kcal/kg to J/kg underestimates L by 4000×, inflating m to ≈ '+sciHTML(m)+' kg; since '+mant+(up?' ≥ ':' &lt; ')+'√10 (≈ 3.16), it '+(up?'rounds up to':'gives')+' 10<sup>'+mag+'</sup> kg'+cTag+'—an ice cube '+sideStr+' on a side'+tall+'!'
+          );
+        }
+      }
+      output.innerHTML=base+exp;
+    }
   });
 })();
 /* tracks:start（build_tracks.py 產生，勿手改） */
