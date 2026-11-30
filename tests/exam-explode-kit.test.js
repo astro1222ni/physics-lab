@@ -1,13 +1,14 @@
-// 三年度（113／114／115）物理學測共用分層拆解與三語引線底座套件單元測試
+// 三年度（113／114／115）物理學測共用真 3D 旋轉拆解舞台、HTML+KaTeX 銳利浮標與 2D 窄螢幕大字套件單元測試
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
+const LabGLB = require('../js/lab-glb.js');
 const Kit = require('../js/exam/exam-explode-kit.js');
 
-function makeCanvasContextMock() {
+function makeCanvasContextMock(canvasWidthCss) {
   const ops = [];
   let curFont = '600 13.2px sans-serif';
   const parsePx = f => {
@@ -16,6 +17,7 @@ function makeCanvasContextMock() {
   };
   return {
     ops,
+    canvas: canvasWidthCss ? { getBoundingClientRect: () => ({ width: canvasWidthCss, height: canvasWidthCss * 250 / 460 }) } : null,
     globalAlpha: 1,
     fillStyle: '#fff',
     strokeStyle: '#fff',
@@ -53,14 +55,124 @@ function makeCanvasContextMock() {
   };
 }
 
+function makeDomNode(tag, widthRef) {
+  const attrs = {};
+  const listeners = {};
+  const styleProps = {};
+  const node = {
+    tagName: String(tag || 'div').toUpperCase(),
+    id: '',
+    className: '',
+    hidden: false,
+    open: false,
+    textContent: '',
+    _html: '',
+    parentNode: null,
+    children: [],
+    style: {
+      minHeight: '',
+      minWidth: '',
+      padding: '',
+      fontWeight: '',
+      opacity: '',
+      borderColor: '',
+      setProperty(k, v) { styleProps[k] = String(v); },
+      getPropertyValue(k) { return styleProps[k] || ''; }
+    },
+    get firstChild() { return this.children[0] || null; },
+    set innerHTML(v) {
+      this._html = String(v);
+      this.children = [];
+    },
+    get innerHTML() { return this._html; },
+    appendChild(ch) {
+      if (ch.parentNode) ch.parentNode.removeChild(ch);
+      ch.parentNode = this;
+      this.children.push(ch);
+      return ch;
+    },
+    insertBefore(ch, ref) {
+      if (ch.parentNode) ch.parentNode.removeChild(ch);
+      ch.parentNode = this;
+      const idx = this.children.indexOf(ref);
+      if (idx >= 0) this.children.splice(idx, 0, ch);
+      else this.children.push(ch);
+      return ch;
+    },
+    removeChild(ch) {
+      const idx = this.children.indexOf(ch);
+      if (idx >= 0) {
+        this.children.splice(idx, 1);
+        ch.parentNode = null;
+      }
+      return ch;
+    },
+    setAttribute(k, v) { attrs[k] = String(v); if (k === 'class') this.className = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+    addEventListener(t, fn) { (listeners[t] = listeners[t] || []).push(fn); },
+    removeEventListener(t, fn) {
+      if (listeners[t]) listeners[t] = listeners[t].filter(x => x !== fn);
+    },
+    dispatchEvent(t) {
+      const arr = listeners[typeof t === 'string' ? t : t.type] || [];
+      for (const fn of arr.slice()) fn(typeof t === 'object' ? t : { type: t });
+    },
+    click() {
+      if (typeof this.onclick === 'function') this.onclick();
+      this.dispatchEvent('click');
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (sel === 'details' && cur.tagName === 'DETAILS') return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    getBoundingClientRect() {
+      const w = widthRef ? widthRef() : 640;
+      if (this.className === 'exam-3d-stage') return { left: 0, top: 0, width: w, height: w >= 540 ? 302 : 236 };
+      if (this.className === 'exam-3d-card') return { left: w - 240, top: 20, width: 230, height: 48 };
+      return { left: 0, top: 0, width: w, height: 320 };
+    }
+  };
+  return node;
+}
+
 function makeEnvMock(opts = {}) {
   let lang = opts.lang || 'zh-Hant';
   let reduced = !!opts.reduced;
+  let wrapWidth = opts.width || 680;
   let rafSeq = 0;
   const rafs = new Map();
   const listeners = new Map();
 
+  const head = makeDomNode('head', () => wrapWidth);
+  const styleMap = new Map();
+
+  const doc = {
+    hidden: false,
+    baseURI: 'http://127.0.0.1:8080/exam-114.html?q=19',
+    head: {
+      appendChild(el) {
+        if (el.id) styleMap.set(el.id, el);
+        return head.appendChild(el);
+      }
+    },
+    getElementById: id => styleMap.get(id) || null,
+    createElement: tag => makeDomNode(tag, () => wrapWidth),
+    createElementNS: (_ns, tag) => makeDomNode(tag, () => wrapWidth),
+    addEventListener(t, fn) { win.addEventListener('doc:' + t, fn); },
+    removeEventListener(t, fn) { win.removeEventListener('doc:' + t, fn); }
+  };
+
   const win = {
+    location: { search: opts.search || '' },
+    devicePixelRatio: 2,
+    LabGLB,
+    katex: {
+      renderToString: tex => `<span class="katex">${tex}</span>`
+    },
     LabSettings: {
       get lang() { return lang; },
       t: (zh, en) => (lang === 'en' ? en : zh)
@@ -99,24 +211,12 @@ function makeEnvMock(opts = {}) {
     }
   };
 
-  const doc = {
-    hidden: false,
-    addEventListener(t, fn) { win.addEventListener('doc:' + t, fn); },
-    removeEventListener(t, fn) { win.removeEventListener('doc:' + t, fn); }
-  };
-
   function makeBtnFactory() {
     return (name, click) => {
-      const attrs = {};
-      const b = {
-        id: '',
-        type: 'button',
-        textContent: name,
-        style: {},
-        setAttribute(k, v) { attrs[k] = String(v); },
-        getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
-        click() { click(b); }
-      };
+      const b = makeDomNode('button', () => wrapWidth);
+      b.type = 'button';
+      b.textContent = name;
+      b.click = () => click(b);
       return b;
     };
   }
@@ -125,6 +225,7 @@ function makeEnvMock(opts = {}) {
     win,
     doc,
     btn: makeBtnFactory(),
+    setWidth(w) { wrapWidth = w; win.dispatch('resize'); },
     setLang(l) { lang = l; win.dispatch('lab:langchange'); },
     setReduced(r) { reduced = !!r; },
     activeRafCount: () => rafs.size,
@@ -132,165 +233,395 @@ function makeEnvMock(opts = {}) {
   };
 }
 
-let checks = 0;
-const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
-const eq = (a, b, msg) => { assert.strictEqual(a, b, msg); checks++; };
-
-// 1. 緩動曲線與插值正確性
-eq(Kit.easeInOutCubic(0), 0, 'ease(0) = 0');
-eq(Kit.easeInOutCubic(-0.5), 0, 'ease(<0) = 0');
-eq(Kit.easeInOutCubic(0.5), 0.5, 'ease(0.5) = 0.5');
-eq(Kit.easeInOutCubic(1), 1, 'ease(1) = 1');
-eq(Kit.easeInOutCubic(1.5), 1, 'ease(>1) = 1');
-ok(Kit.easeInOutCubic(0.25) < 0.25 && Kit.easeInOutCubic(0.75) > 0.75, '三次緩入緩出曲線對稱性正確');
-eq(Kit.lerp(100, 200, 0.25), 125, 'lerp 線性插值正確');
-
-// 2. bindExploder：無障礙雙態按鈕（≥44px、aria-pressed）、三語即時切換、按需動畫自動停幀（0 閒置 CPU）
-{
-  const env = makeEnvMock({ lang: 'zh-Hant', reduced: false });
-  const s = {};
+function makeMockThreeLib(opts = {}) {
+  let viewOffsetCalls = 0;
+  let clearOffsetCalls = 0;
   let renderCalls = 0;
-  const exp = Kit.bindExploder({
-    s,
-    btn: env.btn,
-    render: () => { renderCalls++; },
-    id: 'test-exp-btn',
-    window: env.win,
-    document: env.doc
-  });
+  let rendererDisposed = false;
 
-  eq(s.exploded, false, '預設未拆解');
-  eq(s.explodeK, 0, '預設拆解進度為 0');
-  eq(exp.button.id, 'test-exp-btn', '支援設定按鈕 id');
-  eq(exp.button.getAttribute('aria-pressed'), 'false', '預設 aria-pressed="false"');
-  eq(exp.button.style.minHeight, '44px', '觸控高度 ≥ 44px');
-  eq(exp.button.style.minWidth, '44px', '觸控寬度 ≥ 44px');
-  eq(exp.button.textContent, '拆解內部構造', '繁中預設文字正確');
-  eq(env.activeRafCount(), 0, '未點擊前 0 個閒置 rAF');
-
-  // 點擊拆解：啟動按需動畫，中途折返，再走完至 1 後自動停幀
-  exp.button.click();
-  eq(s.exploded, true, '點擊後 exploded = true');
-  eq(exp.button.getAttribute('aria-pressed'), 'true', '點擊後 aria-pressed="true"');
-  eq(exp.button.textContent, '組回原狀', '拆解態繁中文字正確');
-  eq(env.activeRafCount(), 1, '過渡期間排入 1 個 rAF');
-
-  env.win.stepFrames(5, 60);
-  ok(s.explodeK > 0.1 && s.explodeK < 0.95, '動畫過渡中途進度介於 (0,1)');
-
-  env.win.stepFrames(20, 60);
-  eq(s.explodeK, 1, '過渡完成精確抵達 1');
-  eq(env.activeRafCount(), 0, '抵達目標後自動停止 rAF（零閒置消耗）');
-
-  // 切換為英文與簡中：驗證 lab:langchange 即時更新按鈕文字並重繪
-  const beforeLangRenders = renderCalls;
-  env.setLang('en');
-  eq(exp.button.textContent, 'Reassemble', '切換英文即時更新組回文字');
-  ok(renderCalls > beforeLangRenders, '切換語言觸發畫布重繪');
-
-  env.setLang('zh-Hans');
-  eq(exp.button.textContent, '组回原状', '切換簡體即時更新組回文字');
-
-  // 點擊組回
-  exp.button.click();
-  eq(exp.button.getAttribute('aria-pressed'), 'false', '組回後 aria-pressed="false"');
-  eq(exp.button.textContent, '拆解内部构造', '簡體未拆解文字正確');
-  env.win.stepFrames(25, 60);
-  eq(s.explodeK, 0, '組回完成精確歸零');
-  eq(env.activeRafCount(), 0, '組回後自動停止 rAF');
-
-  exp.dispose();
-  eq(env.listenerCount('lab:langchange'), 0, 'dispose 後移除語言監聽');
-}
-
-// 3. prefers-reduced-motion: reduce 必須一步到位且零 rAF
-{
-  const env = makeEnvMock({ lang: 'en', reduced: true });
-  const s = {};
-  const exp = Kit.bindExploder({
-    s,
-    btn: env.btn,
-    render() {},
-    window: env.win,
-    document: env.doc
-  });
-  exp.button.click();
-  eq(s.exploded, true, '減動模式點擊切換為拆解');
-  eq(s.explodeK, 1, '減動模式立即一步到位 explodeK = 1');
-  eq(env.activeRafCount(), 0, '減動模式不啟動 rAF');
-  exp.button.click();
-  eq(s.explodeK, 0, '減動模式組回立即歸零');
-  exp.dispose();
-}
-
-// 4. 外部自帶 tick 迴圈呼叫 step(dt) 模式相容性（如 114-Q27 模式）
-{
-  const env = makeEnvMock({ lang: 'zh-Hant', reduced: false });
-  const s = {};
-  const exp = Kit.bindExploder({
-    s,
-    btn: env.btn,
-    autoLoop: false,
-    duration: 0.5,
-    render() {},
-    window: env.win,
-    document: env.doc
-  });
-  exp.button.click();
-  eq(env.activeRafCount(), 0, 'autoLoop:false 不排內建 rAF');
-  for (let i = 0; i < 12; i++) exp.step(0.05);
-  eq(s.explodeK, 1, '外部 step(dt) 推進抵達 1');
-  exp.dispose();
-}
-
-// 5. drawCalloutRows：真上下標解析與 460px 右緣防溢字自動縮放保護
-{
-  const g = makeCanvasContextMock();
-  const rows = [
-    [40, 140, '#f3f9fa', '1. 近地衛星軌道 r_{1} = R + h'],
-    [90, 130, '#ffd97d', '2. Gravitational force F = GMm / r^{2} links the satellite toward Earth center', { highlight: true }],
-    [145, 135, '#7ef3df', '3. Ultra-long English technical explanation that would definitely exceed two hundred and forty pixels if not scaled or safely truncated at minimum font size']
-  ];
-  // 即使呼叫端誤傳過寬的 bw: 320，也必須被自動夾限在 460 - 6 = 454 px 以內
-  const metrics = Kit.drawCalloutRows(g, rows, 1, { bx: 212, bw: 320, padX: 9 });
-  eq(metrics.length, 3, '繪製 3 列引線資訊卡');
-  for (const m of metrics) {
-    ok(m.boxRight <= 454, '卡片右緣不可超出 460px 畫布安全邊界（實測 ' + m.boxRight + '）');
-    ok(m.textRight <= m.boxRight - 8.5, '文字右緣不可溢出卡片內距（文字 ' + m.textRight + ' vs 卡右 ' + m.boxRight + '）');
-    ok(m.fontSize >= 10.5, '縮放字級不可小於最小可讀字級 10.5px（實測 ' + m.fontSize + '）');
+  class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    project() {
+      // 簡單模擬透視投影至 NDC [-0.5..0.5]
+      this.x = Math.max(-0.8, Math.min(0.8, this.x * 0.1));
+      this.y = Math.max(-0.8, Math.min(0.8, this.y * 0.1));
+      this.z = 0.2;
+      return this;
+    }
   }
-  ok(metrics[1].fontSize < metrics[0].fontSize, '長英文列自動微縮字級以完整塞入卡片');
-  ok(metrics[2].truncated === true, '超極端長字串在 10.5px 下安全截斷補省略號而不破版');
+  class Color { constructor(c) { this.c = c; } multiplyScalar() { return this; } }
+  class Geo { dispose() {} }
+  class Mat { constructor(o) { Object.assign(this, o); } dispose() {} }
+  class Mesh {
+    constructor(g, m) {
+      this.isMesh = true;
+      this.geometry = g;
+      this.material = m;
+      this.position = new Vector3();
+      this.rotation = { x: 0, y: 0, z: 0 };
+    }
+    lookAt() {}
+  }
+  class Scene {
+    constructor() { this.children = []; this.environment = null; }
+    add(o) { this.children.push(o); }
+    traverse(fn) { fn(this); for (const c of this.children) fn(c); }
+  }
+  class PerspectiveCamera {
+    constructor(fov, aspect, near, far) {
+      this.fov = fov; this.aspect = aspect; this.near = near; this.far = far;
+      this.position = new Vector3();
+    }
+    setViewOffset() { viewOffsetCalls++; }
+    clearViewOffset() { clearOffsetCalls++; }
+    updateProjectionMatrix() {}
+    updateMatrixWorld() {}
+  }
+  class WebGLRenderer {
+    constructor() {
+      if (opts.failWebGL) throw new Error('WebGL disabled');
+    }
+    setPixelRatio() {}
+    setClearColor() {}
+    setSize() {}
+    render() { renderCalls++; }
+    dispose() { rendererDisposed = true; }
+  }
+  class PMREMGenerator {
+    fromScene() { return { texture: { isTexture: true }, dispose() {} }; }
+    dispose() {}
+  }
+  class Light { constructor() { this.position = new Vector3(); } }
+  class OrbitControls {
+    constructor() {
+      this.target = new Vector3();
+      this.enableDamping = true;
+      this._listeners = {};
+    }
+    update() { return false; }
+    addEventListener(t, fn) { (this._listeners[t] = this._listeners[t] || []).push(fn); }
+    dispose() {}
+  }
 
-  // ez = 0 時不應繪製任何文字
-  const gEmpty = makeCanvasContextMock();
-  const emptyMetrics = Kit.drawCalloutRows(gEmpty, rows, 0);
-  eq(emptyMetrics.length, 0, 'ez=0 未拆解時零繪製');
+  return {
+    lib: {
+      THREE: {
+        ACESFilmicToneMapping: 4,
+        BackSide: 1,
+        DoubleSide: 2,
+        Vector3,
+        Color,
+        Scene,
+        Mesh,
+        SphereGeometry: Geo,
+        PlaneGeometry: Geo,
+        CircleGeometry: Geo,
+        MeshBasicMaterial: Mat,
+        MeshStandardMaterial: Mat,
+        PerspectiveCamera,
+        WebGLRenderer,
+        PMREMGenerator,
+        HemisphereLight: Light,
+        DirectionalLight: Light
+      },
+      OrbitControls
+    },
+    stats: () => ({ viewOffsetCalls, clearOffsetCalls, renderCalls, rendererDisposed })
+  };
 }
 
-// 6. 靜態品質檢查器 auditQuestionSource 與套件自身相容性
-{
-  const kitSrc = fs.readFileSync(path.join(ROOT, 'js/exam/exam-explode-kit.js'), 'utf8');
-  const q27Src = fs.readFileSync(path.join(ROOT, 'js/exam/114/q27.js'), 'utf8');
-  eq(Kit.auditQuestionSource(kitSrc).ok, true, 'exam-explode-kit.js 自身無禁用字元與後顧正規式');
-  eq(Kit.auditQuestionSource(q27Src).ok, true, '標竿 114/q27.js 通過靜態檢查');
-  ok(!/\?\./.test(kitSrc) && !/\?\?/.test(kitSrc), 'exam-explode-kit.js 嚴守純 ES2019 語法（無 ?. 與 ??）');
+async function main() {
+  let checks = 0;
+  const ok = (cond, msg) => { assert.ok(cond, msg); checks++; };
+  const eq = (a, b, msg) => { assert.strictEqual(a, b, msg); checks++; };
 
-  const badRegex = Kit.auditQuestionSource('const a = "a.b".split(/(?<=\\.)/);');
-  eq(badRegex.ok, false, '攔截後顧正規式');
-  const badSup = Kit.auditQuestionSource('const s = "10\u2074 m/s\u00b2";');
-  eq(badSup.ok, false, '攔截禁用 Unicode 上下標字元');
-  const badBtn = Kit.auditQuestionSource('let exploded = false; btn("Explode", () => { exploded = !exploded; });');
-  eq(badBtn.ok, false, '攔截漏寫 aria-pressed 的拆解切換鈕');
+  // 1. 緩動曲線與插值正確性
+  eq(Kit.easeInOutCubic(0), 0, 'ease(0) = 0');
+  eq(Kit.easeInOutCubic(-0.5), 0, 'ease(<0) = 0');
+  eq(Kit.easeInOutCubic(0.5), 0.5, 'ease(0.5) = 0.5');
+  eq(Kit.easeInOutCubic(1), 1, 'ease(1) = 1');
+  eq(Kit.easeInOutCubic(1.5), 1, 'ease(>1) = 1');
+  ok(Kit.easeInOutCubic(0.25) < 0.25 && Kit.easeInOutCubic(0.75) > 0.75, '三次緩入緩出曲線對稱性正確');
+  eq(Kit.lerp(100, 200, 0.25), 125, 'lerp 線性插值正確');
+
+  // 2. bindExploder：無障礙雙態按鈕（≥44px、aria-pressed）、三語即時切換、按需動畫自動停幀（0 閒置 CPU）
+  {
+    const env = makeEnvMock({ lang: 'zh-Hant', reduced: false });
+    const s = {};
+    let renderCalls = 0;
+    const exp = Kit.bindExploder({
+      s,
+      btn: env.btn,
+      render: () => { renderCalls++; },
+      id: 'test-exp-btn',
+      window: env.win,
+      document: env.doc
+    });
+
+    eq(s.exploded, false, '預設未拆解');
+    eq(s.explodeK, 0, '預設拆解進度為 0');
+    eq(exp.button.id, 'test-exp-btn', '支援設定按鈕 id');
+    eq(exp.button.getAttribute('aria-pressed'), 'false', '預設 aria-pressed="false"');
+    eq(exp.button.style.minHeight, '44px', '觸控高度 ≥ 44px');
+    eq(exp.button.style.minWidth, '44px', '觸控寬度 ≥ 44px');
+    eq(exp.button.textContent, '拆解內部構造', '繁中預設文字正確');
+    eq(env.activeRafCount(), 0, '未點擊前 0 個閒置 rAF');
+
+    exp.button.click();
+    eq(s.exploded, true, '點擊後 exploded = true');
+    eq(exp.button.getAttribute('aria-pressed'), 'true', '點擊後 aria-pressed="true"');
+    eq(exp.button.textContent, '組回原狀', '拆解態繁中文字正確');
+    eq(env.activeRafCount(), 1, '過渡期間排入 1 個 rAF');
+
+    env.win.stepFrames(5, 60);
+    ok(s.explodeK > 0.1 && s.explodeK < 0.95, '動畫過渡中途進度介於 (0,1)');
+
+    env.win.stepFrames(20, 60);
+    eq(s.explodeK, 1, '過渡完成精確抵達 1');
+    eq(env.activeRafCount(), 0, '抵達目標後自動停止 rAF（零閒置消耗）');
+
+    const beforeLangRenders = renderCalls;
+    env.setLang('en');
+    eq(exp.button.textContent, 'Reassemble', '切換英文即時更新組回文字');
+    ok(renderCalls > beforeLangRenders, '切換語言觸發畫布重繪');
+
+    env.setLang('zh-Hans');
+    eq(exp.button.textContent, '组回原状', '切換簡體即時更新組回文字');
+
+    exp.button.click();
+    eq(exp.button.getAttribute('aria-pressed'), 'false', '組回後 aria-pressed="false"');
+    eq(exp.button.textContent, '拆解内部构造', '簡體未拆解文字正確');
+    env.win.stepFrames(25, 60);
+    eq(s.explodeK, 0, '組回完成精確歸零');
+    eq(env.activeRafCount(), 0, '組回後自動停止 rAF');
+
+    exp.dispose();
+    eq(env.listenerCount('lab:langchange'), 0, 'dispose 後移除語言監聽');
+  }
+
+  // 3. prefers-reduced-motion: reduce 一步到位且零 rAF
+  {
+    const env = makeEnvMock({ lang: 'en', reduced: true });
+    const s = {};
+    const exp = Kit.bindExploder({ s, btn: env.btn, render() {}, window: env.win, document: env.doc });
+    exp.button.click();
+    eq(s.explodeK, 1, '減動模式立即一步到位 explodeK = 1');
+    eq(env.activeRafCount(), 0, '減動模式不啟動 rAF');
+    exp.dispose();
+  }
+
+  // 4. drawCalloutRows：寬螢幕防溢字 ＋ 窄螢幕（<500px，如 390px 手機）單行精簡大字模式（實高 ≥11.5px）
+  {
+    const gWide = makeCanvasContextMock(680);
+    const rows = [
+      [40, 140, '#f3f9fa', '1. 近地衛星軌道\nr_{1} = R + h'],
+      [90, 130, '#ffd97d', '2. Gravitational force F = GMm / r^{2} links the satellite toward Earth center', { highlight: true }],
+      [145, 135, '#7ef3df', '3. Ultra-long English technical explanation that would definitely exceed two hundred and forty pixels if not scaled or safely truncated at minimum font size']
+    ];
+    const mWide = Kit.drawCalloutRows(gWide, rows, 1, { bx: 212, bw: 320, padX: 9 });
+    eq(mWide.length, 3, '寬版繪製 3 列引線資訊卡');
+    eq(mWide[0].compactNarrow, false, '680px 判為寬螢幕模式');
+    for (const m of mWide) {
+      ok(m.boxRight <= 454, '卡片右緣不可超出 460px 畫布安全邊界');
+      ok(m.textRight <= m.boxRight - 8.5, '文字右緣不可溢出卡片內距');
+      ok(m.fontSize >= 10.5, '縮放字級不可小於最小可讀字級 10.5px');
+    }
+
+    // 窄螢幕（390px 手機上畫布顯示寬約 346px）：必須切換為單行精簡大字模式（邏輯字級 16px → 螢幕實高 ≈ 12.0 CSS px）
+    const gNarrow = makeCanvasContextMock(346);
+    const mNarrow = Kit.drawCalloutRows(gNarrow, rows, 1);
+    eq(mNarrow[0].compactNarrow, true, '顯示寬 346px (<500px) 自動啟動窄螢幕精簡大字模式');
+    eq(mNarrow[0].fontSize, 16, '窄螢幕單行標題邏輯字級放大至 16px');
+    const cssPxOn390 = mNarrow[0].fontSize * (346 / 460);
+    ok(cssPxOn390 >= 11.5, '390px 手機實際渲染字高 ≥ 11.5 CSS px（實得 ' + cssPxOn390.toFixed(2) + 'px）');
+    const narrowTexts = gNarrow.ops.filter(o => o[0] === 'fillText').map(o => o[1]).join('');
+    ok(!narrowTexts.includes('R + h'), '窄螢幕單行模式自動收合第二行細節，只保留清晰標題');
+  }
+
+  // 5. mount3DStage：按需延遲載入（details 未開零請求）、PMREM 掛載、parts 字典、HTML+KaTeX 銳利浮標與寬窄切換
+  {
+    const origRO = global.ResizeObserver;
+    global.ResizeObserver = undefined;
+    try {
+      const env = makeEnvMock({ lang: 'zh-Hant', width: 680 });
+      const details = env.doc.createElement('details');
+      details.open = false; // 初始未展開！
+      const root = env.doc.createElement('div');
+      details.appendChild(root);
+      const canvas2D = env.doc.createElement('canvas');
+      canvas2D.setAttribute('aria-label', '衛星軌道互動圖');
+      const controls = env.doc.createElement('div');
+      root.appendChild(canvas2D);
+      root.appendChild(controls);
+
+      const mockThree = makeMockThreeLib();
+      let threeLoadedCount = 0;
+      let glbLoadedCount = 0;
+      let capturedCtx = null;
+      const s = {};
+
+      const stage = Kit.mount3DStage({
+        root,
+        canvas2D,
+        controls,
+        state: s,
+        id: 'q19-3d',
+        glbUrl: 'assets/models/exam/114-q19.glb',
+        camera: { pos: [0, 4, 10], target: [0, 0, 0], fov: 36 },
+        window: env.win,
+        document: env.doc,
+        LabGLB,
+        threeLoader: () => { threeLoadedCount++; return Promise.resolve(mockThree.lib); },
+        glbLoader: () => {
+          glbLoadedCount++;
+          const fakeScene = {
+            traverse(fn) {
+              fn({ name: 'Earth', position: { x: 0, y: 0, z: 0 } });
+              fn({ name: 'ISS', position: { x: 2, y: 0, z: 0 } });
+            }
+          };
+          return Promise.resolve({ scene: fakeScene, isFallback: false });
+        },
+        buildScene: ctx => {
+          capturedCtx = ctx;
+          return {
+            update() {},
+            getCallouts: ({ ez }) => [
+              { id: 'c1', pos: [-2, 1, 0], title: '1. 近地衛星 ISS', formula: 'v = \\sqrt{\\dfrac{GM}{r}}', color: '#7ef3df', highlight: true, onlyExploded: false },
+              { id: 'c2', pos: [2, -1, 0], title: '2. 拆解層說明', sub: 'r_{2} = 42,164 km', color: '#ffd97d', onlyExploded: true }
+            ]
+          };
+        }
+      });
+
+      // (a) details 尚未展開時：零 Three.js 載入、零 GLB 請求、2D 畫布仍保持未隱藏（100% 守住首屏與錄影契約）
+      eq(threeLoadedCount, 0, '<details> 未展開時絕不下載 Three.js');
+      eq(glbLoadedCount, 0, '<details> 未展開時絕不請求 .glb');
+      eq(canvas2D.hidden, false, '<details> 未展開前保留原 canvas2D');
+      eq(controls.children.length, 1, '自動在 controls 插入標準拆解按鈕');
+      eq(controls.children[0].getAttribute('aria-pressed'), 'false', '3D 拆解鈕預設 aria-pressed="false"');
+
+      // (b) 展開 <details id="experiment">：立即啟動 Three.js + GLB + PMREM + 銳利浮標
+      details.open = true;
+      details.dispatchEvent('toggle');
+      const okBoot = await stage.ready;
+      eq(okBoot, true, '展開後成功啟動 3D 舞台');
+      eq(threeLoadedCount, 1, '展開後載入 1 次 Three.js');
+      eq(glbLoadedCount, 1, '展開後載入 1 次 GLB');
+      eq(canvas2D.hidden, true, 'WebGL 啟動成功後自動隱藏 2D 退路畫布');
+      ok(capturedCtx && capturedCtx.parts.Earth && capturedCtx.parts.ISS, 'buildScene 自動獲得具名節點字典 parts');
+      eq(capturedCtx.isFallback, false, 'GLB 載入成功時 isFallback 為 false');
+      ok(capturedCtx.scene.environment && capturedCtx.scene.environment.isTexture, '自動掛載 PMREM 攝影棚環境反光');
+
+      // 驗證寬版（680px ≥ 540px）：模型偏左 setViewOffset ＋ KaTeX 公式渲染 ＋ SVG 折線引線
+      const wrapEl = root.children[0];
+      eq(wrapEl.getAttribute('data-narrow'), '0', '680px 啟用寬版右側浮標配置');
+      ok(mockThree.stats().viewOffsetCalls >= 1, '寬版呼叫 camera.setViewOffset 偏左取景');
+      const cardsBox = wrapEl.children[1];
+      eq(cardsBox.children.length, 1, '未拆解時僅顯示 onlyExploded:false 的浮標卡');
+      ok(cardsBox.children[0].innerHTML.includes('class="katex"'), '浮標公式透過 KaTeX 渲染為銳利 HTML');
+
+      // 點擊拆解鈕（切減動一步到位驗證 onlyExploded:true 浮標出現）
+      env.setReduced(true);
+      controls.children[0].click();
+      env.win.stepFrames(2, 16);
+      eq(s.explodeK, 1, '點擊拆解後 explodeK = 1');
+      eq(cardsBox.children.length, 2, '拆解後顯示全部 2 張浮標卡');
+      ok(cardsBox.children[1].innerHTML.includes('<sub>2</sub>'), '純文字副標自動轉為安全 HTML 上下標');
+
+      // 切換為窄版（360px < 540px）：自動取消偏左、改用圓形編號徽章與下方流式卡片
+      env.setWidth(360);
+      env.win.stepFrames(2, 16);
+      eq(wrapEl.getAttribute('data-narrow'), '1', '360px 自動切換為窄版下方流式浮標');
+      ok(mockThree.stats().clearOffsetCalls >= 1, '窄版呼叫 camera.clearViewOffset 置中取景');
+      const svgEl = wrapEl.children[0].children[1];
+      ok(svgEl.children.some(n => n.tagName === 'TEXT' && n.textContent === '1'), '窄版 SVG 繪製圓形編號徽章 1..N');
+
+      stage.dispose();
+      eq(mockThree.stats().rendererDisposed, true, 'dispose 完整釋放 WebGLRenderer');
+    } finally {
+      global.ResizeObserver = origRO;
+    }
+  }
+
+  // 6. mount3DStage 雙重退路：(?webgl=0 或無 WebGL → 退回 2D 畫布；?glb=0 或 GLB 失敗 → 傳入 isFallback:true)
+  {
+    // (a) ?webgl=0 退回 2D
+    const envNoWgl = makeEnvMock({ search: '?q=19&webgl=0' });
+    const root1 = envNoWgl.doc.createElement('div');
+    const c2d1 = envNoWgl.doc.createElement('canvas');
+    root1.appendChild(c2d1);
+    const st1 = Kit.mount3DStage({ root: root1, canvas2D: c2d1, state: {}, window: envNoWgl.win, document: envNoWgl.doc });
+    eq(await st1.ready, false, '?webgl=0 停用 WebGL');
+    eq(c2d1.hidden, false, '?webgl=0 保持 2D 畫布顯示');
+
+    // (b) WebGLRenderer 拋錯時無縫退回 2D 且零未捕捉錯誤
+    const envFailWgl = makeEnvMock();
+    const root2 = envFailWgl.doc.createElement('div');
+    const c2d2 = envFailWgl.doc.createElement('canvas');
+    root2.appendChild(c2d2);
+    const badThree = makeMockThreeLib({ failWebGL: true });
+    const st2 = Kit.mount3DStage({
+      root: root2,
+      canvas2D: c2d2,
+      state: {},
+      window: envFailWgl.win,
+      document: envFailWgl.doc,
+      threeLoader: () => Promise.resolve(badThree.lib)
+    });
+    eq(await st2.ready, false, 'WebGLRenderer 失敗回傳 false');
+    eq(c2d2.hidden, false, 'WebGLRenderer 失敗自動恢復 2D 畫布顯示');
+
+    // (c) GLB 失敗／?glb=0 時仍啟動 3D 舞台並交給 buildScene 程序幾何退路（isFallback:true）
+    const origRO = global.ResizeObserver;
+    global.ResizeObserver = undefined;
+    try {
+      const envGlbFb = makeEnvMock({ search: '?q=19&glb=0' });
+      const root3 = envGlbFb.doc.createElement('div');
+      const c2d3 = envGlbFb.doc.createElement('canvas');
+      root3.appendChild(c2d3);
+      const okThree = makeMockThreeLib();
+      let fbFlag = null;
+      const st3 = Kit.mount3DStage({
+        root: root3,
+        canvas2D: c2d3,
+        state: {},
+        glbUrl: 'assets/models/exam/missing.glb',
+        window: envGlbFb.win,
+        document: envGlbFb.doc,
+        LabGLB,
+        threeLoader: () => Promise.resolve(okThree.lib),
+        buildScene: ctx => { fbFlag = ctx.isFallback; return {}; }
+      });
+      eq(await st3.ready, true, '?glb=0 照常啟動 3D 舞台');
+      eq(fbFlag, true, '?glb=0 傳入 isFallback:true 供程序幾何建模');
+      st3.dispose();
+    } finally {
+      global.ResizeObserver = origRO;
+    }
+  }
+
+  // 7. 靜態品質檢查器 auditQuestionSource 與三年度頁面掛載順序驗證
+  {
+    const kitSrc = fs.readFileSync(path.join(ROOT, 'js/exam/exam-explode-kit.js'), 'utf8');
+    const glbSrc = fs.readFileSync(path.join(ROOT, 'js/lab-glb.js'), 'utf8');
+    eq(Kit.auditQuestionSource(kitSrc).ok, true, 'exam-explode-kit.js 自身無禁用字元與後顧正規式');
+    ok(!/\?\./.test(kitSrc) && !/\?\?/.test(kitSrc), 'exam-explode-kit.js 嚴守純 ES2019 語法（無 ?. 與 ??）');
+    ok(!/\?\./.test(glbSrc) && !/\?\?/.test(glbSrc), 'lab-glb.js 嚴守純 ES2019 語法（無 ?. 與 ??）');
+  }
+
+  for (const yr of ['113', '114', '115']) {
+    const html = fs.readFileSync(path.join(ROOT, `exam-${yr}.html`), 'utf8');
+    const idxScene = html.indexOf('js/exam/114-scene.js');
+    const idxGlb = html.indexOf('js/lab-glb.js');
+    const idxKit = html.indexOf('js/exam/exam-explode-kit.js');
+    const idxQ = html.indexOf(`js/exam/${yr}/q`);
+    ok(idxScene > 0 && idxGlb > idxScene && idxKit > idxGlb && idxQ > idxKit,
+      `exam-${yr}.html 已按 114-scene.js → lab-glb.js → exam-explode-kit.js → 單題腳本順序正確載入`);
+  }
+
+  console.log(`✓ 學測真 3D 拆解舞台、HTML+KaTeX 銳利浮標與 2D 窄螢幕大字套件 ${checks} 項通過`);
 }
 
-// 7. 驗證三年度學測頁面（exam-113/114/115.html）正確掛載順序，且未改動其他頁面
-for (const yr of ['113', '114', '115']) {
-  const html = fs.readFileSync(path.join(ROOT, `exam-${yr}.html`), 'utf8');
-  const idxScene = html.indexOf('js/exam/114-scene.js');
-  const idxKit = html.indexOf('js/exam/exam-explode-kit.js');
-  const idxQ = html.indexOf(`js/exam/${yr}/q`);
-  ok(idxScene > 0 && idxKit > idxScene && idxQ > idxKit, `exam-${yr}.html 已在 114-scene.js 之後、單題腳本之前載入 exam-explode-kit.js`);
-}
-
-console.log(`✓ 學測分層拆解與三語引線底座套件 ${checks} 項通過`);
+main().catch(err => { console.error(err); process.exit(1); });

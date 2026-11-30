@@ -1,25 +1,26 @@
 /*
- * exam-explode-kit.js — 三年度（113／114／115）物理學測互動詳解共用「一鍵分層拆解與三語引線標示」底座套件
+ * exam-explode-kit.js — 三年度（113／114／115）物理學測互動詳解共用「真 3D 旋轉拆解舞台、HTML+KaTeX 銳利浮標與 2D 分層引線」底座套件
  *
- * 對齊 114-Q27 標竿規格（純 ES2019 相容語法，無後顧正規式與 Unicode 上下標字元）：
+ * 核心能力（純 ES2019 相容語法，無正負向後顧正規式與禁用 Unicode 上下標字元）：
  *   1. ExamExplodeKit.bindExploder({ s, btn, T, render, root, id, labels, duration, autoLoop, onToggle })
- *      - 初始化 s.exploded = false、s.explodeK = 0
- *      - 建立 ≥ 44×44 px 無障礙雙態按鈕（aria-pressed="false"，支援繁／簡／英三語即時切換與 lab:langchange 同步）
- *      - 內建 easeInOutCubic 平滑緩動（預設 0.56 s）與 prefers-reduced-motion 一步到位支援
- *      - 支援按需 requestAnimationFrame 過渡（靜止時 0 CPU 消耗）或由外部既有動畫迴圈呼叫 step(dt)
- *   2. ExamExplodeKit.drawCalloutRows(g, rows, ez, opts)
- *      - 於 460×250 邏輯畫布繪製隨拆解進度 ez 淡入的高對比深色磨砂圓角資訊卡＋虛線引線＋錨點光點
- *      - 支援 ^{...}／^x／_{...}／_x 真上下標渲染，並內建 measureText 防溢字保護（超寬自動微縮字級至下限 10.5 px 或安全裁整，絕不超出 460 px 右緣）
- *   3. ExamExplodeKit.drawAxisGuide(g, cx, yTop, yBot, ez, color)
- *      - 繪製拆解層間的對齊虛線軸
+ *      - 建立 ≥ 44×44 px 無障礙雙態按鈕（aria-pressed，支援繁／簡／英三語即時同步與 prefers-reduced-motion）
+ *   2. ExamExplodeKit.mount3DStage(cfg)
+ *      - 於 <details id="experiment"> 展開時按需載入 Three.js r160、OrbitControls、LabGLB 模型與 PMREM 攝影棚環境光（首屏零負擔，100% 守住錄影契約）
+ *      - 雙重無縫退路：?webgl=0 或無 WebGL 時退回原 2D 畫布；?glb=0 或模型逾時時傳入 isFallback:true 走程序幾何體
+ *      - 3D 座標即時投影 HTML + KaTeX 銳利浮標疊層：寬螢幕（≥540px）模型偏左＋右側磨砂玻璃卡與 SVG 折線引線；
+ *        窄螢幕（<540px，如 390px 手機）畫布居中顯示圓形編號徽章＋正下方流式清晰卡片（標題 13px、公式 12px，徹底根治窄螢幕字糊並零碰觸 #edge）
+ *   3. ExamExplodeKit.drawCalloutRows(g, rows, ez, opts)
+ *      - 供保留 2D 量測之純函數圖表題使用；當畫布實際顯示寬度 < 500px 時自動切換「單行精簡大字模式」（邏輯字級 ≥15.8px，390px 螢幕實高 ≥11.5px）
  *   4. ExamExplodeKit.auditQuestionSource(codeStr)
- *      - 靜態檢查題目原始碼是否誤用後顧正規式、禁用 Unicode 上下標字元或缺少無障礙雙態屬性
  */
 (function () {
   'use strict';
 
   var CANVAS_W = 460;
   var DEFAULT_DURATION = 0.56;
+  var WIDE_BREAKPOINT = 540;
+  var STYLE_ID = 'exam-explode-kit-css';
+  var SVG_NS = 'http://www.w3.org/2000/svg';
   var FORBIDDEN_SUPSUB_RE = /[\u00b2\u00b3\u00b9\u2070-\u209f\u20d7]/;
   var LOOKBEHIND_RE = new RegExp('\\(\\?' + '<[=!]');
 
@@ -73,6 +74,63 @@
     return tr(pair[0] || '', pair[1] != null ? pair[1] : (pair[0] || ''), pair[2]);
   }
 
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /** 將簡易 ^{...}／_{...} 字串轉為安全 HTML 上下標（供無 KaTeX 環境退路） */
+  function sciToSafeHtml(s) {
+    var runs = parseSciRuns(s);
+    var out = '';
+    for (var i = 0; i < runs.length; i++) {
+      var seg = escapeHtml(runs[i][0]);
+      var k = runs[i][1];
+      if (k < 0) out += '<sup>' + seg + '</sup>';
+      else if (k > 0) out += '<sub>' + seg + '</sub>';
+      else out += seg;
+    }
+    return out;
+  }
+
+  function injectStageStyles(docObj) {
+    var d = docObj || (typeof document !== 'undefined' ? document : null);
+    if (!d || !d.head || typeof d.createElement !== 'function') return;
+    if (typeof d.getElementById === 'function' && d.getElementById(STYLE_ID)) return;
+    var st = d.createElement('style');
+    st.id = STYLE_ID;
+    st.textContent = [
+      '.experiment-body>.exam-3d-wrap{grid-row:span 2;min-width:0;width:100%;max-width:100%;box-sizing:border-box;border-radius:11px;border:1px solid rgba(126,243,223,0.22);background:radial-gradient(120% 95% at 36% 14%,#112a3d 0%,#071521 58%,#040b12 100%);overflow:hidden;position:relative;color:#f3f9fa}',
+      '.experiment-body>.exam-3d-wrap[hidden]{display:none!important}',
+      '@media(max-width:800px){.experiment-body>.exam-3d-wrap{grid-row:auto}}',
+      '@media(min-width:1024px) and (min-height:601px){.experiment-body>.exam-3d-wrap{grid-row:auto}}',
+      '.exam-3d-stage{position:relative;width:100%;height:302px;overflow:hidden;user-select:none;-webkit-user-select:none}',
+      '.exam-3d-wrap[data-narrow="1"] .exam-3d-stage{height:236px}',
+      '.exam-3d-stage canvas.exam-3d-canvas{grid-row:auto!important;touch-action:none!important;display:block;width:100%!important;height:100%!important;aspect-ratio:auto!important;border-radius:0;cursor:grab}',
+      '.exam-3d-stage canvas.exam-3d-canvas:active{cursor:grabbing}',
+      '.exam-3d-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:hidden}',
+      '.exam-3d-reset{position:absolute;top:8px;left:8px;z-index:4;min-width:44px;min-height:44px;padding:4px 11px;border-radius:9px;border:1px solid rgba(148,195,214,0.36);background:rgba(8,22,34,0.82);color:#e2f3f8;font:700 calc(12.5px * var(--fs,1))/1.1 system-ui,-apple-system,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}',
+      '.exam-3d-reset:hover{border-color:#7ef3df;color:#7ef3df}',
+      '.exam-3d-reset svg{width:14px;height:14px;flex:none}',
+      '.exam-3d-hint{position:absolute;left:8px;bottom:8px;z-index:3;pointer-events:none;font:500 calc(11.5px * var(--fs,1))/1.28 system-ui,-apple-system,sans-serif;color:rgba(214,236,244,0.82);background:rgba(5,14,22,0.72);padding:3px 8px;border-radius:6px;border:1px solid rgba(126,243,223,0.14);max-width:calc(100% - 16px)}',
+      '.exam-3d-cards{position:absolute;top:8px;right:10px;bottom:8px;width:min(43%,246px);z-index:3;display:flex;flex-direction:column;justify-content:center;gap:5px;pointer-events:none;box-sizing:border-box}',
+      '.exam-3d-cards[data-empty="1"]{display:none}',
+      '.exam-3d-wrap[data-narrow="1"] .exam-3d-cards{position:static;width:auto;padding:8px 10px 10px;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;background:rgba(5,14,23,0.94);border-top:1px solid rgba(126,243,223,0.16);pointer-events:auto}',
+      '.exam-3d-wrap[data-narrow="1"] .exam-3d-cards[data-empty="1"]{display:none}',
+      '.exam-3d-card{background:rgba(8,22,34,0.9);border:1px solid rgba(148,195,214,0.32);border-left:3px solid var(--c-col,#7ef3df);border-radius:8px;padding:5px 9px;box-shadow:0 4px 12px rgba(0,0,0,0.32);box-sizing:border-box;min-width:0;overflow:hidden}',
+      '.exam-3d-card[data-hi="1"]{background:rgba(12,42,56,0.95);border-color:var(--c-col,#7ef3df);box-shadow:0 4px 14px rgba(0,0,0,0.42)}',
+      '.exam-3d-title{display:flex;align-items:center;gap:6px;font:750 calc(13px * var(--fs,1))/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--c-col,#f3f9fa);min-width:0;overflow-wrap:anywhere}',
+      '.exam-3d-badge{flex:none;display:none;width:18px;height:18px;border-radius:50%;background:rgba(8,22,34,0.95);border:1.5px solid var(--c-col,#7ef3df);color:#ffffff;font:800 11px/1 system-ui,sans-serif;align-items:center;justify-content:center}',
+      '.exam-3d-wrap[data-narrow="1"] .exam-3d-badge{display:inline-flex}',
+      '.exam-3d-sub{margin-top:2px;font:500 calc(12px * var(--fs,1))/1.36 system-ui,-apple-system,"Segoe UI",sans-serif;color:#dceef5;min-width:0;overflow-wrap:anywhere}',
+      '.exam-3d-sub .katex{font-size:1.02em}'
+    ].join('');
+    d.head.appendChild(st);
+  }
+
   /**
    * 綁定一鍵分層拆解按鈕與緩動狀態控制器
    */
@@ -88,14 +146,15 @@
     var offPair = labels.off || ['拆解內部構造', 'Explode layers', '拆解内部构造'];
     var onPair = labels.on || ['組回原狀', 'Reassemble', '组回原状'];
 
-    s.exploded = !!o.initialExploded;
-    var rawK = s.exploded ? 1 : 0;
+    if (typeof s.exploded !== 'boolean') s.exploded = !!o.initialExploded;
+    var rawK = s.exploded ? 1 : (typeof s.explodeK === 'number' ? clamp(s.explodeK, 0, 1) : 0);
     s.explodeK = rawK;
 
     var rafId = 0;
     var prevTs = null;
     var disposed = false;
     var useAutoLoop = o.autoLoop !== false;
+    var listeners = [];
     var reqFrame = (win && typeof win.requestAnimationFrame === 'function')
       ? win.requestAnimationFrame.bind(win)
       : (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null);
@@ -105,6 +164,12 @@
 
     function labelFor(isOn) {
       return pickLabelPair(isOn ? onPair : offPair, tr, win);
+    }
+
+    function notifyStep() {
+      for (var i = 0; i < listeners.length; i++) {
+        try { listeners[i](s.explodeK, s.exploded); } catch (e) { /* 忽略 */ }
+      }
     }
 
     function stopAnim() {
@@ -127,17 +192,20 @@
       if (isReducedMotion(win)) {
         rawK = tgt;
         s.explodeK = tgt;
+        notifyStep();
         return false;
       }
       var safeDt = isFinite(dt) && dt > 0 ? Math.min(0.1, dt) : 0;
       if (Math.abs(rawK - tgt) <= 1e-4) {
         rawK = tgt;
         s.explodeK = tgt;
+        notifyStep();
         return false;
       }
       if (safeDt > 0) {
         rawK = clamp(rawK + (tgt > rawK ? 1 : -1) * (safeDt / duration), 0, 1);
         s.explodeK = Math.abs(rawK - tgt) <= 1e-4 ? tgt : easeInOutCubic(rawK);
+        notifyStep();
       }
       return Math.abs(rawK - tgt) > 1e-4;
     }
@@ -185,8 +253,10 @@
         stopAnim();
         rawK = s.exploded ? 1 : 0;
         s.explodeK = rawK;
+        notifyStep();
       } else {
         ensureAutoLoop();
+        notifyStep();
       }
       if (typeof o.onToggle === 'function') o.onToggle(s.exploded, s);
       render();
@@ -231,13 +301,15 @@
       doc.addEventListener('visibilitychange', onVisChange);
     }
 
-    return {
+    var ctrl = {
       button: button,
       step: function (dt) {
-        // 外部自帶每幀動畫迴圈呼叫 step(dt) 時，自動停用內建 rAF 避免重複推進
         if (rafId) stopAnim();
         useAutoLoop = false;
         return step(dt);
+      },
+      onChange: function (fn) {
+        if (typeof fn === 'function') listeners.push(fn);
       },
       setExploded: setExploded,
       toggle: function () { setExploded(!s.exploded, false); },
@@ -247,6 +319,7 @@
       dispose: function () {
         disposed = true;
         stopAnim();
+        listeners.length = 0;
         if (win && typeof win.removeEventListener === 'function') {
           win.removeEventListener('lab:langchange', onLangChange);
           win.removeEventListener('lab:settingschange', onLangChange);
@@ -256,6 +329,728 @@
           doc.removeEventListener('visibilitychange', onVisChange);
         }
       }
+    };
+    if (button) button._exploderCtrl = ctrl;
+    return ctrl;
+  }
+
+  function shouldDisableWebGL(winObj, opts) {
+    if (opts && opts.force2DFallback) return true;
+    var w = winObj || (typeof window !== 'undefined' ? window : null);
+    if (!w) return true;
+    if (w.__LAB_DISABLE_WEBGL) return true;
+    try {
+      var q = (w.location && w.location.search) || '';
+      if (/[?&]webgl=0(?:&|$)/.test(q)) return true;
+    } catch (e) { /* 忽略 */ }
+    return false;
+  }
+
+  /**
+   * 掛載三年度學測動手驗證區「真 3D 旋轉拆解舞台 ＋ 3D 投影 HTML+KaTeX 銳利浮標疊層」
+   */
+  function mount3DStage(cfg) {
+    var o = cfg || {};
+    var win = o.window || (typeof window !== 'undefined' ? window : null);
+    var doc = o.document || (typeof document !== 'undefined' ? document : null);
+    var root = o.root || null;
+    var canvas2D = o.canvas2D || null;
+    var controlsBox = o.controls || null;
+    var s = o.state || {};
+    var tr = makeTranslator(o.T, win);
+    var LabGLBRef = o.LabGLB || (win && win.LabGLB) || null;
+
+    if (typeof s.exploded !== 'boolean') s.exploded = false;
+    if (typeof s.explodeK !== 'number') s.explodeK = s.exploded ? 1 : 0;
+
+    var disposed = false;
+    var webglActive = false;
+    var booted = false;
+    var bootPromise = null;
+    var rafRender = 0;
+    var prevAnimTs = null;
+
+    var THREE = null;
+    var renderer = null;
+    var scene = null;
+    var camera = null;
+    var orbit = null;
+    var studioEnv = null;
+    var sceneHook = null;
+    var ownedExploder = null;
+    var extExploder = null;
+    var projVec = null;
+    var homePos = (o.camera && Array.isArray(o.camera.pos)) ? o.camera.pos.slice(0, 3) : [0, 3.2, 8.5];
+    var homeTarget = (o.camera && Array.isArray(o.camera.target)) ? o.camera.target.slice(0, 3) : [0, 0, 0];
+
+    var reqFrame = (win && typeof win.requestAnimationFrame === 'function')
+      ? win.requestAnimationFrame.bind(win)
+      : (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null);
+    var cancelFrame = (win && typeof win.cancelAnimationFrame === 'function')
+      ? win.cancelAnimationFrame.bind(win)
+      : (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
+
+    // 綁定或重用拆解按鈕控制器
+    var expLabels = o.explodeLabels || {
+      off: ['拆解 3D 構造', 'Explode 3D layers', '拆解 3D 构造'],
+      on: ['組回 3D 全景', 'Reassemble 3D view', '组回 3D 全景']
+    };
+    if (o.explodeBtn && typeof o.explodeBtn === 'object') {
+      if (typeof o.explodeBtn.onChange === 'function') {
+        extExploder = o.explodeBtn;
+      } else if (o.explodeBtn._exploderCtrl) {
+        extExploder = o.explodeBtn._exploderCtrl;
+      } else if (typeof o.explodeBtn.addEventListener === 'function') {
+        o.explodeBtn.addEventListener('click', function () { requestRender(); });
+      }
+    } else if (o.explodeBtn !== false && controlsBox && doc && typeof doc.createElement === 'function') {
+      ownedExploder = bindExploder({
+        s: s,
+        root: root,
+        id: o.id ? String(o.id) + '-explode' : '',
+        labels: expLabels,
+        T: o.T,
+        window: win,
+        document: doc,
+        btn: function (name, onClick) {
+          var b = doc.createElement('button');
+          b.type = 'button';
+          b.textContent = name;
+          b.onclick = function () {
+            onClick(b);
+            if (!webglActive && typeof o.onFallbackRender === 'function') o.onFallbackRender();
+            requestRender();
+          };
+          if (controlsBox.firstChild && typeof controlsBox.insertBefore === 'function') {
+            controlsBox.insertBefore(b, controlsBox.firstChild);
+          } else if (typeof controlsBox.appendChild === 'function') {
+            controlsBox.appendChild(b);
+          }
+          return b;
+        },
+        render: function () {
+          if (!webglActive && typeof o.onFallbackRender === 'function') o.onFallbackRender();
+          requestRender();
+        }
+      });
+      extExploder = ownedExploder;
+    }
+    if (extExploder && typeof extExploder.onChange === 'function') {
+      extExploder.onChange(function () { requestRender(); });
+    }
+
+    // 若環境強制停用 WebGL（如 ?webgl=0），保持 canvas2D 顯示並安全回傳退路物件
+    if (shouldDisableWebGL(win, o) || !doc || typeof doc.createElement !== 'function' || !root) {
+      if (canvas2D) canvas2D.hidden = false;
+      return {
+        isWebGL: function () { return false; },
+        ready: Promise.resolve(false),
+        requestRender: function () { if (typeof o.onFallbackRender === 'function') o.onFallbackRender(); },
+        syncCallouts: function () {},
+        tick: function (dt) { if (ownedExploder) ownedExploder.step(dt); },
+        resetView: function () {},
+        dispose: function () { if (ownedExploder) ownedExploder.dispose(); }
+      };
+    }
+
+    injectStageStyles(doc);
+
+    // 建立 3D 舞台與銳利浮標疊層 DOM（預設 hidden，待 <details> 展開且 WebGL 初始化成功後切換）
+    var wrap = doc.createElement('div');
+    wrap.className = 'exam-3d-wrap';
+    if (o.id) wrap.id = String(o.id);
+    wrap.setAttribute('data-narrow', '0');
+    wrap.hidden = true;
+
+    var stageBox = doc.createElement('div');
+    stageBox.className = 'exam-3d-stage';
+
+    var canvas3D = doc.createElement('canvas');
+    canvas3D.className = 'exam-3d-canvas';
+    canvas3D.setAttribute('role', 'img');
+    if (canvas2D && typeof canvas2D.getAttribute === 'function' && canvas2D.getAttribute('aria-label')) {
+      canvas3D.setAttribute('aria-label', canvas2D.getAttribute('aria-label'));
+    }
+
+    var svgOverlay = typeof doc.createElementNS === 'function'
+      ? doc.createElementNS(SVG_NS, 'svg')
+      : doc.createElement('svg');
+    svgOverlay.setAttribute('class', 'exam-3d-svg');
+    svgOverlay.setAttribute('aria-hidden', 'true');
+
+    var resetBtn = doc.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'exam-3d-reset';
+    var hintEl = doc.createElement('span');
+    hintEl.className = 'exam-3d-hint';
+    hintEl.setAttribute('aria-hidden', 'true');
+
+    var cardsBox = doc.createElement('div');
+    cardsBox.className = 'exam-3d-cards';
+    cardsBox.setAttribute('data-empty', '1');
+
+    function syncChromeText() {
+      var resetTxt = tr('重設視角', 'Reset view', '重设视角');
+      resetBtn.setAttribute('aria-label', resetTxt);
+      resetBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>' + escapeHtml(resetTxt) + '</span>';
+      hintEl.textContent = tr('拖曳 360° 旋轉 · 滾輪／雙指縮放', 'Drag 360° · Scroll or pinch to zoom', '拖曳 360° 旋转 · 滚轮／双指缩放');
+    }
+    syncChromeText();
+
+    stageBox.appendChild(canvas3D);
+    stageBox.appendChild(svgOverlay);
+    stageBox.appendChild(resetBtn);
+    stageBox.appendChild(hintEl);
+    wrap.appendChild(stageBox);
+    wrap.appendChild(cardsBox);
+
+    if (canvas2D && canvas2D.parentNode) {
+      canvas2D.parentNode.insertBefore(wrap, canvas2D);
+    } else if (typeof root.insertBefore === 'function' && root.firstChild) {
+      root.insertBefore(wrap, root.firstChild);
+    } else if (typeof root.appendChild === 'function') {
+      root.appendChild(wrap);
+    }
+
+    var cardNodes = [];
+    var cardSigs = [];
+    var stageW = 0;
+    var stageH = 0;
+    var isWide = true;
+
+    function measureStageSize() {
+      var wr = typeof wrap.getBoundingClientRect === 'function' ? wrap.getBoundingClientRect() : null;
+      var w = (wr && wr.width) || wrap.clientWidth || (root && root.clientWidth) || 600;
+      var wideNow = w >= WIDE_BREAKPOINT;
+      isWide = wideNow;
+      wrap.setAttribute('data-narrow', wideNow ? '0' : '1');
+      var sr = typeof stageBox.getBoundingClientRect === 'function' ? stageBox.getBoundingClientRect() : null;
+      var h = (sr && sr.height) || stageBox.clientHeight || (wideNow ? 302 : 236);
+      stageW = Math.max(1, Math.round(w));
+      stageH = Math.max(1, Math.round(h));
+    }
+
+    function applyCameraLayout() {
+      if (!renderer || !camera) return;
+      measureStageSize();
+      renderer.setSize(stageW, stageH, false);
+      camera.aspect = stageW / stageH;
+      if (isWide && typeof camera.setViewOffset === 'function') {
+        var shiftX = Math.round(stageW * 0.16);
+        camera.setViewOffset(stageW, stageH, shiftX, 0, stageW, stageH);
+      } else if (typeof camera.clearViewOffset === 'function') {
+        camera.clearViewOffset();
+      }
+      if (typeof camera.updateProjectionMatrix === 'function') camera.updateProjectionMatrix();
+    }
+
+    function renderFormulaHtml(formula, subText) {
+      var parts = [];
+      if (formula) {
+        if (win && win.katex && typeof win.katex.renderToString === 'function') {
+          try {
+            parts.push(win.katex.renderToString(String(formula), { throwOnError: false, displayMode: false }));
+          } catch (e) {
+            parts.push(sciToSafeHtml(formula));
+          }
+        } else {
+          parts.push(sciToSafeHtml(formula));
+        }
+      }
+      if (subText) {
+        parts.push(sciToSafeHtml(subText));
+      }
+      return parts.join('<span style="opacity:.6;margin:0 5px">·</span>');
+    }
+
+    function clearSvgChildren() {
+      while (svgOverlay.firstChild) svgOverlay.removeChild(svgOverlay.firstChild);
+    }
+
+    function makeSvgEl(tag, attrs) {
+      var el = typeof doc.createElementNS === 'function'
+        ? doc.createElementNS(SVG_NS, tag)
+        : doc.createElement(tag);
+      for (var k in attrs) {
+        if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+          el.setAttribute(k, String(attrs[k]));
+        }
+      }
+      return el;
+    }
+
+    function syncCallouts() {
+      if (!webglActive || !sceneHook || typeof sceneHook.getCallouts !== 'function') {
+        cardsBox.setAttribute('data-empty', '1');
+        clearSvgChildren();
+        return;
+      }
+      var ez = clamp(+s.explodeK || 0, 0, 1);
+      var rawList = sceneHook.getCallouts({ state: s, ez: ez, wide: isWide }) || [];
+      var visibleList = [];
+      for (var i = 0; i < rawList.length; i++) {
+        var it = rawList[i];
+        if (!it) continue;
+        if (it.onlyExploded && ez <= 0.04) continue;
+        visibleList.push(it);
+      }
+
+      if (!visibleList.length) {
+        cardsBox.setAttribute('data-empty', '1');
+        clearSvgChildren();
+        return;
+      }
+      cardsBox.setAttribute('data-empty', '0');
+
+      var fadeAlpha = 1;
+      var allOnlyExploded = true;
+      for (var j = 0; j < visibleList.length; j++) {
+        if (!visibleList[j].onlyExploded) { allOnlyExploded = false; break; }
+      }
+      if (allOnlyExploded) fadeAlpha = clamp((ez - 0.04) / 0.96, 0, 1);
+      cardsBox.style.opacity = String(+fadeAlpha.toFixed(3));
+      svgOverlay.style.opacity = String(+fadeAlpha.toFixed(3));
+
+      while (cardNodes.length > visibleList.length) {
+        var rem = cardNodes.pop();
+        cardSigs.pop();
+        if (rem && rem.parentNode) rem.parentNode.removeChild(rem);
+      }
+      while (cardNodes.length < visibleList.length) {
+        var card = doc.createElement('div');
+        card.className = 'exam-3d-card';
+        cardsBox.appendChild(card);
+        cardNodes.push(card);
+        cardSigs.push('');
+      }
+
+      for (var idx = 0; idx < visibleList.length; idx++) {
+        var item = visibleList[idx];
+        var col = item.color || '#7ef3df';
+        var hi = item.highlight ? '1' : '0';
+        var sig = [idx, isWide ? 'W' : 'N', col, hi, item.title || '', item.formula || '', item.sub || ''].join('\x1f');
+        if (cardSigs[idx] !== sig) {
+          cardSigs[idx] = sig;
+          var cNode = cardNodes[idx];
+          cNode.setAttribute('data-hi', hi);
+          if (cNode.style && typeof cNode.style.setProperty === 'function') {
+            cNode.style.setProperty('--c-col', col);
+          } else if (cNode.style) {
+            cNode.style.borderColor = col;
+          }
+          var subHtml = renderFormulaHtml(item.formula, item.sub);
+          cNode.innerHTML =
+            '<div class="exam-3d-title">' +
+              '<span class="exam-3d-badge">' + (idx + 1) + '</span>' +
+              '<strong>' + sciToSafeHtml(item.title || '') + '</strong>' +
+            '</div>' +
+            (subHtml ? '<div class="exam-3d-sub">' + subHtml + '</div>' : '');
+        }
+      }
+
+      // 投影 3D 錨點至 2D 舞台座標並更新 SVG 引線或窄版圓形編號徽章
+      clearSvgChildren();
+      svgOverlay.setAttribute('viewBox', '0 0 ' + stageW + ' ' + stageH);
+      if (!camera || !projVec) return;
+      if (typeof camera.updateMatrixWorld === 'function') camera.updateMatrixWorld();
+
+      var stageRect = typeof stageBox.getBoundingClientRect === 'function' ? stageBox.getBoundingClientRect() : null;
+      for (var k = 0; k < visibleList.length; k++) {
+        var ci = visibleList[k];
+        var p = ci.pos;
+        if (!p) continue;
+        var px = Array.isArray(p) ? p[0] : p.x;
+        var py = Array.isArray(p) ? p[1] : p.y;
+        var pz = Array.isArray(p) ? p[2] : p.z;
+        if (!isFinite(px) || !isFinite(py) || !isFinite(pz)) continue;
+
+        projVec.set(px, py, pz);
+        if (typeof projVec.project === 'function') projVec.project(camera);
+        if (projVec.z > 1) continue;
+
+        var sx = clamp((projVec.x * 0.5 + 0.5) * stageW, 12, stageW - 12);
+        var sy = clamp((-projVec.y * 0.5 + 0.5) * stageH, 12, stageH - 12);
+        var cColor = ci.color || '#7ef3df';
+
+        if (isWide) {
+          var cardEl = cardNodes[k];
+          var cr = (cardEl && typeof cardEl.getBoundingClientRect === 'function') ? cardEl.getBoundingClientRect() : null;
+          var tx = stageW - Math.min(stageW * 0.43, 246) - 12;
+          var ty = ((k + 0.5) / visibleList.length) * stageH;
+          if (stageRect && cr && cr.width > 0 && cr.height > 0) {
+            tx = Math.max(24, cr.left - stageRect.left - 3);
+            ty = cr.top - stageRect.top + cr.height * 0.5;
+          }
+          var elbowX = Math.min(tx - 8, Math.max(sx + 10, tx - 22));
+          var pts = sx.toFixed(1) + ',' + sy.toFixed(1) + ' ' +
+                    elbowX.toFixed(1) + ',' + ty.toFixed(1) + ' ' +
+                    tx.toFixed(1) + ',' + ty.toFixed(1);
+          svgOverlay.appendChild(makeSvgEl('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: '5.2', fill: cColor, 'fill-opacity': '0.25' }));
+          svgOverlay.appendChild(makeSvgEl('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: '2.6', fill: cColor }));
+          svgOverlay.appendChild(makeSvgEl('polyline', {
+            points: pts,
+            fill: 'none',
+            stroke: cColor,
+            'stroke-width': ci.highlight ? '1.6' : '1.25',
+            'stroke-dasharray': '3.5 2.5',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          }));
+        } else {
+          // 窄版畫布：在 3D 錨點上繪製高對比圓形編號徽章 1..N，對應正下方卡片列
+          svgOverlay.appendChild(makeSvgEl('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: '10.5', fill: '#06131e', 'fill-opacity': '0.9', stroke: cColor, 'stroke-width': '1.8' }));
+          var numEl = makeSvgEl('text', {
+            x: sx.toFixed(1),
+            y: (sy + 3.8).toFixed(1),
+            'text-anchor': 'middle',
+            fill: '#ffffff',
+            'font-size': '11',
+            'font-weight': '800',
+            'font-family': 'system-ui, sans-serif'
+          });
+          numEl.textContent = String(k + 1);
+          svgOverlay.appendChild(numEl);
+        }
+      }
+    }
+
+    function isPausedContext() {
+      if (disposed || !webglActive) return true;
+      if (doc && doc.hidden) return true;
+      var det = root && typeof root.closest === 'function' ? root.closest('details') : null;
+      if (det && !det.open) return true;
+      return false;
+    }
+
+    function renderFrame(now) {
+      rafRender = 0;
+      if (isPausedContext() || !renderer || !scene || !camera) {
+        prevAnimTs = null;
+        return;
+      }
+      var ts = typeof now === 'number' ? now : Date.now();
+      var dt = prevAnimTs === null ? (1 / 60) : Math.min(0.1, Math.max(0, (ts - prevAnimTs) / 1000));
+      prevAnimTs = ts;
+
+      var orbitMoved = orbit && typeof orbit.update === 'function' ? !!orbit.update() : false;
+      if (sceneHook && typeof sceneHook.update === 'function') {
+        sceneHook.update({ state: s, ez: clamp(+s.explodeK || 0, 0, 1), dt: dt, wide: isWide });
+      }
+      renderer.render(scene, camera);
+      syncCallouts();
+
+      if (orbitMoved && reqFrame && !disposed) {
+        rafRender = reqFrame(renderFrame);
+      } else {
+        prevAnimTs = null;
+      }
+    }
+
+    function requestRender() {
+      if (disposed || !webglActive) return;
+      if (!reqFrame) {
+        renderFrame(Date.now());
+        return;
+      }
+      if (!rafRender) {
+        rafRender = reqFrame(renderFrame);
+      }
+    }
+
+    function resetView() {
+      if (!camera || !orbit) return;
+      var damp = orbit.enableDamping;
+      orbit.enableDamping = false;
+      if (typeof orbit.update === 'function') orbit.update();
+      orbit.enableDamping = damp;
+      if (orbit.target && typeof orbit.target.set === 'function') {
+        orbit.target.set(homeTarget[0], homeTarget[1], homeTarget[2]);
+      }
+      if (camera.position && typeof camera.position.set === 'function') {
+        camera.position.set(homePos[0], homePos[1], homePos[2]);
+      }
+      if (typeof orbit.update === 'function') orbit.update();
+      requestRender();
+    }
+
+    resetBtn.onclick = function () { resetView(); };
+
+    function fallbackTo2D() {
+      webglActive = false;
+      wrap.hidden = true;
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      if (canvas2D) canvas2D.hidden = false;
+      if (typeof o.onFallbackRender === 'function') o.onFallbackRender();
+    }
+
+    function defaultThreeImporter() {
+      var ver = (LabGLBRef && typeof LabGLBRef.detectVersion === 'function') ? LabGLBRef.detectVersion(doc) : '';
+      var base = (doc && doc.baseURI) ? new URL('vendor/three/', doc.baseURI).href : 'vendor/three/';
+      var addV = function (u) {
+        return (LabGLBRef && typeof LabGLBRef.versionedUrl === 'function') ? LabGLBRef.versionedUrl(u, ver, doc) : u;
+      };
+      return Promise.all([
+        import(addV(base + 'three.module.min.js')),
+        import(addV(base + 'OrbitControls.js'))
+      ]).then(function (mods) {
+        return { THREE: mods[0], OrbitControls: mods[1].OrbitControls };
+      });
+    }
+
+    function boot3D() {
+      if (booted || disposed) return bootPromise || Promise.resolve(webglActive);
+      booted = true;
+      var loadThreeFn = typeof o.threeLoader === 'function' ? o.threeLoader : defaultThreeImporter;
+
+      bootPromise = Promise.resolve().then(function () {
+        return loadThreeFn();
+      }).then(function (lib) {
+        if (disposed) return false;
+        if (!lib || !lib.THREE || typeof lib.OrbitControls !== 'function') {
+          throw new Error('three-unavailable');
+        }
+        THREE = lib.THREE;
+        renderer = new THREE.WebGLRenderer({
+          canvas: canvas3D,
+          antialias: true,
+          alpha: true,
+          powerPreference: 'low-power'
+        });
+        if (typeof renderer.setPixelRatio === 'function') {
+          renderer.setPixelRatio(Math.min((win && win.devicePixelRatio) || 1, 2));
+        }
+        if (typeof renderer.setClearColor === 'function') {
+          renderer.setClearColor(0x000000, 0);
+        }
+        if (THREE.ACESFilmicToneMapping !== undefined) {
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = o.exposure > 0 ? o.exposure : 1.08;
+        }
+
+        scene = new THREE.Scene();
+        var camCfg = o.camera || {};
+        camera = new THREE.PerspectiveCamera(
+          camCfg.fov > 0 ? camCfg.fov : 36,
+          1.6,
+          camCfg.near > 0 ? camCfg.near : 0.05,
+          camCfg.far > 0 ? camCfg.far : 500
+        );
+        camera.position.set(homePos[0], homePos[1], homePos[2]);
+
+        orbit = new lib.OrbitControls(camera, canvas3D);
+        orbit.enableDamping = true;
+        orbit.dampingFactor = 0.12;
+        orbit.enablePan = camCfg.enablePan !== false;
+        orbit.screenSpacePanning = true;
+        if (camCfg.minDistance > 0) orbit.minDistance = camCfg.minDistance;
+        if (camCfg.maxDistance > 0) orbit.maxDistance = camCfg.maxDistance;
+        if (typeof camCfg.minPolarAngle === 'number') orbit.minPolarAngle = camCfg.minPolarAngle;
+        if (typeof camCfg.maxPolarAngle === 'number') orbit.maxPolarAngle = camCfg.maxPolarAngle;
+        if (orbit.target && typeof orbit.target.set === 'function') {
+          orbit.target.set(homeTarget[0], homeTarget[1], homeTarget[2]);
+        }
+        if (typeof orbit.update === 'function') orbit.update();
+        if (typeof orbit.addEventListener === 'function') {
+          orbit.addEventListener('change', requestRender);
+        }
+
+        projVec = new THREE.Vector3();
+
+        if (LabGLBRef && typeof LabGLBRef.applyStudioEnvironment === 'function') {
+          studioEnv = LabGLBRef.applyStudioEnvironment(THREE, scene, renderer, o.studio);
+        }
+        if (o.defaultLights !== false) {
+          if (typeof THREE.HemisphereLight === 'function') {
+            scene.add(new THREE.HemisphereLight(0xf2f8ff, 0x1a2836, 0.85));
+          }
+          if (typeof THREE.DirectionalLight === 'function') {
+            var keyLight = new THREE.DirectionalLight(0xfff7ea, 1.45);
+            keyLight.position.set(5, 9, 7);
+            scene.add(keyLight);
+            var rimLight = new THREE.DirectionalLight(0x7ee8fa, 0.55);
+            rimLight.position.set(-6, 4, -6);
+            scene.add(rimLight);
+          }
+        }
+
+        if (o.glbUrl && (typeof o.glbLoader === 'function' || (LabGLBRef && typeof LabGLBRef.load === 'function'))) {
+          var loadGlb = typeof o.glbLoader === 'function'
+            ? o.glbLoader
+            : function (u) {
+                return LabGLBRef.load({
+                  url: u,
+                  renderer: renderer,
+                  window: win,
+                  fallback: function () { return null; }
+                });
+              };
+          return Promise.resolve(loadGlb(o.glbUrl)).catch(function () {
+            return { scene: null, isFallback: true };
+          });
+        }
+        return { scene: null, isFallback: !o.glbUrl };
+      }).then(function (glbRes) {
+        if (disposed || !renderer) return false;
+        var glbScene = glbRes && glbRes.scene ? glbRes.scene : null;
+        var isFb = !glbScene || !!(glbRes && glbRes.isFallback);
+        var parts = {};
+        if (glbScene && typeof glbScene.traverse === 'function') {
+          glbScene.traverse(function (node) {
+            if (node && node.name) parts[node.name] = node;
+          });
+        }
+
+        wrap.hidden = false;
+        if (canvas2D) canvas2D.hidden = true;
+        webglActive = true;
+        applyCameraLayout();
+
+        if (typeof o.buildScene === 'function') {
+          sceneHook = o.buildScene({
+            THREE: THREE,
+            scene: scene,
+            camera: camera,
+            orbit: orbit,
+            glb: glbScene,
+            parts: parts,
+            isFallback: isFb,
+            studioEnv: studioEnv,
+            renderer: renderer,
+            requestRender: requestRender,
+            container: stageBox
+          }) || null;
+        }
+
+        renderFrame(Date.now());
+        return true;
+      }).catch(function () {
+        if (!disposed) fallbackTo2D();
+        return false;
+      });
+
+      return bootPromise;
+    }
+
+    var detailsEl = (root && typeof root.closest === 'function') ? root.closest('details') : null;
+    function onDetailsToggle() {
+      if (disposed) return;
+      if (!detailsEl || detailsEl.open) {
+        if (!booted) boot3D();
+        else {
+          applyCameraLayout();
+          requestRender();
+        }
+      } else if (rafRender && cancelFrame) {
+        cancelFrame(rafRender);
+        rafRender = 0;
+        prevAnimTs = null;
+      }
+    }
+    if (detailsEl && typeof detailsEl.addEventListener === 'function') {
+      detailsEl.addEventListener('toggle', onDetailsToggle);
+    }
+    if (!detailsEl || detailsEl.open) {
+      boot3D();
+    }
+
+    var ro = null;
+    var onWinResize = null;
+    function handleResize() {
+      if (disposed || !webglActive) return;
+      applyCameraLayout();
+      requestRender();
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(handleResize);
+      ro.observe(wrap);
+    } else if (win && typeof win.addEventListener === 'function') {
+      onWinResize = handleResize;
+      win.addEventListener('resize', onWinResize);
+    }
+
+    function onLangOrSettings() {
+      if (disposed) return;
+      syncChromeText();
+      cardSigs = cardSigs.map(function () { return ''; });
+      if (webglActive) requestRender();
+    }
+    function onVisChange() {
+      if (doc && doc.hidden) {
+        if (rafRender && cancelFrame) { cancelFrame(rafRender); rafRender = 0; prevAnimTs = null; }
+      } else if (webglActive) {
+        requestRender();
+      }
+    }
+    function disposeStage() {
+      if (disposed) return;
+      disposed = true;
+      webglActive = false;
+      if (rafRender && cancelFrame) cancelFrame(rafRender);
+      rafRender = 0;
+      if (ownedExploder) ownedExploder.dispose();
+      if (detailsEl && typeof detailsEl.removeEventListener === 'function') {
+        detailsEl.removeEventListener('toggle', onDetailsToggle);
+      }
+      if (ro) ro.disconnect();
+      if (win && typeof win.removeEventListener === 'function') {
+        if (onWinResize) win.removeEventListener('resize', onWinResize);
+        win.removeEventListener('lab:langchange', onLangOrSettings);
+        win.removeEventListener('lab:settingschange', onLangOrSettings);
+        win.removeEventListener('pagehide', disposeStage);
+      }
+      if (doc && typeof doc.removeEventListener === 'function') {
+        doc.removeEventListener('visibilitychange', onVisChange);
+      }
+      if (sceneHook && typeof sceneHook.dispose === 'function') {
+        try { sceneHook.dispose(); } catch (e) { /* 忽略 */ }
+      }
+      if (orbit && typeof orbit.dispose === 'function') {
+        try { orbit.dispose(); } catch (e2) { /* 忽略 */ }
+      }
+      if (studioEnv && typeof studioEnv.dispose === 'function') {
+        studioEnv.dispose();
+      }
+      if (scene && typeof scene.traverse === 'function') {
+        scene.traverse(function (obj) {
+          if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+          var mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+          for (var m = 0; m < mats.length; m++) {
+            if (mats[m] && mats[m].map && typeof mats[m].map.dispose === 'function') mats[m].map.dispose();
+            if (mats[m] && typeof mats[m].dispose === 'function') mats[m].dispose();
+          }
+        });
+      }
+      if (renderer) {
+        try { renderer.dispose(); } catch (e3) { /* 忽略 */ }
+      }
+    }
+
+    if (win && typeof win.addEventListener === 'function') {
+      win.addEventListener('lab:langchange', onLangOrSettings);
+      win.addEventListener('lab:settingschange', onLangOrSettings);
+      win.addEventListener('pagehide', disposeStage);
+    }
+    if (doc && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('visibilitychange', onVisChange);
+    }
+    if (typeof canvas3D.addEventListener === 'function') {
+      canvas3D.addEventListener('webglcontextlost', function (ev) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (!disposed) fallbackTo2D();
+      });
+    }
+
+    return {
+      isWebGL: function () { return webglActive; },
+      get ready() { return bootPromise || Promise.resolve(false); },
+      requestRender: requestRender,
+      syncCallouts: syncCallouts,
+      tick: function (dt) {
+        if (ownedExploder) ownedExploder.step(dt);
+        if (webglActive) requestRender();
+      },
+      resetView: resetView,
+      dispose: disposeStage
     };
   }
 
@@ -389,28 +1184,44 @@
     g.restore();
   }
 
+  function detectCanvasDisplayWidth(g, opts) {
+    var o = opts || {};
+    if (o.displayWidth > 0) return o.displayWidth;
+    var cv = o.canvas || (g && g.canvas) || null;
+    if (!cv) return 0;
+    if (typeof cv.getBoundingClientRect === 'function') {
+      var r = cv.getBoundingClientRect();
+      if (r && r.width > 0) return r.width;
+    }
+    return cv.clientWidth || 0;
+  }
+
   /**
-   * 於 460×250 畫布右側繪製隨 ez 淡入的分層構造引線與深色磨砂資訊卡（含防溢字保護）
+   * 於 460×250 畫布右側繪製隨 ez 淡入的分層構造引線與深色磨砂資訊卡
+   * 支援窄螢幕（實際顯示寬度 < 500 px）自動切換「單行精簡大字模式」（邏輯字級 16px，使 390px 手機實際字高 ≥ 11.5 CSS px）
    */
   function drawCalloutRows(g, rows, ez, opts) {
     var alpha = clamp(+ez || 0, 0, 1);
     if (alpha <= 0.001 || !g || !Array.isArray(rows) || !rows.length) return [];
     var o = opts || {};
+    var dispW = detectCanvasDisplayWidth(g, o);
+    var compactNarrow = dispW > 0 && dispW < 500;
+
     var canvasW = o.canvasWidth > 0 ? o.canvasWidth : CANVAS_W;
     var rightMargin = o.rightMargin != null ? o.rightMargin : 6;
-    var bx = o.bx != null ? o.bx : 212;
-    var rawBw = o.bw != null ? o.bw : 240;
+    var bx = o.bx != null ? o.bx : (compactNarrow ? 196 : 212);
+    var rawBw = o.bw != null ? o.bw : (compactNarrow ? 258 : 240);
     var bw = Math.max(60, Math.min(rawBw, canvasW - bx - rightMargin));
     var defaultBh = rows.length <= 4 ? 34 : (rows.length === 5 ? 32 : Math.max(22, Math.min(28, Math.floor(224 / rows.length))));
     var bh = o.bh > 0 ? o.bh : defaultBh;
-    var padX = o.padX != null ? o.padX : 9;
+    var padX = o.padX != null ? o.padX : (compactNarrow ? 8 : 9);
     var maxTextW = Math.max(24, bw - padX * 2);
     var boost = (typeof window !== 'undefined' && window.ExamScene && window.ExamScene.kit && typeof window.ExamScene.kit.tb === 'function')
       ? window.ExamScene.kit.tb()
       : 1;
-    var baseSize = (o.fontSize > 0 ? o.fontSize : 13.2) * boost;
-    var minSize = o.minFontSize > 0 ? o.minFontSize : 10.5;
-    var weight = o.fontWeight || '600';
+    var baseSize = (o.fontSize > 0 ? o.fontSize : (compactNarrow ? 16.0 : 13.2)) * boost;
+    var minSize = o.minFontSize > 0 ? o.minFontSize : (compactNarrow ? 14.0 : 10.5);
+    var weight = o.fontWeight || (compactNarrow ? '700' : '600');
     var family = o.fontFamily || 'system-ui, -apple-system, "Segoe UI", sans-serif';
     var metrics = [];
 
@@ -424,10 +1235,14 @@
       var ry = isArr ? item[0] : item.y;
       var x0 = isArr ? item[1] : item.x0;
       var col = (isArr ? item[2] : item.color) || '#f3f9fa';
-      var txt = isArr ? item[3] : item.text;
+      var rawTxt = isArr ? item[3] : item.text;
       var extra = isArr ? (item[4] || {}) : item;
       var anchorY = extra.anchorY != null ? extra.anchorY : ry;
       var hi = !!extra.highlight;
+      var subLine = extra.sub || '';
+      var lines = String(rawTxt == null ? '' : rawTxt).split('\n');
+      var headTxt = compactNarrow && extra.shortText ? String(extra.shortText) : lines[0];
+      if (!subLine && lines.length > 1) subLine = lines.slice(1).join(' ');
       var by = ry - bh / 2;
 
       // 1. 錨點小光點與虛線引線
@@ -483,10 +1298,17 @@
       g.stroke();
       g.restore();
 
-      // 3. 防溢字與真上下標文字渲染
-      var m = drawFittedSciText(g, txt, bx + padX, ry + baseSize * 0.34, maxTextW, col, baseSize, minSize, weight, family);
+      // 3. 文字渲染：寬螢幕支援主副雙行；窄螢幕 (<500px) 單行精簡大字模式
+      var m;
+      if (!compactNarrow && subLine && bh >= 30) {
+        m = drawFittedSciText(g, headTxt, bx + padX, ry - 2.5, maxTextW, col, Math.min(baseSize, 12.4 * boost), minSize, '700', family);
+        drawFittedSciText(g, subLine, bx + padX, ry + 11.5, maxTextW, '#dceef5', Math.min(baseSize * 0.88, 11.4 * boost), 10.2, '500', family);
+      } else {
+        m = drawFittedSciText(g, headTxt, bx + padX, ry + baseSize * 0.34, maxTextW, col, baseSize, minSize, weight, family);
+      }
       metrics.push({
         index: i,
+        compactNarrow: compactNarrow,
         boxRight: +(bx + bw).toFixed(2),
         textRight: m.rightEdge,
         fontSize: m.fontSize,
@@ -511,11 +1333,13 @@
     var trackIdx = src.indexOf('/* tracks:start');
     var codePart = trackIdx >= 0 ? src.slice(0, trackIdx) : src;
     if (FORBIDDEN_SUPSUB_RE.test(codePart)) {
-      issues.push('unicode-supsub: 不可使用 Unicode 上下標或組合箭頭字元，畫布請用 ^{...}/_{...}，HTML 請用 <sup>/<sub>');
+      issues.push('unicode-supsub: 不可使用 Unicode 上下標或組合箭頭字元，畫布請用 ^{...}/_{...}，HTML 請用 <sup>/<sub> 或 KaTeX');
     }
-    var usesExploder = src.indexOf('ExamExplodeKit.bindExploder') >= 0 || src.indexOf('aria-pressed') >= 0;
+    var usesExploder = src.indexOf('ExamExplodeKit.bindExploder') >= 0 ||
+      src.indexOf('ExamExplodeKit.mount3DStage') >= 0 ||
+      src.indexOf('aria-pressed') >= 0;
     if ((src.indexOf('explode') >= 0 || src.indexOf('exploded') >= 0) && !usesExploder) {
-      issues.push('missing-aria-pressed: 拆解切換鈕必須透過 ExamExplodeKit.bindExploder 建立或明確維護 aria-pressed 雙態屬性');
+      issues.push('missing-aria-pressed: 拆解切換鈕必須透過 ExamExplodeKit 建立或明確維護 aria-pressed 雙態屬性');
     }
     return {
       ok: issues.length === 0,
@@ -525,10 +1349,12 @@
 
   var api = {
     CANVAS_WIDTH: CANVAS_W,
+    WIDE_BREAKPOINT: WIDE_BREAKPOINT,
     easeInOutCubic: easeInOutCubic,
     lerp: lerp,
     isReducedMotion: isReducedMotion,
     bindExploder: bindExploder,
+    mount3DStage: mount3DStage,
     drawAxisGuide: drawAxisGuide,
     drawCalloutRows: drawCalloutRows,
     auditQuestionSource: auditQuestionSource,

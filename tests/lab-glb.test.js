@@ -691,7 +691,77 @@ async function main() {
     }
   }
 
-  console.log(`✓ GLB 底座、逾時中止、微視差極限復位與生命週期 ${checks} 項通過`);
+  // 11. 程序化攝影棚環境反光 LabGLB.applyStudioEnvironment（PMREM 0 KB 外部下載、釋放臨時資源、保留 background）
+  {
+    let geoDisposed = 0;
+    let matDisposed = 0;
+    let pmremDisposed = false;
+    let rtDisposed = false;
+    let capturedSigma = null;
+    let meshCountInEnv = 0;
+
+    class MockGeo { dispose() { geoDisposed++; } }
+    class MockMat { constructor(o) { Object.assign(this, o); } dispose() { matDisposed++; } }
+    class MockColor { constructor(c) { this.c = c; } multiplyScalar() { return this; } }
+    class MockMesh {
+      constructor(g, m) {
+        this.isMesh = true;
+        this.geometry = g;
+        this.material = m;
+        this.position = { set() {} };
+        this.rotation = { x: 0 };
+      }
+      lookAt() {}
+    }
+    class MockScene {
+      constructor() { this.children = []; }
+      add(o) { this.children.push(o); }
+      traverse(fn) { fn(this); for (const c of this.children) fn(c); }
+    }
+    const mockTex = { isTexture: true, id: 'studio-pmrem' };
+    class MockPMREM {
+      fromScene(sc, sigma) {
+        meshCountInEnv = sc.children.length;
+        capturedSigma = sigma;
+        return { texture: mockTex, dispose() { rtDisposed = true; } };
+      }
+      dispose() { pmremDisposed = true; }
+    }
+    const MockTHREE = {
+      BackSide: 1,
+      DoubleSide: 2,
+      Color: MockColor,
+      Scene: MockScene,
+      Mesh: MockMesh,
+      SphereGeometry: MockGeo,
+      PlaneGeometry: MockGeo,
+      CircleGeometry: MockGeo,
+      MeshBasicMaterial: MockMat,
+      MeshStandardMaterial: MockMat,
+      PMREMGenerator: MockPMREM
+    };
+
+    const targetScene = { background: 'keep-original-bg', environment: null };
+    const envHandle = LabGLB.applyStudioEnvironment(MockTHREE, targetScene, {}, { sigma: 0.04, intensity: 1.1 });
+    eq(envHandle.texture, mockTex, '回傳生成之 PMREM 環境貼圖');
+    eq(targetScene.environment, mockTex, '設定 scene.environment');
+    eq(targetScene.background, 'keep-original-bg', '絕不覆蓋既有 scene.background');
+    ok(meshCountInEnv >= 6, '攝影棚內含穹頂、4 面柔光／補光／輪廓光板與地面圓盤');
+    eq(capturedSigma, 0.04, 'PMREM 模糊參數傳遞正確');
+    eq(pmremDisposed, true, '產生貼圖後立即釋放 PMREMGenerator');
+    ok(geoDisposed >= 6 && matDisposed >= 6, '產生貼圖後立即釋放所有臨時燈箱幾何與材質');
+
+    envHandle.dispose();
+    eq(targetScene.environment, null, 'dispose 後清除 scene.environment 引用');
+    eq(rtDisposed, true, 'dispose 後釋放 WebGLRenderTarget');
+
+    // 無 WebGL / 異常時安全退回 no-op
+    const safeNoop = LabGLB.applyStudioEnvironment({ PMREMGenerator: function () { throw new Error('no-webgl'); } }, targetScene, {});
+    eq(safeNoop.texture, null, 'WebGL 不可用時安全退回 null 貼圖且不拋錯');
+    safeNoop.dispose();
+  }
+
+  console.log(`✓ GLB 底座、PMREM 攝影棚環境光、逾時中止與微視差生命週期 ${checks} 項通過`);
 }
 
 main().catch(err => { console.error(err); process.exit(1); });

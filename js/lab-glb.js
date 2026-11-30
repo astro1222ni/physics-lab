@@ -406,6 +406,116 @@
 
   function clearCache() { modelCache.clear(); }
 
+  /**
+   * 使用 Three.js 內建 PMREMGenerator 純程式碼產生柔和物理攝影棚環境反光貼圖（0 KB 外部下載、零 .hdr 檔）
+   * @param {Object} THREE - Three.js 命名空間
+   * @param {Object} scene - 目標 THREE.Scene（僅設定 scene.environment，不改動 scene.background）
+   * @param {Object} renderer - THREE.WebGLRenderer 實例
+   * @param {Object} [opts] - { intensity, sigma, domeColor }
+   * @returns {{ texture: any, dispose: Function }}
+   */
+  function applyStudioEnvironment(THREE, scene, renderer, opts) {
+    const noop = { texture: null, dispose: function () {} };
+    if (!THREE || !scene || !renderer || typeof THREE.PMREMGenerator !== 'function') return noop;
+    const o = opts || {};
+    const intensity = typeof o.intensity === 'number' && o.intensity > 0 ? o.intensity : 1;
+    const sigma = typeof o.sigma === 'number' && o.sigma >= 0 ? o.sigma : 0.04;
+    let pmrem = null;
+    let envScene = null;
+    try {
+      pmrem = new THREE.PMREMGenerator(renderer);
+      envScene = new THREE.Scene();
+
+      function makeLightPanel(w, h, hex, mult, pos, rotX) {
+        const geo = new THREE.PlaneGeometry(w, h);
+        let mat;
+        if (typeof THREE.MeshStandardMaterial === 'function') {
+          mat = new THREE.MeshStandardMaterial({
+            color: 0x000000,
+            emissive: new THREE.Color(hex),
+            emissiveIntensity: mult * intensity,
+            roughness: 1,
+            metalness: 0,
+            side: THREE.DoubleSide
+          });
+        } else {
+          const c = new THREE.Color(hex);
+          if (typeof c.multiplyScalar === 'function') c.multiplyScalar(mult * intensity);
+          mat = new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide });
+        }
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(pos[0], pos[1], pos[2]);
+        if (typeof rotX === 'number') {
+          mesh.rotation.x = rotX;
+        } else if (typeof mesh.lookAt === 'function') {
+          mesh.lookAt(0, 0, 0);
+        }
+        envScene.add(mesh);
+      }
+
+      // 1. 柔和漸層天頂穹頂球
+      if (typeof THREE.SphereGeometry === 'function') {
+        const domeGeo = new THREE.SphereGeometry(85, 24, 16);
+        const domeMat = new THREE.MeshBasicMaterial({
+          color: o.domeColor != null ? o.domeColor : 0x1c2b3a,
+          side: THREE.BackSide
+        });
+        envScene.add(new THREE.Mesh(domeGeo, domeMat));
+      }
+
+      // 2. 上方暖白主柔光板、左前冷青補光板、右後琥珀輪廓反光板、正面眼神光帶
+      makeLightPanel(48, 48, 0xfff8ee, 2.35, [0, 42, 8]);
+      makeLightPanel(32, 36, 0x7ee8fa, 1.35, [-38, 14, 24]);
+      makeLightPanel(28, 34, 0xffb86c, 1.15, [36, 12, -26]);
+      makeLightPanel(42, 14, 0xeef6ff, 0.85, [0, 8, 44]);
+
+      // 3. 深色微反光地面圓盤
+      const floorGeo = typeof THREE.CircleGeometry === 'function'
+        ? new THREE.CircleGeometry(64, 32)
+        : new THREE.PlaneGeometry(96, 96);
+      let floorMat;
+      if (typeof THREE.MeshStandardMaterial === 'function') {
+        floorMat = new THREE.MeshStandardMaterial({
+          color: 0x0b1520,
+          emissive: new THREE.Color(0x162636),
+          emissiveIntensity: 0.55 * intensity,
+          roughness: 0.85,
+          metalness: 0.1,
+          side: THREE.DoubleSide
+        });
+      } else {
+        floorMat = new THREE.MeshBasicMaterial({ color: 0x132230, side: THREE.DoubleSide });
+      }
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.position.set(0, -24, 0);
+      floor.rotation.x = -Math.PI / 2;
+      envScene.add(floor);
+
+      const envRT = pmrem.fromScene(envScene, sigma);
+      disposeTreeResources(envScene);
+      envScene = null;
+      if (typeof pmrem.dispose === 'function') pmrem.dispose();
+      pmrem = null;
+
+      if (!envRT || !envRT.texture) return noop;
+      scene.environment = envRT.texture;
+      let disposed = false;
+      return {
+        texture: envRT.texture,
+        dispose: function () {
+          if (disposed) return;
+          disposed = true;
+          if (scene && scene.environment === envRT.texture) scene.environment = null;
+          if (typeof envRT.dispose === 'function') envRT.dispose();
+        }
+      };
+    } catch (e) {
+      if (envScene) { try { disposeTreeResources(envScene); } catch (_e) { /* 忽略 */ } }
+      if (pmrem && typeof pmrem.dispose === 'function') { try { pmrem.dispose(); } catch (_e2) { /* 忽略 */ } }
+      return noop;
+    }
+  }
+
   const api = {
     COMMON_MODELS: {
       woodBlock: 'assets/models/common/wood-block.glb',
@@ -422,7 +532,8 @@
     clearCache: clearCache,
     computeResponsiveCamera: computeResponsiveCamera,
     attachResponsiveCamera: attachResponsiveCamera,
-    createExploder: createExploder
+    createExploder: createExploder,
+    applyStudioEnvironment: applyStudioEnvironment
   };
 
   if (typeof window !== 'undefined') window.LabGLB = api;
