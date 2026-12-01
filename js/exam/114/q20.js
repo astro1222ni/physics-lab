@@ -231,7 +231,7 @@
       {y:y2,x0:cx+78*scx,col:s.unitJ?C.teal:C.red,bg:s.unitJ?'#0a262bf2':'#281117f2',emph:true,draw:(x,y)=>{
         if(narrow){
           if(s.unitJ)sci(g,L('2. 換成 J：3.2×10^{5} J/kg','2. In J: 3.2×10^{5} J/kg'),x,y+5,C.teal,14.8);
-          else label(g,L('2. 陷阱：未換 J（差 4000 倍）','2. Trap: L=80 not in J!'),x,y+5,C.red,14.6);
+          else label(g,L('2. 陷阱：未換 J（差 4000 倍）','2. Trap: L=80 not in J (off by 4000×)'),x,y+5,C.red,14.6);
           return;
         }
         if(s.unitJ){
@@ -253,9 +253,9 @@
         sci(g,(roundUp?L('進位 → 10^{','Round up → 10^{'):L('不進位 → 10^{','Stay → 10^{'))+mag+'} kg'+tag,x,y+12,s.unitJ?C.green:C.red,11.4);
       }},
       {y:y5,x0:cx+80*scx,col:s.unitJ?C.faint:C.red,bg:'#091824ee',draw:(x,y)=>{
-        if(narrow){label(g,L('5. 邊長 ≈ ','5. Side ≈ ')+sideTxt+(!s.unitJ&&side>8848?L('（超聖母峰）',' (>Everest)'):L('（≈'+(side/508).toFixed(1)+'×101）',' (≈'+(side/508).toFixed(1)+'×101)')),x,y+5,!s.unitJ&&side>8848?C.red:C.teal,14.4);return;}
+        if(narrow){label(g,L('5. 邊長 ≈ ','5. Side ≈ ')+sideTxt+(!s.unitJ&&side>8848?L('（超聖母峰）',' (>Everest)'):L('（≈'+(side/508).toFixed(1)+'×101）',' (≈ '+(side/508).toFixed(1)+' × Taipei 101)')),x,y+5,!s.unitJ&&side>8848?C.red:C.teal,14.4);return;}
         label(g,L('5. 正方體冰山邊長 ≈ ','5. Ice cube side ≈ ')+sideTxt,x,y-4,C.white,11.8);
-        label(g,!s.unitJ&&side>8848?L('超越聖母峰（8.8 km）！','Taller than Mt. Everest!'):L('約 '+(side/508).toFixed(1)+' 棟臺北 101 高','≈ '+(side/508).toFixed(1)+' × Taipei 101'),x,y+12,!s.unitJ&&side>8848?C.red:C.teal,11.3);
+        label(g,!s.unitJ&&side>8848?L('超越聖母峰（8.8 km）！','Taller than Mt. Everest (8.8 km)!'):L('約 '+(side/508).toFixed(1)+' 棟臺北 101 高','≈ '+(side/508).toFixed(1)+' × Taipei 101'),x,y+12,!s.unitJ&&side>8848?C.red:C.teal,11.3);
       }}
     ];
     cards.forEach(c=>{
@@ -661,7 +661,7 @@
           pos:[0.52,-0.16,0],
           color:s.unitJ?'#9cb6c2':'#ff8a80',
           title:trFn('正方體冰山邊長 ≈ ','Ice cube side ≈ ')+sideTxt,
-          sub:!s.unitJ&&m.side>8848?trFn('超越聖母峰（8.8 km）！','Taller than Mt. Everest!'):trFn('約 '+m.ratio.toFixed(1)+' 棟臺北 101 高','≈ '+m.ratio.toFixed(1)+' × Taipei 101')
+          sub:!s.unitJ&&m.side>8848?trFn('超越聖母峰（8.8 km）！','Taller than Mt. Everest (8.8 km)!'):trFn('約 '+m.ratio.toFixed(1)+' 棟臺北 101 高','≈ '+m.ratio.toFixed(1)+' × Taipei 101')
         }
       ];
     }
@@ -741,7 +741,9 @@
       });
 
       const syncFallback2D=()=>{
-        if(expBtn)expBtn.textContent=s.exploded?tr2('組回冰山尺度圖','Reassemble iceberg view'):tr2('拆解能量與單位轉換鏈','Explode energy chain');
+        expLabels.off=['拆解能量與單位轉換鏈','Explode energy chain','拆解能量与单位转换链'];
+        expLabels.on=['組回冰山尺度圖','Reassemble iceberg view','组回冰山尺度图'];
+        if(expBtn)expBtn.textContent=s.exploded?tr2(expLabels.on[0],expLabels.on[1]):tr2(expLabels.off[0],expLabels.off[1]);
         syncNarrow();
         render();
       };
@@ -776,7 +778,7 @@
           buildScene:ctx=>buildQ20Scene3D(ctx,s,tr2)
         });
       }
-      if(stage3d&&!stage3d.isWebGL())syncFallback2D();
+      if(!stage3d)syncFallback2D();
 
       addEventListener('lab:langchange',syncLang);
       addEventListener('lab:settingschange',syncLang);

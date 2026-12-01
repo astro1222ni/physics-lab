@@ -111,13 +111,18 @@
       return;
     }
   }
+  const L=(zh,en)=>window.LabSettings&&LabSettings.lang==='en'?en:T(zh,en);
   function handsExploded(g,s,ez){
     const {current:I,emf}=P.induction(s.time,{freq:s.freq,ac:s.ac});
     const curI=s.ac?I:.9, e=s.ac?Math.max(-1,Math.min(1,emf/(2*Math.PI*1.5))):0;
-    const lerp=(a,b)=>a+(b-a)*ez, cx=108;
+    const narrow=!!s.narrow2d, scx=narrow?.80:1;
+    const lerp=(a,b)=>a+(b-a)*ez, cx=narrow?86:108;
     const y1=lerp(92,34), y2=lerp(104,82), y4=lerp(198,178), y5=lerp(208,224), ym=(y2+y4)/2;
     // 鉛直對齊虛線軸（表現「對齊靠近」）
     g.save();g.globalAlpha=.35*ez;line(g,cx,y1+12,cx,y5-10,'#7ef3df',1.2,[4,4]);g.restore();
+
+    g.save();
+    if(narrow){g.translate(cx,0);g.scale(scx,1);g.translate(-cx,0);}
     // 第 5 層：無線充電盤鋁合金底座＋電源輸入線
     g.save();
     line(g,16,y5+2,cx-78,y5+2,'#263442',4);line(g,16,y5+.8,cx-78,y5+.8,'#647c90',1.1);
@@ -179,24 +184,29 @@
     box(g,cx-36,y1-6,Math.max(2,66*s.battery/100),10,2,s.battery>=100?C.green:'#5eead4aa');
     label(g,Math.round(s.battery)+'%',cx-1,y1+3,C.white,11,'center');
     g.restore();
-    // 右側 5 層構造引線與三語標示（隨拆解進度淡入）
+    g.restore(); // end narrow scale
+
+    // 右側 5 層構造引線與三語標示（窄螢幕 <500px 自動放大單行字級）
     g.save();g.globalAlpha=ez;
+    const batPct=Math.round(s.battery)+'%';
     const rows=[
-      [y1,cx+88,C.white,T('1. 手機殼與電池（儲能）','1. Phone shell & battery')],
-      [y2,cx+65,s.ac?C.gold:C.red,s.ac?T('2. 接收線圈（感應電流）','2. Receiver coil (induced I)'):T('2. 接收線圈（ε = 0）','2. Receiver coil (ε = 0)')],
-      [ym,cx+58,s.ac?'#7ef3df':C.red,s.ac?T('3. 交變磁力線穿過兩線圈','3. Changing B links both'):T('3. 直流磁場不變（ΔΦ = 0）','3. Steady DC (ΔΦ = 0)')],
-      [y4,cx+70,'#f59e56',s.ac?T('4. 發射線圈（電流快變）','4. Charger coil (AC current)'):T('4. 發射線圈（直流不變）','4. Charger coil (steady DC)')],
-      [y5,cx+82,C.faint,T('5. 充電盤底座（電源輸入）','5. Charger base (power in)')]
+      [y1,cx+88*scx,C.white,L('1. 手機殼與電池（'+batPct+'）','1. Phone & battery ('+batPct+')')],
+      [y2,cx+65*scx,s.ac?C.gold:C.red,s.ac?L('2. 接收線圈（感應電流）','2. Receiver coil (induced I)'):L('2. 接收線圈（ε = 0）','2. Receiver coil (ε = 0)')],
+      [ym,cx+58*scx,s.ac?'#7ef3df':C.red,s.ac?L('3. 交變磁力線（正解 D）','3. AC B-lines (choice D)'):L('3. 直流磁場不變（ΔΦ = 0）','3. Steady DC (ΔΦ = 0)')],
+      [y4,cx+70*scx,'#f59e56',s.ac?L('4. 發射線圈（電流快變）','4. Charger coil (AC current)'):L('4. 發射線圈（直流不變）','4. Charger coil (steady DC)')],
+      [y5,cx+82*scx,C.faint,L('5. 充電盤底座（電源輸入）','5. Charger base (power in)')]
     ];
+    const bx=narrow?178:214, bw=narrow?274:238, bh=narrow?34:32, fsz=narrow?14.6:13.2;
     rows.forEach(([ry,x0,col,txt],idx)=>{
-      const bx=214, bw=238, bh=32, by=ry-bh/2;
+      const by=ry-bh/2;
       line(g,x0,ry,bx-3,ry,col,1.2,[3,2]);
       box(g,bx,by,bw,bh,6,idx===2&&s.ac?'#0c2a38f0':'#081622e8',col,idx===2?1.6:1.1);
-      label(g,txt,bx+9,ry+5,col,13.2,'left');
+      label(g,txt,bx+8,ry+5,col,fsz,'left');
     });
     g.restore();
   }
   function hands(g,s){
+    if(g&&g.canvas&&g.canvas.hidden)return;
     const ez=s.explodeK||0;
     if(ez>.001)return handsExploded(g,s,ez);
     const {current:I,emf}=P.induction(s.time,{freq:s.freq,ac:s.ac}),e=Math.max(-1,Math.min(1,emf/(2*Math.PI*1.5)));
@@ -208,8 +218,358 @@
     label(g,s.ac?T('交流 ','AC ')+s.freq.toFixed(1)+' Hz':T('直流：磁場不變','DC: steady field'),272,206,s.ac?C.green:C.red,15);
     label(g,s.ac?(s.battery>=100?T('充飽了','fully charged'):T('充電中','charging')):T('ε = 0，充不了電','ε = 0, no charging'),272,232,s.ac?C.white:C.red,14);
   }
+
+  // =========================================================================
+  // Three.js 真 3D 360° 旋轉與五層爆炸拆解舞台（支援 114-q27.glb 與 ?glb=0 程序幾何退路）
+  // =========================================================================
+  function buildProceduralQ27Parts(THREE, disposable){
+    const mk=(geo,mat)=>{if(geo)disposable.push(geo);if(mat)disposable.push(mat);return new THREE.Mesh(geo,mat);};
+    const tiMat=new THREE.MeshStandardMaterial({color:0x8ea0b0,metalness:0.84,roughness:0.24});
+    const glassMat=new THREE.MeshStandardMaterial({color:0x1a2838,metalness:0.35,roughness:0.16,transparent:true,opacity:0.86});
+    const wellMat=new THREE.MeshStandardMaterial({color:0x0a131c,metalness:0.20,roughness:0.50});
+    const copMat=new THREE.MeshStandardMaterial({color:0xe08242,metalness:0.88,roughness:0.22});
+    const ferMat=new THREE.MeshStandardMaterial({color:0x272e36,metalness:0.38,roughness:0.46});
+    const fluxMat=new THREE.MeshStandardMaterial({color:0x78dcff,metalness:0.20,roughness:0.18,transparent:true,opacity:0.75});
+    const padAlu=new THREE.MeshStandardMaterial({color:0x9eb0bf,metalness:0.84,roughness:0.26});
+    const padTop=new THREE.MeshStandardMaterial({color:0x161d26,metalness:0.12,roughness:0.68});
+    disposable.push(tiMat,glassMat,wellMat,copMat,ferMat,fluxMat,padAlu,padTop);
+
+    // 1. PhoneShell 程序幾何
+    const phone=new THREE.Group();
+    const bodyG=new THREE.BoxGeometry(1.90,0.088,0.92);phone.add(mk(bodyG,glassMat));
+    const rimL=new THREE.BoxGeometry(1.92,0.09,0.04);rimL.translate(0,0,-0.45);phone.add(mk(rimL,tiMat));
+    const rimR=new THREE.BoxGeometry(1.92,0.09,0.04);rimR.translate(0,0,0.45);phone.add(mk(rimR,tiMat));
+    const wellG=new THREE.BoxGeometry(0.88,0.02,0.36);wellG.translate(0.08,0.048,0);phone.add(mk(wellG,wellMat));
+    const capG=new THREE.BoxGeometry(0.045,0.02,0.16);capG.translate(0.58,0.048,0);phone.add(mk(capG,tiMat));
+
+    // 2. ReceiverCoil 程序幾何
+    const rxCoil=new THREE.Group();
+    const rxSh=new THREE.CylinderGeometry(0.58,0.58,0.026,32);rxSh.translate(0,0.021,0);rxCoil.add(mk(rxSh,ferMat));
+    [0.18,0.29,0.40,0.51].forEach(r=>{
+      const tg=new THREE.TorusGeometry(r,0.023,8,32);tg.rotateX(Math.PI/2);tg.translate(0,-0.010,0);rxCoil.add(mk(tg,copMat));
+    });
+
+    // 3. FluxCage 程序幾何（6 瓣閉合磁通橢圓環）
+    const flux=new THREE.Group();
+    for(let i=0;i<6;i++){
+      const ang=(Math.PI*2*i)/6;
+      const lp=new THREE.TorusGeometry(0.28,0.015,6,24);
+      lp.scale(0.95,1.48,1);
+      lp.translate(0.40,0,0);
+      lp.rotateY(ang);
+      flux.add(mk(lp,fluxMat));
+    }
+
+    // 4. TransmitterCoil 程序幾何
+    const txCoil=new THREE.Group();
+    const txSh=new THREE.CylinderGeometry(0.70,0.70,0.026,32);txSh.translate(0,-0.020,0);txCoil.add(mk(txSh,ferMat));
+    [0.18,0.29,0.40,0.51,0.62].forEach(r=>{
+      const tg=new THREE.TorusGeometry(r,0.026,8,32);tg.rotateX(Math.PI/2);tg.translate(0,0.012,0);txCoil.add(mk(tg,copMat));
+    });
+
+    // 5. ChargerPad 程序幾何
+    const pad=new THREE.Group();
+    const pBody=new THREE.CylinderGeometry(1.12,1.02,0.11,36);pBody.translate(0,-0.055,0);pad.add(mk(pBody,padAlu));
+    const pMatte=new THREE.CylinderGeometry(1.02,1.02,0.014,36);pMatte.translate(0,0.001,0);pad.add(mk(pMatte,padTop));
+    const cordG=new THREE.CylinderGeometry(0.022,0.022,0.82,10);cordG.rotateZ(Math.PI/2);cordG.translate(-1.52,-0.06,0);pad.add(mk(cordG,padTop));
+
+    return {PhoneShell:phone,ReceiverCoil:rxCoil,FluxCage:flux,TransmitterCoil:txCoil,ChargerPad:pad};
+  }
+
+  function buildQ27Scene3D(ctx,s,trFn){
+    const THREE=ctx.THREE,scene=ctx.scene,camera=ctx.camera,orbit=ctx.orbit,clamp=K.clamp;
+    const disposable=[];
+    const track=(geo,mat)=>{if(geo)disposable.push(geo);if(mat)disposable.push(mat);return new THREE.Mesh(geo,mat);};
+
+    const srcParts=(!ctx.isFallback&&ctx.parts&&ctx.parts.PhoneShell&&ctx.parts.ChargerPad)
+      ?ctx.parts
+      :buildProceduralQ27Parts(THREE,disposable);
+    const clonePart=p=>ctx.isFallback?p:p.clone(true);
+
+    // ── 第 1 層：智慧型手機外殼＋內嵌動態發光電量進度條 BatteryFill ──
+    const layer1=new THREE.Group();
+    const phoneObj=clonePart(srcParts.PhoneShell);
+    phoneObj.traverse(n=>{
+      if(n.isMesh&&n.material&&!ctx.isFallback){
+        const m=n.material.clone();
+        m.transparent=true;m.opacity=0.90;
+        disposable.push(m);n.material=m;
+      }
+    });
+    layer1.add(phoneObj);
+
+    const batFillMat=new THREE.MeshBasicMaterial({color:0x5ef2cd});
+    const batFillGeo=new THREE.BoxGeometry(1,0.022,0.31);
+    batFillGeo.translate(0.5,0,0); // 左端固定於 x=0，隨 scale.x 往右填充
+    const batFill=track(batFillGeo,batFillMat);
+    batFill.position.set(-0.34,0.056,0);
+    layer1.add(batFill);
+    scene.add(layer1);
+
+    // ── 第 2 層：手機接收端紫銅線圈＋鐵氧體背磁片＋感應電流金黃發光指示環箭頭 ──
+    const layer2=new THREE.Group();
+    layer2.add(clonePart(srcParts.ReceiverCoil));
+    const rxGlowGrp=new THREE.Group();
+    const rxGlowMat=new THREE.MeshBasicMaterial({color:0xffd97d,transparent:true,opacity:0.85});
+    const rxGlowRing=track(new THREE.TorusGeometry(0.56,0.013,8,36),rxGlowMat);
+    rxGlowRing.rotation.x=Math.PI/2;rxGlowRing.position.y=-0.012;
+    const rxArrowCone=track(new THREE.ConeGeometry(0.048,0.13,12),rxGlowMat);
+    rxArrowCone.position.set(0,-0.012,0.56);
+    rxGlowGrp.add(rxGlowRing,rxArrowCone);
+    layer2.add(rxGlowGrp);
+    scene.add(layer2);
+
+    // ── 第 3 層：穿過兩線圈之間的立體磁力線束環＋軸向磁通方向圓錐箭頭群 ──
+    const layer3=new THREE.Group();
+    const fluxObj=clonePart(srcParts.FluxCage);
+    const fluxMats=[];
+    fluxObj.traverse(n=>{
+      if(n.isMesh&&n.material){
+        const m=ctx.isFallback?n.material:n.material.clone();
+        m.transparent=true;m.opacity=0.72;m.depthWrite=false;
+        if(m.emissive)m.emissive.setHex(0x2898d8);
+        if(!ctx.isFallback){disposable.push(m);n.material=m;}
+        fluxMats.push(m);
+      }
+    });
+    layer3.add(fluxObj);
+
+    const fluxConeGeo=new THREE.ConeGeometry(0.044,0.12,10);disposable.push(fluxConeGeo);
+    const fluxConeMat=new THREE.MeshBasicMaterial({color:0x88dcff,transparent:true,opacity:0.9});disposable.push(fluxConeMat);
+    const innerCones=[],outerCones=[];
+    for(let i=0;i<6;i++){
+      const ang=(Math.PI*2*i)/6;
+      const ic=new THREE.Mesh(fluxConeGeo,fluxConeMat);
+      ic.position.set(Math.cos(ang)*0.14,0,Math.sin(ang)*0.14);
+      layer3.add(ic);innerCones.push(ic);
+      if(i%2===0){
+        const oc=new THREE.Mesh(fluxConeGeo,fluxConeMat);
+        oc.position.set(Math.cos(ang)*0.68,0,Math.sin(ang)*0.68);
+        layer3.add(oc);outerCones.push(oc);
+      }
+    }
+    scene.add(layer3);
+
+    // ── 第 4 層：充電座發射端紫銅線圈＋導磁片＋發射電流方向橘銅光環箭頭 ──
+    const layer4=new THREE.Group();
+    layer4.add(clonePart(srcParts.TransmitterCoil));
+    const txGlowGrp=new THREE.Group();
+    const txGlowMat=new THREE.MeshBasicMaterial({color:0xf59e56,transparent:true,opacity:0.85});
+    const txGlowRing=track(new THREE.TorusGeometry(0.67,0.014,8,36),txGlowMat);
+    txGlowRing.rotation.x=Math.PI/2;txGlowRing.position.y=0.015;
+    const txArrowCone=track(new THREE.ConeGeometry(0.052,0.14,12),txGlowMat);
+    txArrowCone.position.set(0,0.015,0.67);
+    txGlowGrp.add(txGlowRing,txArrowCone);
+    layer4.add(txGlowGrp);
+    scene.add(layer4);
+
+    // ── 第 5 層：無線充電盤鋁合金底座＋外圍狀態呼吸燈環 ──
+    const layer5=new THREE.Group();
+    layer5.add(clonePart(srcParts.ChargerPad));
+    const padLedMat=new THREE.MeshBasicMaterial({color:0x5ef2cd,transparent:true,opacity:0.78});
+    const padLedRing=track(new THREE.TorusGeometry(1.06,0.016,8,44),padLedMat);
+    padLedRing.rotation.x=Math.PI/2;padLedRing.position.y=0.008;
+    layer5.add(padLedRing);
+    scene.add(layer5);
+
+    // ── 貫穿五層的鉛直同軸對齊導線（拆解時淡入，呼應題幹「線圈系統對齊靠近、靜止置放」） ──
+    const spineMat=new THREE.MeshBasicMaterial({color:0x7ef3df,transparent:true,opacity:0});
+    const spine=track(new THREE.CylinderGeometry(0.012,0.012,3.25,8),spineMat);
+    spine.position.set(0,1.52,0);
+    scene.add(spine);
+
+    let lastEz=-1;
+
+    function evalPhysics(){
+      const {current:I,emf}=P.induction(s.time,{freq:s.freq,ac:s.ac});
+      const curI=s.ac?I:0.9;
+      const normE=s.ac?clamp(emf/(2*Math.PI*1.5),-1,1):0;
+      return {curI,normE};
+    }
+
+    function updateScene(u){
+      const ez=clamp(u&&typeof u.ez==='number'?u.ez:(s.explodeK||0),0,1);
+      const {curI,normE}=evalPhysics();
+      const absI=Math.abs(curI),absE=Math.abs(normE);
+
+      // 1. 五層鉛直座標插值（未拆解時緊密貼合平置如原卷圖 5；拆解時沿 y 軸等距展開）
+      layer5.position.set(0,0.00*(1-ez)+(-0.12)*ez,0);
+      layer4.position.set(0,0.02*(1-ez)+0.66*ez,0);
+      layer3.position.set(0,0.07*(1-ez)+1.50*ez,0);
+      layer2.position.set(0,0.11*(1-ez)+2.34*ez,0);
+      layer1.position.set(0,0.16*(1-ez)+3.08*ez,0);
+
+      // 手機未拆解時微斜擺放於圓盤上展現原卷圖 5 實感，拆解時平滑回正對齊線圈軸
+      layer1.rotation.y=-0.20*(1-ez);
+
+      // 2. 鋰電池充電進度條（0%..100%）
+      const pct=clamp(s.battery/100,0,1);
+      batFill.scale.x=Math.max(0.025,0.84*pct);
+      batFillMat.color.setHex(s.battery>=100?0x4ade80:(s.ac?0x5ef2cd:0x94a3b8));
+
+      // 3. 發射線圈電流指示環與切線箭頭（交流正負交替 vs 穩定直流單向恆定）
+      txGlowGrp.visible=absI>0.03;
+      txGlowMat.color.setHex(s.ac?0xf59e56:0xd98a4e);
+      txGlowMat.opacity=s.ac?(0.30+0.68*absI):0.78;
+      txArrowCone.rotation.set(0,0,curI>=0?-Math.PI/2:Math.PI/2);
+
+      // 4. 穿過兩線圈間的立體磁力線束與軸向方向箭頭
+      const fluxScaleY=0.16*(1-ez)+0.92*ez;
+      const fluxPulse=s.ac?(0.94+0.10*absI):1.0;
+      layer3.scale.set(fluxPulse,fluxScaleY,fluxPulse);
+      const fluxCol=s.ac?0x7ee8ff:0x6a95b5;
+      const fluxOp=s.ac?(0.18+0.74*absI)*(0.55+0.45*ez):(0.48*(0.55+0.45*ez));
+      fluxMats.forEach(m=>{
+        m.color.setHex(fluxCol);
+        if(m.emissive){m.emissive.setHex(s.ac?0x2290d0:0x102838);m.emissiveIntensity=s.ac?(0.25+0.55*absI):0.15;}
+        m.opacity=fluxOp;
+      });
+      fluxConeMat.color.setHex(s.ac?0x8cecff:0x7aa4c2);
+      fluxConeMat.opacity=ez>0.18?(s.ac?0.25+0.72*absI:0.58):0;
+      const upDir=curI>=0;
+      innerCones.forEach(c=>{c.visible=ez>0.18&&absI>0.04;c.rotation.x=upDir?0:Math.PI;});
+      outerCones.forEach(c=>{c.visible=ez>0.18&&absI>0.04;c.rotation.x=upDir?Math.PI:0;});
+
+      // 5. 手機接收線圈感應電流環（交流有感應電流閃耀金光；穩定直流 ΔΦ=0 完全熄滅！）
+      rxGlowGrp.visible=s.ac&&absE>0.04;
+      if(s.ac){
+        rxGlowMat.opacity=0.28+0.70*absE;
+        rxArrowCone.rotation.set(0,0,normE>=0?Math.PI/2:-Math.PI/2);
+      }
+
+      // 6. 底座狀態燈環與對齊軸線
+      padLedMat.color.setHex(s.ac?(s.battery>=100?0x4ade80:0x5ef2cd):0xff756b);
+      padLedMat.opacity=s.ac?(0.45+0.45*absI):0.72;
+      spine.visible=ez>0.02;
+      spineMat.color.setHex(s.ac?0x7ef3df:0xff8a80);
+      spineMat.opacity=0.30*ez;
+
+      // 7. 隨拆解進度平順微調相機目標高度與距離（保留使用者自由旋轉視角）
+      if(orbit&&camera&&Math.abs(ez-lastEz)>0.002){
+        lastEz=ez;
+        const tgtY=0.14*(1-ez)+1.48*ez;
+        const dir=camera.position.clone().sub(orbit.target);
+        const curDist=dir.length()||6.2;
+        const wantDist=5.35*(1-ez)+7.85*ez;
+        if(Math.abs(curDist-wantDist)>0.02){
+          dir.normalize().multiplyScalar(curDist+(wantDist-curDist)*0.32);
+        }
+        orbit.target.set(0,tgtY,0);
+        camera.position.copy(orbit.target).add(dir);
+        orbit.update();
+      }
+    }
+
+    function buildCallouts(u){
+      const ez=clamp(u&&typeof u.ez==='number'?u.ez:(s.explodeK||0),0,1);
+      const batPct=Math.round(s.battery)+'%';
+      const fStr=s.freq.toFixed(1);
+
+      // 未拆解態：上下兩張對稱浮標（上方手機與電量、下方充電盤供電狀態，引線高低分明零交叉）
+      if(ez<0.12){
+        return [
+          {
+            pos:[0.72,0.22,0.12],
+            color:s.ac?'#6fe0a8':'#ff8a80',
+            highlight:!s.ac,
+            title:trFn('手機與鋰電池（電量 '+batPct+'）','Phone & battery ('+batPct+')'),
+            formula:s.ac
+              ?'\\varepsilon=-\\Delta\\Phi_B/\\Delta t\\neq 0'
+              :'\\Delta\\Phi_B=0\\Rightarrow\\varepsilon=0',
+            sub:s.ac
+              ?(s.battery>=100?trFn('已充飽電（100%）','Fully charged (100%)'):trFn('感應電流充電中','Charging via induced I'))
+              :trFn('磁通量不變，無法充電！','Steady flux, no charging!')
+          },
+          {
+            pos:[0.96,-0.03,0.18],
+            color:s.ac?'#7ef3df':'#f59e56',
+            title:s.ac
+              ?trFn('無線充電盤（交流 '+fStr+' Hz）','Charger pad (AC '+fStr+' Hz)')
+              :trFn('無線充電盤（穩定直流）','Charger pad (steady DC)'),
+            sub:s.ac
+              ?trFn('兩線圈靜止對齊，靠交變磁力線傳能','Aligned at rest; AC field links coils')
+              :trFn('直流電流恆定，磁場固定不變','Steady DC creates a constant field')
+          }
+        ];
+      }
+
+      // 拆解態：五層電磁感應與能量傳遞銳利浮標（單行緊湊公式＋中英 100% 嚴格對稱，零折行零切邊）
+      return [
+        {
+          onlyExploded:true,
+          pos:[0.82,3.08,0],
+          color:s.battery>=100?'#6fe0a8':'#e2f1f8',
+          title:trFn('手機殼與鋰電池（'+batPct+'）','Phone & battery ('+batPct+')'),
+          formula:'E_{\\rm out}=E_{\\rm bat}+Q_{\\rm heat}',
+          sub:s.ac
+            ?trFn('感應充電（部分轉熱）','Charging (some heat)')
+            :trFn('電量停在 '+batPct,'Stays at '+batPct)
+        },
+        {
+          onlyExploded:true,
+          pos:[0.58,2.34,0],
+          color:s.ac?'#ffd97d':'#ff8a80',
+          highlight:!s.ac,
+          title:s.ac
+            ?trFn('手機接收線圈＋隔磁片','Phone receiver coil & shield')
+            :trFn('手機接收線圈（無感應電流）','Phone receiver coil (no current)'),
+          formula:s.ac
+            ?'\\varepsilon=-\\Delta\\Phi_B/\\Delta t\\neq 0'
+            :'\\Delta\\Phi_B=0\\Rightarrow\\varepsilon=0',
+          sub:s.ac
+            ?trFn('產生感應電流','Induced I')
+            :trFn('無感應電動勢','Zero EMF')
+        },
+        {
+          onlyExploded:true,
+          pos:[0.66,1.50,0],
+          color:s.ac?'#7ee8ff':'#ff8a80',
+          highlight:s.ac,
+          title:s.ac
+            ?trFn('兩線圈間的交變磁力線','Alternating B-field lines')
+            :trFn('兩線圈間的穩定磁力線','Steady DC B-field lines'),
+          formula:s.ac
+            ?'\\Delta B\\Rightarrow\\Delta\\Phi_B\\neq 0'
+            :'B=\\mathrm{const}\\Rightarrow\\Delta\\Phi_B=0',
+          sub:s.ac
+            ?trFn('隔空傳能（正解 D）','Links coils (choice D)')
+            :trFn('強弱方向不變','Never changes')
+        },
+        {
+          onlyExploded:true,
+          pos:[0.68,0.66,0],
+          color:'#f59e56',
+          title:s.ac
+            ?trFn('充電座發射線圈＋導磁片','Charger transmitter coil')
+            :trFn('充電座發射線圈（穩定直流）','Charger coil (steady DC)'),
+          formula:s.ac
+            ?'I(t)=I_0\\sin(2\\pi f t)'
+            :'I=\\mathrm{const}\\;(\\Delta I=0)',
+          sub:s.ac
+            ?trFn('交流 '+fStr+' Hz 快變','AC ('+fStr+' Hz) rapid')
+            :trFn('電流恆定不變','Constant I')
+        },
+        {
+          onlyExploded:true,
+          pos:[0.98,-0.12,0],
+          color:'#9cb6c2',
+          title:trFn('無線充電盤底座（外部供電）','Wireless charger base (power in)'),
+          sub:trFn('左側接電源線，與手機無導線相連','Left power cord; no wire to phone')
+        }
+      ];
+    }
+
+    return {
+      update:updateScene,
+      getCallouts:buildCallouts,
+      dispose(){
+        disposable.forEach(d=>{if(d&&typeof d.dispose==='function')d.dispose();});
+      }
+    };
+  }
+
   ExamScene.add(27,{
-    state:()=>({row:'',id:'',part:0,t:0,hands:false,ac:true,freq:1,time:0,battery:0,dc:0,exploded:false,explodeK:0}),
+    state:()=>({row:'',id:'',part:0,t:0,hands:false,ac:true,freq:1,time:0,battery:0,dc:0,exploded:false,explodeK:0,narrow2d:false}),
     paint,
     preview(g){
       // 忠於大考中心原卷「圖 5」實照：手機直接平貼靜置於接電源線的圓形無線充電盤上（不懸空、不外露線圈或磁力線）
@@ -263,45 +623,138 @@
       g.restore();
     },
     lesson(s,p,part,t){s.row=p.row;s.id=p.id;s.part=part;s.t=t;},
-    interactive({s,range,toggle,btn,complete,render,root}){
-      s.hands=true;let frame=0,prev,rawK=0;
-      const reduced=()=>window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const easeK=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-      const expLabel=on=>on?T('組回充電狀態','Reassemble'):T('拆解內部構造','Explode layers');
-      const expBtn=btn(expLabel(false),b=>{
-        s.exploded=!s.exploded;
-        b.setAttribute('aria-pressed',String(s.exploded));
-        b.textContent=expLabel(s.exploded);
-        if(reduced()){rawK=s.exploded?1:0;s.explodeK=rawK;}
+    interactive({s,canvas,controls,range,toggle,btn,complete,render,root}){
+      s.hands=true;let stage3d=null,frame=0,prev;
+      const zhConv=str=>window.LabSettings&&LabSettings.lang==='zh-Hans'&&LabSettings.toHans?LabSettings.toHans(str):str;
+      const tr2=(z,e)=>window.LabSettings&&LabSettings.lang==='en'?e:zhConv(z);
+      const syncNarrow=()=>{if(canvas){const w=canvas.getBoundingClientRect().width;s.narrow2d=w>0&&w<500;}};
+      const renderAll=()=>{
+        syncNarrow();
         render();
+        if(stage3d&&stage3d.isWebGL())stage3d.requestRender();
+      };
+
+      const force2D=typeof location!=='undefined'&&/[?&]webgl=0(?:&|$)/.test(location.search||'');
+      const hasMount3D=!force2D&&!!(window.ExamExplodeKit&&typeof ExamExplodeKit.mount3DStage==='function');
+      const expLabels=hasMount3D
+        ?{off:['拆解 3D 內部構造','Explode 3D layers','拆解 3D 内部构造'],on:['組回 3D 充電狀態','Reassemble 3D charger','组回 3D 充电状态']}
+        :{off:['拆解內部構造','Explode layers','拆解内部构造'],on:['組回充電狀態','Reassemble','组回充电状态']};
+      const styleBtn=b=>{b.style.minHeight='44px';b.style.minWidth='44px';b.style.padding='6px 14px';};
+
+      const exploder=window.ExamExplodeKit&&typeof ExamExplodeKit.bindExploder==='function'
+        ?ExamExplodeKit.bindExploder({
+            s:s,
+            btn:btn,
+            T:tr2,
+            root:root,
+            id:'q27-explode',
+            labels:expLabels,
+            render:renderAll
+          })
+        :null;
+      const expBtn=exploder?exploder.button:btn(tr2(expLabels.off[0],expLabels.off[1]),b=>{
+        s.exploded=!s.exploded;s.explodeK=s.exploded?1:0;
+        b.setAttribute('aria-pressed',String(s.exploded));
+        b.textContent=s.exploded?tr2(expLabels.on[0],expLabels.on[1]):tr2(expLabels.off[0],expLabels.off[1]);
+        renderAll();
       });
-      expBtn.id='q27-explode';
-      expBtn.setAttribute('aria-pressed','false');
-      expBtn.style.minHeight='44px';expBtn.style.minWidth='44px';expBtn.style.padding='6px 14px';expBtn.style.fontWeight='700';
-      const dc=toggle('改成直流電','Switch to DC',v=>{s.ac=!v;render();});
-      const fq=range(T('交流頻率（示意 Hz）','AC frequency (illustrative Hz)'),2,30,10,v=>{s.freq=v/10;fq.val.textContent=s.freq.toFixed(1);});fq.val.textContent='1.0';
-      const emptyBtn=btn(T('電量歸零','Empty the battery'),()=>{s.battery=0;s.dc=0;});
-      const syncLang=()=>{
-        expBtn.textContent=expLabel(s.exploded);
-        dc.textContent=T('改成直流電','Switch to DC');
-        const sp=fq.input.parentElement&&fq.input.parentElement.querySelector('span');
-        if(sp){const lb=T('交流頻率（示意 Hz）','AC frequency (illustrative Hz)');sp.textContent=lb;fq.input.setAttribute('aria-label',lb);}
-        emptyBtn.textContent=T('電量歸零','Empty the battery');
+      if(expBtn){expBtn.id='q27-explode';styleBtn(expBtn);expBtn.style.fontWeight='700';}
+
+      const dc=toggle('改成直流電','Switch to DC',v=>{s.ac=!v;renderAll();ensureLoop();});
+      styleBtn(dc);
+      const fq=range(tr2('交流頻率（示意 Hz）','AC frequency (illustrative Hz)'),2,30,10,v=>{
+        s.freq=v/10;
+        fq.val.textContent=s.freq.toFixed(1);
+        if(stage3d&&stage3d.isWebGL())stage3d.requestRender();
+        ensureLoop();
+      });
+      fq.val.textContent='1.0';
+      const emptyBtn=btn(tr2('電量歸零','Empty the battery'),()=>{s.battery=0;s.dc=0;renderAll();ensureLoop();});
+      styleBtn(emptyBtn);
+
+      const syncFallback2D=()=>{
+        expLabels.off=['拆解內部構造','Explode layers','拆解内部构造'];
+        expLabels.on=['組回充電狀態','Reassemble','组回充电状态'];
+        if(expBtn)expBtn.textContent=s.exploded?tr2(expLabels.on[0],expLabels.on[1]):tr2(expLabels.off[0],expLabels.off[1]);
+        syncNarrow();
         render();
       };
-      addEventListener('lab:langchange',syncLang);
-      function tick(now){
-        const details=root.closest('details');if(!details||!details.open||document.hidden){prev=undefined;frame=requestAnimationFrame(tick);return;}
-        const dt=prev===undefined?0:Math.min(.1,(now-prev)/1000);prev=now;s.time+=dt;
-        const tgt=s.exploded?1:0;
-        if(reduced()){rawK=tgt;s.explodeK=tgt;}
-        else if(Math.abs(rawK-tgt)>1e-4){rawK=Math.max(0,Math.min(1,rawK+(tgt>rawK?1:-1)*dt/.58));s.explodeK=easeK(rawK);}
-        else{rawK=tgt;s.explodeK=tgt;}
-        if(s.ac){const {emf}=P.induction(s.time,{freq:s.freq});s.battery=Math.min(100,s.battery+Math.abs(emf)/(2*Math.PI)*dt*25);}else s.dc+=dt;
-        if(s.battery>=100&&s.dc>=1.5)complete();
-        render();frame=requestAnimationFrame(tick);
+
+      const syncLang=()=>{
+        const is3dOn=!!(stage3d&&stage3d.isWebGL());
+        if(is3dOn){
+          expLabels.off=['拆解 3D 內部構造','Explode 3D layers','拆解 3D 内部构造'];
+          expLabels.on=['組回 3D 充電狀態','Reassemble 3D charger','组回 3D 充电状态'];
+        }else{
+          expLabels.off=['拆解內部構造','Explode layers','拆解内部构造'];
+          expLabels.on=['組回充電狀態','Reassemble','组回充电状态'];
+        }
+        if(expBtn)expBtn.textContent=s.exploded?tr2(expLabels.on[0],expLabels.on[1]):tr2(expLabels.off[0],expLabels.off[1]);
+        dc.textContent=tr2('改成直流電','Switch to DC');
+        const sp=fq.input.parentElement&&fq.input.parentElement.querySelector('span');
+        if(sp){const lb=tr2('交流頻率（示意 Hz）','AC frequency (illustrative Hz)');sp.textContent=lb;fq.input.setAttribute('aria-label',lb);}
+        emptyBtn.textContent=tr2('電量歸零','Empty the battery');
+        if(canvas)canvas.setAttribute('aria-label',tr2('交流與直流比一比','AC versus DC'));
+        renderAll();
+      };
+
+      if(hasMount3D){
+        stage3d=ExamExplodeKit.mount3DStage({
+          root:root,
+          canvas2D:canvas,
+          controls:controls,
+          state:s,
+          T:tr2,
+          id:'q27-3d',
+          glbUrl:'assets/models/exam/114-q27.glb',
+          camera:{pos:[3.2,2.1,4.6],target:[0,0.14,0],fov:36},
+          explodeBtn:expBtn,
+          explodeLabels:expLabels,
+          onFallbackRender:syncFallback2D,
+          buildScene:ctx=>buildQ27Scene3D(ctx,s,tr2)
+        });
       }
-      frame=requestAnimationFrame(tick);addEventListener('pagehide',()=>cancelAnimationFrame(frame));
+      if(!stage3d)syncFallback2D();
+
+      const detailsEl=root&&root.closest?root.closest('details'):null;
+      function stopLoop(){
+        if(frame){cancelAnimationFrame(frame);frame=0;}
+        prev=undefined;
+      }
+      function shouldRunLoop(){
+        if(document.hidden||(detailsEl&&!detailsEl.open))return false;
+        // 交流模式持續隨時間變化；直流模式只需計時至 1.6s 完成判定後自動停幀省電（0 fps）
+        return s.ac||s.dc<1.6;
+      }
+      function tick(now){
+        frame=0;
+        if(!shouldRunLoop()){prev=undefined;return;}
+        const dt=prev===undefined?0:Math.min(.1,(now-prev)/1000);prev=now;
+        if(s.ac){
+          s.time+=dt;
+          const {emf}=P.induction(s.time,{freq:s.freq});
+          s.battery=Math.min(100,s.battery+Math.abs(emf)/(2*Math.PI)*dt*25);
+        }else{
+          s.dc+=dt;
+        }
+        if(s.battery>=100&&s.dc>=1.5)complete();
+        renderAll();
+        if(shouldRunLoop())frame=requestAnimationFrame(tick);
+        else prev=undefined;
+      }
+      function ensureLoop(){
+        if(!frame&&shouldRunLoop())frame=requestAnimationFrame(tick);
+      }
+
+      if(detailsEl)detailsEl.addEventListener('toggle',()=>{if(detailsEl.open){renderAll();ensureLoop();}else stopLoop();});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLoop();else ensureLoop();});
+      addEventListener('pagehide',stopLoop);
+      addEventListener('lab:langchange',syncLang);
+      addEventListener('lab:settingschange',syncLang);
+      addEventListener('lab:themechange',renderAll);
+      addEventListener('resize',syncNarrow);
+      syncNarrow();
+      ensureLoop();
       return {};
     },
     read(s,output){
@@ -310,7 +763,8 @@
         ?T('分層拆解：兩線圈隔著外殼靜止對齊，無導線相連，靠穿過兩線圈的交變磁力線傳遞能量（正解 D）。','Exploded view: the two coils align without any wire; energy crosses the gap via alternating magnetic field lines linking both coils (choice D).')
         :T('分層拆解：接穩定直流時，充電座線圈的電流不變，磁場也不變，穿過手機線圈的磁通量維持固定，所以手機線圈沒有感應電動勢，無法充電。','Exploded view: with steady DC, the current and magnetic field of the charger coil stay constant, so the magnetic flux through the phone coil stays fixed and no EMF is induced to charge the phone.');
       const exp=s.exploded?'<br>'+expTxt:'';
-      output.innerHTML=base+exp+(s.dc>=1.5&&s.battery>=100?'<br><b>'+T('交流充飽、直流充不了：都看到了。','Seen both: AC charges, DC does not.')+'</b>':'');
+      const html=base+exp+(s.dc>=1.5&&s.battery>=100?'<br><b>'+T('交流充飽、直流充不了：都看到了。','Seen both: AC charges, DC does not.')+'</b>':'');
+      if(output._lastHtml!==html){output._lastHtml=html;output.innerHTML=html;}
     }
   });
 })();
