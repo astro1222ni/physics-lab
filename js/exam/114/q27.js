@@ -478,7 +478,7 @@
               :'\\Delta\\Phi_B=0\\Rightarrow\\varepsilon=0',
             sub:s.ac
               ?(s.battery>=100?trFn('已充飽電（100%）','Fully charged (100%)'):trFn('感應電流充電中','Charging via induced I'))
-              :trFn('磁通量不變，無法充電！','Steady flux, no charging!')
+              :trFn('磁通不變，無法充電','Steady flux: no charge')
           },
           {
             pos:[0.96,-0.03,0.18],
@@ -502,7 +502,7 @@
           title:trFn('手機殼與鋰電池（'+batPct+'）','Phone & battery ('+batPct+')'),
           formula:'E_{\\rm out}=E_{\\rm bat}+Q_{\\rm heat}',
           sub:s.ac
-            ?trFn('感應充電（部分轉熱）','Charging (some heat)')
+            ?trFn('感應充電（含散熱）','Charging (+heat)')
             :trFn('電量停在 '+batPct,'Stays at '+batPct)
         },
         {

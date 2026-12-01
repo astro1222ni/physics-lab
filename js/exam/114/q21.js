@@ -553,7 +553,7 @@
             :trFn('單座抬高 4000 m：ΔU_{1}=mgh','Lifted 4000 m: ΔU_{1}=mgh'),
           formula:s.wrongUnit
             ?'\\Delta U_1=3.2\\times10^{12}\\text{ J}'
-            :'\\Delta U_1=mgh=3.2\\times10^{15}\\text{ J}',
+            :'\\Delta U_1=3.2\\times10^{15}\\text{ J}',
           sub:s.wrongUnit?trFn('少 1000 倍','1000× too small'):'g=10, h=4 km'
         },
         {
