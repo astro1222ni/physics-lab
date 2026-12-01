@@ -193,7 +193,7 @@
       [y1,cx+88*scx,C.white,L('1. 手機殼與電池（'+batPct+'）','1. Phone & battery ('+batPct+')')],
       [y2,cx+65*scx,s.ac?C.gold:C.red,s.ac?L('2. 接收線圈（感應電流）','2. Receiver coil (induced I)'):L('2. 接收線圈（ε = 0）','2. Receiver coil (ε = 0)')],
       [ym,cx+58*scx,s.ac?'#7ef3df':C.red,s.ac?L('3. 交變磁力線（正解 D）','3. AC B-lines (choice D)'):L('3. 直流磁場不變（ΔΦ = 0）','3. Steady DC (ΔΦ = 0)')],
-      [y4,cx+70*scx,'#f59e56',s.ac?L('4. 發射線圈（電流快變）','4. Charger coil (AC current)'):L('4. 發射線圈（直流不變）','4. Charger coil (steady DC)')],
+      [y4,cx+70*scx,'#f59e56',s.ac?L('4. 發射線圈（電流隨時間變）','4. Charger coil (AC current)'):L('4. 發射線圈（直流不變）','4. Charger coil (steady DC)')],
       [y5,cx+82*scx,C.faint,L('5. 充電盤底座（電源輸入）','5. Charger base (power in)')]
     ];
     const bx=narrow?178:214, bw=narrow?274:238, bh=narrow?34:32, fsz=narrow?14.6:13.2;
@@ -546,7 +546,7 @@
             ?'I(t)=I_0\\sin(2\\pi f t)'
             :'I=\\mathrm{const}\\;(\\Delta I=0)',
           sub:s.ac
-            ?trFn('交流 '+fStr+' Hz 快變','AC ('+fStr+' Hz) rapid')
+            ?trFn('交流（示意 '+fStr+' Hz）','AC (illustrative '+fStr+' Hz)')
             :trFn('電流恆定不變','Constant I')
         },
         {
@@ -624,7 +624,8 @@
     },
     lesson(s,p,part,t){s.row=p.row;s.id=p.id;s.part=part;s.t=t;},
     interactive({s,canvas,controls,range,toggle,btn,complete,render,root}){
-      s.hands=true;let stage3d=null,frame=0,prev;
+      s.hands=true;let stage3d=null,frame=0,prev,acIdleAfterFull=0,inViewport=true,io=null;
+      const wakeAc=()=>{acIdleAfterFull=0;};
       const zhConv=str=>window.LabSettings&&LabSettings.lang==='zh-Hans'&&LabSettings.toHans?LabSettings.toHans(str):str;
       const tr2=(z,e)=>window.LabSettings&&LabSettings.lang==='en'?e:zhConv(z);
       const syncNarrow=()=>{if(canvas){const w=canvas.getBoundingClientRect().width;s.narrow2d=w>0&&w<500;}};
@@ -656,20 +657,24 @@
         s.exploded=!s.exploded;s.explodeK=s.exploded?1:0;
         b.setAttribute('aria-pressed',String(s.exploded));
         b.textContent=s.exploded?tr2(expLabels.on[0],expLabels.on[1]):tr2(expLabels.off[0],expLabels.off[1]);
-        renderAll();
+        wakeAc();renderAll();ensureLoop();
       });
-      if(expBtn){expBtn.id='q27-explode';styleBtn(expBtn);expBtn.style.fontWeight='700';}
+      if(expBtn){
+        expBtn.id='q27-explode';styleBtn(expBtn);expBtn.style.fontWeight='700';
+        expBtn.addEventListener('click',()=>{wakeAc();ensureLoop();});
+      }
 
-      const dc=toggle('改成直流電','Switch to DC',v=>{s.ac=!v;renderAll();ensureLoop();});
+      const dc=toggle('改成直流電','Switch to DC',v=>{s.ac=!v;wakeAc();renderAll();ensureLoop();});
       styleBtn(dc);
       const fq=range(tr2('交流頻率（示意 Hz）','AC frequency (illustrative Hz)'),2,30,10,v=>{
         s.freq=v/10;
         fq.val.textContent=s.freq.toFixed(1);
-        if(stage3d&&stage3d.isWebGL())stage3d.requestRender();
+        wakeAc();
+        renderAll();
         ensureLoop();
       });
       fq.val.textContent='1.0';
-      const emptyBtn=btn(tr2('電量歸零','Empty the battery'),()=>{s.battery=0;s.dc=0;renderAll();ensureLoop();});
+      const emptyBtn=btn(tr2('電量歸零','Empty the battery'),()=>{s.battery=0;s.dc=0;wakeAc();renderAll();ensureLoop();});
       styleBtn(emptyBtn);
 
       const syncFallback2D=()=>{
@@ -711,7 +716,12 @@
           explodeBtn:expBtn,
           explodeLabels:expLabels,
           onFallbackRender:syncFallback2D,
-          buildScene:ctx=>buildQ27Scene3D(ctx,s,tr2)
+          buildScene:ctx=>{
+            if(ctx.orbit&&typeof ctx.orbit.addEventListener==='function'){
+              ctx.orbit.addEventListener('start',()=>{wakeAc();ensureLoop();});
+            }
+            return buildQ27Scene3D(ctx,s,tr2);
+          }
         });
       }
       if(!stage3d)syncFallback2D();
@@ -721,10 +731,18 @@
         if(frame){cancelAnimationFrame(frame);frame=0;}
         prev=undefined;
       }
+      function isStageVisible(){
+        if(stage3d&&typeof stage3d.isVisible==='function')return stage3d.isVisible()&&inViewport;
+        return inViewport;
+      }
       function shouldRunLoop(){
-        if(document.hidden||(detailsEl&&!detailsEl.open))return false;
-        // 交流模式持續隨時間變化；直流模式只需計時至 1.6s 完成判定後自動停幀省電（0 fps）
-        return s.ac||s.dc<1.6;
+        if(!isStageVisible()||document.hidden||(detailsEl&&!detailsEl.open))return false;
+        if(s.ac){
+          // 交流未充飽時持續充電；充飽 100% 後再運行 1.2 秒無互動即自動停幀省電（0 fps）
+          return s.battery<100||acIdleAfterFull<1.2;
+        }
+        // 直流模式只需計時至 1.6s 完成判定後自動停幀省電（0 fps）
+        return s.dc<1.6;
       }
       function tick(now){
         frame=0;
@@ -734,6 +752,15 @@
           s.time+=dt;
           const {emf}=P.induction(s.time,{freq:s.freq});
           s.battery=Math.min(100,s.battery+Math.abs(emf)/(2*Math.PI)*dt*25);
+          if(s.battery>=100){
+            acIdleAfterFull+=dt;
+            if(acIdleAfterFull>=1.2){
+              // 停幀前對齊電流與感應電動勢皆顯著之代表相位，保持畫面物理線索清晰
+              s.time=1/(12*Math.max(0.1,s.freq));
+            }
+          }else{
+            acIdleAfterFull=0;
+          }
         }else{
           s.dc+=dt;
         }
@@ -746,9 +773,16 @@
         if(!frame&&shouldRunLoop())frame=requestAnimationFrame(tick);
       }
 
+      if(typeof IntersectionObserver==='function'&&root){
+        io=new IntersectionObserver(entries=>{
+          for(const ent of entries)inViewport=ent.isIntersecting;
+          if(inViewport)ensureLoop();else stopLoop();
+        },{threshold:0.02});
+        io.observe(detailsEl||root);
+      }
       if(detailsEl)detailsEl.addEventListener('toggle',()=>{if(detailsEl.open){renderAll();ensureLoop();}else stopLoop();});
       document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLoop();else ensureLoop();});
-      addEventListener('pagehide',stopLoop);
+      addEventListener('pagehide',()=>{stopLoop();if(io){io.disconnect();io=null;}});
       addEventListener('lab:langchange',syncLang);
       addEventListener('lab:settingschange',syncLang);
       addEventListener('lab:themechange',renderAll);
