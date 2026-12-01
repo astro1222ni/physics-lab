@@ -4,13 +4,14 @@
  * 核心能力（純 ES2019 相容語法，無正負向後顧正規式與禁用 Unicode 上下標字元）：
  *   1. ExamExplodeKit.bindExploder({ s, btn, T, render, root, id, labels, duration, autoLoop, onToggle })
  *      - 建立 ≥ 44×44 px 無障礙雙態按鈕（aria-pressed，支援繁／簡／英三語即時同步與 prefers-reduced-motion）
+ *      - 當環境為 ?webgl=0 或退回 2D 時，自動剝除三語按鈕標籤中的「3D」字樣並維持語系切換一致
  *   2. ExamExplodeKit.mount3DStage(cfg)
  *      - 於 <details id="experiment"> 展開時按需載入 Three.js r160、OrbitControls、LabGLB 模型與 PMREM 攝影棚環境光（首屏零負擔，100% 守住錄影契約）
- *      - 雙重無縫退路：?webgl=0 或無 WebGL 時退回原 2D 畫布；?glb=0 或模型逾時時傳入 isFallback:true 走程序幾何體
- *      - 3D 座標即時投影 HTML + KaTeX 銳利浮標疊層：寬螢幕（≥540px）模型偏左＋右側磨砂玻璃卡與 SVG 折線引線；
- *        窄螢幕（<540px，如 390px 手機）畫布居中顯示圓形編號徽章＋正下方流式清晰卡片（標題 13px、公式 12px，徹底根治窄螢幕字糊並零碰觸 #edge）
+ *      - 單幀防重複繪圖鎖（Single-frame render coalescing）：統一收斂外部 tick／requestRender／OrbitControls／拆解緩動至單一 rAF，保證每幀最多 1 次 renderer.render，且場景靜止時 0 次 render
+ *      - 雙重無縫退路：?webgl=0 或無 WebGL 時退回原 2D 畫布並自動剝除按鈕 3D 字樣；?glb=0 或模型逾時時傳入 isFallback:true 走程序幾何體
+ *      - 3D 座標即時投影 HTML + KaTeX 銳利浮標疊層（寬螢幕 ≥540px 偏左＋右側磨砂卡與 SVG 引線；窄螢幕 <540px 居中圓章＋下方流式 13px/12px 清晰卡）
  *   3. ExamExplodeKit.drawCalloutRows(g, rows, ez, opts)
- *      - 供保留 2D 量測之純函數圖表題使用；當畫布實際顯示寬度 < 500px 時自動切換「單行精簡大字模式」（邏輯字級 ≥15.8px，390px 螢幕實高 ≥11.5px）
+ *      - 供保留 2D 量測之純函數圖表題使用；當畫布實際顯示寬度 < 500px 時自動切換「單行精簡大字模式」（邏輯字級 ≥16px，390px 螢幕實高 ≥11.5px）
  *   4. ExamExplodeKit.auditQuestionSource(codeStr)
  */
 (function () {
@@ -45,6 +46,55 @@
     } catch (e) {
       return false;
     }
+  }
+
+  function shouldDisableWebGL(winObj, opts) {
+    if (opts && opts.force2DFallback) return true;
+    var w = winObj || (typeof window !== 'undefined' ? window : null);
+    if (!w) return true;
+    if (w.__LAB_DISABLE_WEBGL) return true;
+    try {
+      var q = (w.location && w.location.search) || '';
+      if (/[?&]webgl=0(?:&|$)/.test(q)) return true;
+    } catch (e) { /* 忽略 */ }
+    return false;
+  }
+
+  function isExplicitQueryWebGL0(winObj, opts) {
+    if (opts && opts.force2DFallback) return true;
+    var w = winObj || (typeof window !== 'undefined' ? window : null);
+    if (!w) return false;
+    if (w.__LAB_DISABLE_WEBGL) return true;
+    try {
+      var q = (w.location && w.location.search) || '';
+      if (/[?&]webgl=0(?:&|$)/.test(q)) return true;
+    } catch (e) { /* 忽略 */ }
+    return false;
+  }
+
+  /**
+   * 乾淨剝除繁／簡／英按鈕字串中的「3D」字樣並規整空白（純 ES2019，無後顧正規式）
+   * 例：「組回 3D 軌道全景」→「組回軌道全景」、「Reassemble 3D iceberg」→「Reassemble iceberg」、「组回 3D 冰山尺度」→「组回冰山尺度」
+   */
+  function strip3DText(raw) {
+    var s = String(raw == null ? '' : raw);
+    if (!/3d/i.test(s)) return s;
+    s = s.replace(/\s*[\(\uff08]\s*3d\s*[\)\uff09]/gi, '');
+    s = s.replace(/([^\x00-\x7f])\s*3d\s*([^\x00-\x7f])/gi, '$1$2');
+    s = s.replace(/^\s*3d\s*([^\x00-\x7f])/gi, '$1');
+    s = s.replace(/([^\x00-\x7f])\s*3d\s*$/gi, '$1');
+    s = s.replace(/\b3d\b/gi, '');
+    s = s.replace(/\s{2,}/g, ' ').trim();
+    return s;
+  }
+
+  function strip3DPair(pair) {
+    if (!Array.isArray(pair)) return strip3DText(pair);
+    var out = [];
+    for (var i = 0; i < pair.length; i++) {
+      out.push(pair[i] == null ? pair[i] : strip3DText(pair[i]));
+    }
+    return out;
   }
 
   function resolveLang(winObj) {
@@ -143,8 +193,18 @@
     var render = typeof o.render === 'function' ? o.render : function () {};
     var duration = o.duration > 0 ? o.duration : DEFAULT_DURATION;
     var labels = o.labels || {};
-    var offPair = labels.off || ['拆解內部構造', 'Explode layers', '拆解内部构造'];
-    var onPair = labels.on || ['組回原狀', 'Reassemble', '组回原状'];
+    var rawOff = labels.off || ['拆解內部構造', 'Explode layers', '拆解内部构造'];
+    var rawOn = labels.on || ['組回原狀', 'Reassemble', '组回原状'];
+    var offPair = Array.isArray(rawOff) ? rawOff.slice() : rawOff;
+    var onPair = Array.isArray(rawOn) ? rawOn.slice() : rawOn;
+    var stripped2D = false;
+
+    // 若網址已明確帶 ?webgl=0 或 __LAB_DISABLE_WEBGL，建立當下直接剝除 3D 字樣
+    if (isExplicitQueryWebGL0(win, o)) {
+      offPair = strip3DPair(offPair);
+      onPair = strip3DPair(onPair);
+      stripped2D = true;
+    }
 
     if (typeof s.exploded !== 'boolean') s.exploded = !!o.initialExploded;
     var rawK = s.exploded ? 1 : (typeof s.explodeK === 'number' ? clamp(s.explodeK, 0, 1) : 0);
@@ -153,7 +213,8 @@
     var rafId = 0;
     var prevTs = null;
     var disposed = false;
-    var useAutoLoop = o.autoLoop !== false;
+    var baseAutoLoop = o.autoLoop !== false;
+    var externalDriven = false;
     var listeners = [];
     var reqFrame = (win && typeof win.requestAnimationFrame === 'function')
       ? win.requestAnimationFrame.bind(win)
@@ -163,7 +224,9 @@
       : (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
 
     function labelFor(isOn) {
-      return pickLabelPair(isOn ? onPair : offPair, tr, win);
+      var p = isOn ? onPair : offPair;
+      var txt = pickLabelPair(p, tr, win);
+      return stripped2D ? strip3DText(txt) : txt;
     }
 
     function notifyStep() {
@@ -190,16 +253,18 @@
     function step(dt) {
       var tgt = s.exploded ? 1 : 0;
       if (isReducedMotion(win)) {
+        var changedRed = rawK !== tgt || s.explodeK !== tgt;
         rawK = tgt;
         s.explodeK = tgt;
-        notifyStep();
+        if (changedRed) notifyStep();
         return false;
       }
       var safeDt = isFinite(dt) && dt > 0 ? Math.min(0.1, dt) : 0;
       if (Math.abs(rawK - tgt) <= 1e-4) {
+        var snapped = rawK !== tgt || s.explodeK !== tgt;
         rawK = tgt;
         s.explodeK = tgt;
-        notifyStep();
+        if (snapped) notifyStep();
         return false;
       }
       if (safeDt > 0) {
@@ -212,7 +277,10 @@
 
     function tickAuto(now) {
       rafId = 0;
-      if (disposed) return;
+      if (disposed || externalDriven) {
+        prevTs = null;
+        return;
+      }
       if (isContainerPaused()) {
         prevTs = null;
         return;
@@ -221,7 +289,7 @@
       prevTs = now;
       var moving = step(dt);
       render();
-      if (moving && reqFrame && !disposed) {
+      if (moving && reqFrame && !disposed && !externalDriven) {
         rafId = reqFrame(tickAuto);
       } else {
         prevTs = null;
@@ -229,7 +297,7 @@
     }
 
     function ensureAutoLoop() {
-      if (!useAutoLoop || disposed || !reqFrame) return;
+      if (!baseAutoLoop || externalDriven || disposed || !reqFrame) return;
       var tgt = s.exploded ? 1 : 0;
       if (Math.abs(rawK - tgt) <= 1e-4) return;
       if (!rafId) {
@@ -243,6 +311,13 @@
       if (!button) return;
       button.textContent = labelFor(!!s.exploded);
       button.setAttribute('aria-pressed', String(!!s.exploded));
+    }
+
+    function strip3DLabels() {
+      stripped2D = true;
+      offPair = strip3DPair(offPair);
+      onPair = strip3DPair(onPair);
+      syncButtonText();
     }
 
     function setExploded(next, immediate) {
@@ -305,9 +380,19 @@
       button: button,
       step: function (dt) {
         if (rafId) stopAnim();
-        useAutoLoop = false;
+        baseAutoLoop = false;
         return step(dt);
       },
+      _stepFromStage: function (dt) {
+        return step(dt);
+      },
+      setExternalDriver: function (flag) {
+        externalDriven = !!flag;
+        if (externalDriven) stopAnim();
+        else ensureAutoLoop();
+      },
+      strip3DLabels: strip3DLabels,
+      isStripped2D: function () { return stripped2D; },
       onChange: function (fn) {
         if (typeof fn === 'function') listeners.push(fn);
       },
@@ -334,20 +419,9 @@
     return ctrl;
   }
 
-  function shouldDisableWebGL(winObj, opts) {
-    if (opts && opts.force2DFallback) return true;
-    var w = winObj || (typeof window !== 'undefined' ? window : null);
-    if (!w) return true;
-    if (w.__LAB_DISABLE_WEBGL) return true;
-    try {
-      var q = (w.location && w.location.search) || '';
-      if (/[?&]webgl=0(?:&|$)/.test(q)) return true;
-    } catch (e) { /* 忽略 */ }
-    return false;
-  }
-
   /**
    * 掛載三年度學測動手驗證區「真 3D 旋轉拆解舞台 ＋ 3D 投影 HTML+KaTeX 銳利浮標疊層」
+   * 內建單幀防重複繪圖鎖（Single-frame render coalescing）與 2D 退路自動剝除 3D 字樣保護
    */
   function mount3DStage(cfg) {
     var o = cfg || {};
@@ -367,8 +441,16 @@
     var webglActive = false;
     var booted = false;
     var bootPromise = null;
-    var rafRender = 0;
+
+    // 單幀防重複繪圖鎖狀態
+    var pendingRaf = 0;
+    var inRenderFrame = false;
+    var forceDirty = false;
+    var nextFrameRequested = false;
+    var tickPending = false;
+    var accumTickDt = 0;
     var prevAnimTs = null;
+    var renderCount = 0;
 
     var THREE = null;
     var renderer = null;
@@ -379,6 +461,7 @@
     var sceneHook = null;
     var ownedExploder = null;
     var extExploder = null;
+    var rawExtBtn = null;
     var projVec = null;
     var homePos = (o.camera && Array.isArray(o.camera.pos)) ? o.camera.pos.slice(0, 3) : [0, 3.2, 8.5];
     var homeTarget = (o.camera && Array.isArray(o.camera.target)) ? o.camera.target.slice(0, 3) : [0, 0, 0];
@@ -398,10 +481,15 @@
     if (o.explodeBtn && typeof o.explodeBtn === 'object') {
       if (typeof o.explodeBtn.onChange === 'function') {
         extExploder = o.explodeBtn;
+        rawExtBtn = o.explodeBtn.button || null;
       } else if (o.explodeBtn._exploderCtrl) {
         extExploder = o.explodeBtn._exploderCtrl;
-      } else if (typeof o.explodeBtn.addEventListener === 'function') {
-        o.explodeBtn.addEventListener('click', function () { requestRender(); });
+        rawExtBtn = o.explodeBtn;
+      } else {
+        rawExtBtn = o.explodeBtn;
+        if (typeof rawExtBtn.addEventListener === 'function') {
+          rawExtBtn.addEventListener('click', function () { requestRender(); });
+        }
       }
     } else if (o.explodeBtn !== false && controlsBox && doc && typeof doc.createElement === 'function') {
       ownedExploder = bindExploder({
@@ -434,14 +522,49 @@
         }
       });
       extExploder = ownedExploder;
+      rawExtBtn = ownedExploder.button;
     }
     if (extExploder && typeof extExploder.onChange === 'function') {
       extExploder.onChange(function () { requestRender(); });
     }
 
-    // 若環境強制停用 WebGL（如 ?webgl=0），保持 canvas2D 顯示並安全回傳退路物件
+    /** 當走入 2D 退路時，確保綁定的拆解按鈕（含三語切換後）全面剝除「3D」字樣 */
+    var is2DFallbackMode = false;
+    function apply2DLabelDemotion() {
+      is2DFallbackMode = true;
+      if (extExploder && typeof extExploder.setExternalDriver === 'function') {
+        extExploder.setExternalDriver(false);
+      }
+      if (extExploder && typeof extExploder.strip3DLabels === 'function') {
+        extExploder.strip3DLabels();
+      }
+      if (rawExtBtn && typeof rawExtBtn.textContent === 'string') {
+        rawExtBtn.textContent = strip3DText(rawExtBtn.textContent);
+      }
+    }
+
+    function onFallbackLangSync() {
+      if (disposed || !is2DFallbackMode) return;
+      if (extExploder && typeof extExploder.strip3DLabels === 'function') {
+        extExploder.strip3DLabels();
+      }
+      if (rawExtBtn && typeof rawExtBtn.textContent === 'string') {
+        rawExtBtn.textContent = strip3DText(rawExtBtn.textContent);
+      }
+    }
+
+    // 若環境強制停用 WebGL（如 ?webgl=0），保持 canvas2D 顯示、剝除按鈕 3D 字樣並安全回傳退路物件
     if (shouldDisableWebGL(win, o) || !doc || typeof doc.createElement !== 'function' || !root) {
       if (canvas2D) canvas2D.hidden = false;
+      apply2DLabelDemotion();
+      if (win && typeof win.addEventListener === 'function') {
+        // 排在頁面自訂 syncLang 之後執行，確保即使題目 syncLang 重寫了文字也能自動剝除 3D
+        win.addEventListener('lab:langchange', onFallbackLangSync);
+        win.addEventListener('lab:settingschange', onFallbackLangSync);
+      }
+      if (rawExtBtn && typeof rawExtBtn.addEventListener === 'function') {
+        rawExtBtn.addEventListener('click', onFallbackLangSync);
+      }
       return {
         isWebGL: function () { return false; },
         ready: Promise.resolve(false),
@@ -449,7 +572,15 @@
         syncCallouts: function () {},
         tick: function (dt) { if (ownedExploder) ownedExploder.step(dt); },
         resetView: function () {},
-        dispose: function () { if (ownedExploder) ownedExploder.dispose(); }
+        _stats: function () { return { renders: 0, pending: false, is2DFallback: true }; },
+        dispose: function () {
+          disposed = true;
+          if (ownedExploder) ownedExploder.dispose();
+          if (win && typeof win.removeEventListener === 'function') {
+            win.removeEventListener('lab:langchange', onFallbackLangSync);
+            win.removeEventListener('lab:settingschange', onFallbackLangSync);
+          }
+        }
       };
     }
 
@@ -579,7 +710,7 @@
       return el;
     }
 
-    function syncCallouts() {
+    function updateCalloutsNow() {
       if (!webglActive || !sceneHook || typeof sceneHook.getCallouts !== 'function') {
         cardsBox.setAttribute('data-empty', '1');
         clearSvgChildren();
@@ -697,7 +828,6 @@
             'stroke-linejoin': 'round'
           }));
         } else {
-          // 窄版畫布：在 3D 錨點上繪製高對比圓形編號徽章 1..N，對應正下方卡片列
           svgOverlay.appendChild(makeSvgEl('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: '10.5', fill: '#06131e', 'fill-opacity': '0.9', stroke: cColor, 'stroke-width': '1.8' }));
           var numEl = makeSvgEl('text', {
             x: sx.toFixed(1),
@@ -714,6 +844,13 @@
       }
     }
 
+    function syncCallouts() {
+      if (disposed || !webglActive) return;
+      // 若本幀已有排隊中的 rAF 或正處於 renderFrame 中，交由該幀統一更新，避免同幀重複計算 DOM/SVG
+      if (pendingRaf || inRenderFrame) return;
+      updateCalloutsNow();
+    }
+
     function isPausedContext() {
       if (disposed || !webglActive) return true;
       if (doc && doc.hidden) return true;
@@ -722,25 +859,68 @@
       return false;
     }
 
-    function renderFrame(now) {
-      rafRender = 0;
-      if (isPausedContext() || !renderer || !scene || !camera) {
-        prevAnimTs = null;
+    function scheduleFrameIfNeeded() {
+      if (disposed || !webglActive || isPausedContext()) return;
+      if (!reqFrame) {
+        renderFrame(Date.now());
         return;
       }
-      var ts = typeof now === 'number' ? now : Date.now();
-      var dt = prevAnimTs === null ? (1 / 60) : Math.min(0.1, Math.max(0, (ts - prevAnimTs) / 1000));
-      prevAnimTs = ts;
-
-      var orbitMoved = orbit && typeof orbit.update === 'function' ? !!orbit.update() : false;
-      if (sceneHook && typeof sceneHook.update === 'function') {
-        sceneHook.update({ state: s, ez: clamp(+s.explodeK || 0, 0, 1), dt: dt, wide: isWide });
+      if (!pendingRaf) {
+        pendingRaf = reqFrame(renderFrame);
       }
-      renderer.render(scene, camera);
-      syncCallouts();
+    }
 
-      if (orbitMoved && reqFrame && !disposed) {
-        rafRender = reqFrame(renderFrame);
+    function renderFrame(now) {
+      pendingRaf = 0;
+      if (isPausedContext() || !renderer || !scene || !camera) {
+        prevAnimTs = null;
+        forceDirty = false;
+        tickPending = false;
+        accumTickDt = 0;
+        return;
+      }
+
+      var ts = typeof now === 'number' ? now : Date.now();
+      var wallDt = prevAnimTs === null ? (1 / 60) : Math.min(0.1, Math.max(0, (ts - prevAnimTs) / 1000));
+      prevAnimTs = ts;
+      var stepDt = tickPending && accumTickDt > 0 ? Math.min(0.1, accumTickDt) : wallDt;
+
+      var wasForceDirty = forceDirty;
+      forceDirty = false;
+      tickPending = false;
+      accumTickDt = 0;
+      nextFrameRequested = false;
+      inRenderFrame = true;
+
+      var exploderMoving = false;
+      var orbitMoved = false;
+      var sceneChanged = true;
+
+      try {
+        if (extExploder && typeof extExploder._stepFromStage === 'function') {
+          exploderMoving = !!extExploder._stepFromStage(stepDt);
+        }
+        if (orbit && typeof orbit.update === 'function') {
+          orbitMoved = !!orbit.update();
+        }
+        if (sceneHook && typeof sceneHook.update === 'function') {
+          var ret = sceneHook.update({ state: s, ez: clamp(+s.explodeK || 0, 0, 1), dt: stepDt, wide: isWide });
+          if (ret === false) sceneChanged = false;
+        }
+      } finally {
+        inRenderFrame = false;
+      }
+
+      // 若為外部 tick(dt) 觸發但 update() 明確回傳 false，且無拆解緩動、無相機移動、無顯式 requestRender，則跳過渲染（靜止 0 次 render）
+      var shouldDraw = wasForceDirty || exploderMoving || orbitMoved || sceneChanged;
+      if (shouldDraw) {
+        renderer.render(scene, camera);
+        renderCount++;
+        updateCalloutsNow();
+      }
+
+      if ((exploderMoving || orbitMoved || nextFrameRequested || forceDirty || tickPending) && !isPausedContext()) {
+        scheduleFrameIfNeeded();
       } else {
         prevAnimTs = null;
       }
@@ -748,13 +928,28 @@
 
     function requestRender() {
       if (disposed || !webglActive) return;
-      if (!reqFrame) {
-        renderFrame(Date.now());
+      if (inRenderFrame) {
+        nextFrameRequested = true;
         return;
       }
-      if (!rafRender) {
-        rafRender = reqFrame(renderFrame);
+      forceDirty = true;
+      scheduleFrameIfNeeded();
+    }
+
+    function tickStage(dt) {
+      if (disposed) return;
+      if (!webglActive) {
+        if (ownedExploder) ownedExploder.step(dt);
+        return;
       }
+      var safeDt = isFinite(dt) && dt > 0 ? Math.min(0.1, dt) : 0;
+      if (inRenderFrame) {
+        nextFrameRequested = true;
+        return;
+      }
+      tickPending = true;
+      accumTickDt = Math.min(0.1, accumTickDt + safeDt);
+      scheduleFrameIfNeeded();
     }
 
     function resetView() {
@@ -777,10 +972,16 @@
 
     function fallbackTo2D() {
       webglActive = false;
+      if (pendingRaf && cancelFrame) { cancelFrame(pendingRaf); pendingRaf = 0; }
       wrap.hidden = true;
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
       if (canvas2D) canvas2D.hidden = false;
+      apply2DLabelDemotion();
+      if (rawExtBtn && typeof rawExtBtn.addEventListener === 'function') {
+        rawExtBtn.addEventListener('click', onFallbackLangSync);
+      }
       if (typeof o.onFallbackRender === 'function') o.onFallbackRender();
+      onFallbackLangSync();
     }
 
     function defaultThreeImporter() {
@@ -903,6 +1104,10 @@
         wrap.hidden = false;
         if (canvas2D) canvas2D.hidden = true;
         webglActive = true;
+        // WebGL 啟動後，由 3D 舞台單一 rAF 接管 exploder 推進，消滅雙重 rAF 迴圈
+        if (extExploder && typeof extExploder.setExternalDriver === 'function') {
+          extExploder.setExternalDriver(true);
+        }
         applyCameraLayout();
 
         if (typeof o.buildScene === 'function') {
@@ -921,6 +1126,7 @@
           }) || null;
         }
 
+        forceDirty = true;
         renderFrame(Date.now());
         return true;
       }).catch(function () {
@@ -940,9 +1146,9 @@
           applyCameraLayout();
           requestRender();
         }
-      } else if (rafRender && cancelFrame) {
-        cancelFrame(rafRender);
-        rafRender = 0;
+      } else if (pendingRaf && cancelFrame) {
+        cancelFrame(pendingRaf);
+        pendingRaf = 0;
         prevAnimTs = null;
       }
     }
@@ -970,13 +1176,17 @@
 
     function onLangOrSettings() {
       if (disposed) return;
+      if (is2DFallbackMode) {
+        onFallbackLangSync();
+        return;
+      }
       syncChromeText();
       cardSigs = cardSigs.map(function () { return ''; });
       if (webglActive) requestRender();
     }
     function onVisChange() {
       if (doc && doc.hidden) {
-        if (rafRender && cancelFrame) { cancelFrame(rafRender); rafRender = 0; prevAnimTs = null; }
+        if (pendingRaf && cancelFrame) { cancelFrame(pendingRaf); pendingRaf = 0; prevAnimTs = null; }
       } else if (webglActive) {
         requestRender();
       }
@@ -985,8 +1195,11 @@
       if (disposed) return;
       disposed = true;
       webglActive = false;
-      if (rafRender && cancelFrame) cancelFrame(rafRender);
-      rafRender = 0;
+      if (pendingRaf && cancelFrame) cancelFrame(pendingRaf);
+      pendingRaf = 0;
+      if (extExploder && !ownedExploder && typeof extExploder.setExternalDriver === 'function') {
+        extExploder.setExternalDriver(false);
+      }
       if (ownedExploder) ownedExploder.dispose();
       if (detailsEl && typeof detailsEl.removeEventListener === 'function') {
         detailsEl.removeEventListener('toggle', onDetailsToggle);
@@ -1045,11 +1258,9 @@
       get ready() { return bootPromise || Promise.resolve(false); },
       requestRender: requestRender,
       syncCallouts: syncCallouts,
-      tick: function (dt) {
-        if (ownedExploder) ownedExploder.step(dt);
-        if (webglActive) requestRender();
-      },
+      tick: tickStage,
       resetView: resetView,
+      _stats: function () { return { renders: renderCount, pending: !!pendingRaf, is2DFallback: is2DFallbackMode }; },
       dispose: disposeStage
     };
   }
@@ -1352,6 +1563,7 @@
     WIDE_BREAKPOINT: WIDE_BREAKPOINT,
     easeInOutCubic: easeInOutCubic,
     lerp: lerp,
+    strip3DText: strip3DText,
     isReducedMotion: isReducedMotion,
     bindExploder: bindExploder,
     mount3DStage: mount3DStage,

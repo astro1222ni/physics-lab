@@ -611,7 +611,7 @@ async function main() {
     ok(!/\?\./.test(glbSrc) && !/\?\?/.test(glbSrc), 'lab-glb.js 嚴守純 ES2019 語法（無 ?. 與 ??）');
   }
 
-  for (const yr of ['113', '114', '115']) {
+    for (const yr of ['113', '114', '115']) {
     const html = fs.readFileSync(path.join(ROOT, `exam-${yr}.html`), 'utf8');
     const idxScene = html.indexOf('js/exam/114-scene.js');
     const idxGlb = html.indexOf('js/lab-glb.js');
@@ -621,7 +621,165 @@ async function main() {
       `exam-${yr}.html 已按 114-scene.js → lab-glb.js → exam-explode-kit.js → 單題腳本順序正確載入`);
   }
 
-  console.log(`✓ 學測真 3D 拆解舞台、HTML+KaTeX 銳利浮標與 2D 窄螢幕大字套件 ${checks} 項通過`);
+  // 8. 【中 1】測試單幀防重複繪圖鎖（Single-frame render coalescing）與靜止零渲染保護
+  {
+    const origRO = global.ResizeObserver;
+    global.ResizeObserver = undefined;
+    try {
+      const env = makeEnvMock({ lang: 'zh-Hant', width: 680 });
+      const root = env.doc.createElement('div');
+      const canvas2D = env.doc.createElement('canvas');
+      const controls = env.doc.createElement('div');
+      root.appendChild(canvas2D);
+      root.appendChild(controls);
+
+      const mockThree = makeMockThreeLib();
+      const s = {};
+      const extExp = Kit.bindExploder({
+        s,
+        btn: env.btn,
+        labels: {
+          off: ['拆解 3D 軌道與力學', 'Explode 3D orbit', '拆解 3D 轨道与力学'],
+          on: ['組回 3D 軌道全景', 'Reassemble 3D orbit', '组回 3D 轨道全景']
+        },
+        render: () => { if (stage) { stage.requestRender(); stage.syncCallouts(); } },
+        window: env.win,
+        document: env.doc
+      });
+
+      let sceneAnimating = false;
+      const stage = Kit.mount3DStage({
+        root,
+        canvas2D,
+        controls,
+        state: s,
+        explodeBtn: extExp,
+        window: env.win,
+        document: env.doc,
+        LabGLB,
+        threeLoader: () => Promise.resolve(mockThree.lib),
+        buildScene: () => ({
+          update: () => sceneAnimating,
+          getCallouts: () => [{ id: 'a', pos: [0, 0, 0], title: '測試浮標', color: '#7ef3df' }]
+        })
+      });
+
+      eq(await stage.ready, true, '3D 舞台成功啟動');
+      const baseRenders = mockThree.stats().renderCalls;
+
+      // (a) 同一幀內狂呼叫 requestRender x5 + tick x3 + syncCallouts x3：只允許排入 1 個 rAF、執行 1 次 renderer.render
+      for (let i = 0; i < 5; i++) stage.requestRender();
+      for (let i = 0; i < 3; i++) stage.tick(0.016);
+      for (let i = 0; i < 3; i++) stage.syncCallouts();
+      eq(env.activeRafCount(), 1, '同一幀多次呼叫統一收斂至單一 rAF');
+      env.win.stepFrames(1, 16);
+      eq(mockThree.stats().renderCalls - baseRenders, 1, '同一幀合併後只執行 1 次 renderer.render');
+
+      // (b) 外部迴圈每幀呼叫 stage.tick(0.016) 60 次，但 update() 回傳 false（場景靜止、無緩動、無相機移動）→ render 0 次
+      sceneAnimating = false;
+      const beforeIdleRenders = mockThree.stats().renderCalls;
+      for (let f = 0; f < 60; f++) {
+        stage.tick(0.016);
+        env.win.stepFrames(1, 16);
+      }
+      eq(mockThree.stats().renderCalls - beforeIdleRenders, 0, '場景靜止時外部 tick 輪詢 60 幀之 renderer.render 次數為 0');
+
+      // (c) 點擊外部傳入的 exploder：驗證雙迴圈已合併（activeRafCount 永遠 <= 1），過渡結束自動停幀歸零
+      extExp.button.click();
+      eq(env.activeRafCount(), 1, '點擊拆解時 exploder 不另起第二條 rAF，統一由 3D 舞台單一 rAF 驅動');
+      env.win.stepFrames(30, 40);
+      eq(s.explodeK, 1, '單一 rAF 驅動完成拆解緩動至 1');
+      eq(env.activeRafCount(), 0, '拆解到位且靜止後 rAF 自動歸零');
+
+      stage.dispose();
+      extExp.dispose();
+    } finally {
+      global.ResizeObserver = origRO;
+    }
+  }
+
+  // 9. 【小 6】測試 ?webgl=0 與無 WebGL 退回 2D 時自動剝除三語按鈕中的「3D」字樣
+  {
+    eq(Kit.strip3DText('拆解 3D 軌道與力學'), '拆解軌道與力學', '繁中中間 3D 乾淨剝除');
+    eq(Kit.strip3DText('組回 3D 軌道全景'), '組回軌道全景', '繁中組回 3D 乾淨剝除');
+    eq(Kit.strip3DText('組回 3D 冰山尺度'), '組回冰山尺度', 'Q20 繁中組回 3D 乾淨剝除');
+    eq(Kit.strip3DText('组回 3D 冰山尺度'), '组回冰山尺度', '簡中組回 3D 乾淨剝除');
+    eq(Kit.strip3DText('Reassemble 3D iceberg'), 'Reassemble iceberg', '英文中間 3D 乾淨剝除且單一空白');
+    eq(Kit.strip3DText('Explode 3D layers'), 'Explode layers', '英文拆解 3D 乾淨剝除');
+
+    // (a) ?webgl=0 環境下先 bindExploder 再 mount3DStage（模擬 Q19）
+    const envQ19 = makeEnvMock({ search: '?q=19&webgl=0', lang: 'zh-Hant', reduced: true });
+    const s19 = {};
+    const exp19 = Kit.bindExploder({
+      s: s19,
+      btn: envQ19.btn,
+      labels: {
+        off: ['拆解 3D 軌道與力學', 'Explode 3D orbit', '拆解 3D 轨道与力学'],
+        on: ['組回 3D 軌道全景', 'Reassemble 3D orbit', '组回 3D 轨道全景']
+      },
+      render() {},
+      window: envQ19.win,
+      document: envQ19.doc
+    });
+    const r19 = envQ19.doc.createElement('div');
+    const c19 = envQ19.doc.createElement('canvas');
+    r19.appendChild(c19);
+    const st19 = Kit.mount3DStage({
+      root: r19,
+      canvas2D: c19,
+      state: s19,
+      explodeBtn: exp19,
+      window: envQ19.win,
+      document: envQ19.doc
+    });
+    eq(exp19.button.textContent, '拆解軌道與力學', '?webgl=0 未拆解繁中無 3D');
+    exp19.button.click();
+    eq(exp19.button.textContent, '組回軌道全景', '?webgl=0 點擊後組回繁中無 3D');
+    envQ19.setLang('en');
+    eq(exp19.button.textContent, 'Reassemble orbit', '?webgl=0 切英文後無 3D');
+    envQ19.setLang('zh-Hans');
+    eq(exp19.button.textContent, '组回轨道全景', '?webgl=0 切簡體後無 3D');
+    st19.dispose();
+    exp19.dispose();
+
+    // (b) 正常網址但 WebGLRenderer 建構拋錯退回 2D（模擬無 WebGL 硬體退路）
+    const envNoGpu = makeEnvMock({ lang: 'zh-Hant', reduced: true });
+    const s20 = {};
+    const exp20 = Kit.bindExploder({
+      s: s20,
+      btn: envNoGpu.btn,
+      labels: {
+        off: ['拆解 3D 能量轉換鏈', 'Explode 3D energy chain', '拆解 3D 能量转换链'],
+        on: ['組回 3D 冰山尺度', 'Reassemble 3D iceberg', '组回 3D 冰山尺度']
+      },
+      render() {},
+      window: envNoGpu.win,
+      document: envNoGpu.doc
+    });
+    const r20 = envNoGpu.doc.createElement('div');
+    const c20 = envNoGpu.doc.createElement('canvas');
+    r20.appendChild(c20);
+    const failThree = makeMockThreeLib({ failWebGL: true });
+    const st20 = Kit.mount3DStage({
+      root: r20,
+      canvas2D: c20,
+      state: s20,
+      explodeBtn: exp20.button,
+      window: envNoGpu.win,
+      document: envNoGpu.doc,
+      threeLoader: () => Promise.resolve(failThree.lib)
+    });
+    eq(await st20.ready, false, 'WebGL 失敗走退路');
+    eq(exp20.button.textContent, '拆解能量轉換鏈', 'WebGL 失敗後未拆解按鈕自動剝除 3D');
+    exp20.button.click();
+    eq(exp20.button.textContent, '組回冰山尺度', 'WebGL 失敗後點擊組回按鈕自動剝除 3D');
+    envNoGpu.setLang('en');
+    eq(exp20.button.textContent, 'Reassemble iceberg', 'WebGL 失敗後切英文仍無 3D');
+    st20.dispose();
+    exp20.dispose();
+  }
+
+  console.log(`✓ 學測真 3D 拆解舞台、單幀防重鎖、2D 退路剝除 3D 與銳利浮標套件 ${checks} 項通過`);
 }
 
 main().catch(err => { console.error(err); process.exit(1); });
