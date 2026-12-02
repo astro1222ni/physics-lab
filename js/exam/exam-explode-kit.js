@@ -3,15 +3,16 @@
  *
  * 核心能力（純 ES2019 相容語法，無正負向後顧正規式與禁用 Unicode 上下標字元）：
  *   1. ExamExplodeKit.bindExploder({ s, btn, T, render, root, id, labels, duration, autoLoop, onToggle })
- *      - 建立 ≥ 44×44 px 無障礙雙態按鈕（aria-pressed，支援繁／簡／英三語即時同步與 prefers-reduced-motion）
+ *      - 建立 >= 44x44 px 無障礙雙態按鈕（aria-pressed，支援繁／簡／英三語即時同步與 prefers-reduced-motion）
  *      - 當環境為 ?webgl=0 或退回 2D 時，自動剝除三語按鈕標籤中的「3D」字樣並維持語系切換一致
  *   2. ExamExplodeKit.mount3DStage(cfg)
  *      - 於 <details id="experiment"> 展開時按需載入 Three.js r160、OrbitControls、LabGLB 模型與 PMREM 攝影棚環境光（首屏零負擔，100% 守住錄影契約）
  *      - 單幀防重複繪圖鎖（Single-frame render coalescing）：統一收斂外部 tick／requestRender／OrbitControls／拆解緩動至單一 rAF，保證每幀最多 1 次 renderer.render，且場景靜止時 0 次 render
+ *      - 視區外與隱藏分頁自動停幀（IntersectionObserver + visibilitychange + details 收合）：提供 stage.isVisible() 與 onVisibilityChange(visible)，不可見期間標記 dirtyWhenHidden 零渲染，重回可見時自動補繪
  *      - 雙重無縫退路：?webgl=0 或無 WebGL 時退回原 2D 畫布並自動剝除按鈕 3D 字樣；?glb=0 或模型逾時時傳入 isFallback:true 走程序幾何體
- *      - 3D 座標即時投影 HTML + KaTeX 銳利浮標疊層（寬螢幕 ≥540px 偏左＋右側磨砂卡與 SVG 引線；窄螢幕 <540px 居中圓章＋下方流式 13px/12px 清晰卡）
+ *      - 3D 座標即時投影 HTML + KaTeX 銳利浮標疊層（寬螢幕 >=540px 偏左＋右側磨砂卡與 SVG 引線；窄螢幕 <540px 直式高舞台 310px、預設鏡頭自動拉近 0.78 倍，且圓章／提示／上下標字級全面 >=12px）
  *   3. ExamExplodeKit.drawCalloutRows(g, rows, ez, opts)
- *      - 供保留 2D 量測之純函數圖表題使用；當畫布實際顯示寬度 < 500px 時自動切換「單行精簡大字模式」（邏輯字級 ≥16px，390px 螢幕實高 ≥11.5px）
+ *      - 供保留 2D 量測之純函數圖表題使用；當畫布實際顯示寬度 < 500px 時自動切換「單行精簡大字模式」（邏輯字級 >=16px，390px 螢幕實高 >=12px）
  *   4. ExamExplodeKit.auditQuestionSource(codeStr)
  */
 (function () {
@@ -20,6 +21,10 @@
   var CANVAS_W = 460;
   var DEFAULT_DURATION = 0.56;
   var WIDE_BREAKPOINT = 540;
+  var DEFAULT_WIDE_STAGE_H = 302;
+  var DEFAULT_NARROW_STAGE_H = 310;
+  var DEFAULT_NARROW_DIST_SCALE = 0.78;
+  var DEFAULT_NARROW_EXPLODED_DIST_SCALE = 0.92;
   var STYLE_ID = 'exam-explode-kit-css';
   var SVG_NS = 'http://www.w3.org/2000/svg';
   var FORBIDDEN_SUPSUB_RE = /[\u00b2\u00b3\u00b9\u2070-\u209f\u20d7]/;
@@ -157,23 +162,24 @@
       '.experiment-body>.exam-3d-wrap[hidden]{display:none!important}',
       '@media(max-width:800px){.experiment-body>.exam-3d-wrap{grid-row:auto}}',
       '@media(min-width:1024px) and (min-height:601px){.experiment-body>.exam-3d-wrap{grid-row:auto}}',
-      '.exam-3d-stage{position:relative;width:100%;height:302px;overflow:hidden;user-select:none;-webkit-user-select:none}',
-      '.exam-3d-wrap[data-narrow="1"] .exam-3d-stage{height:236px}',
+      '.exam-3d-stage,.exam-3d-canvas-wrap{position:relative;width:100%;height:' + DEFAULT_WIDE_STAGE_H + 'px;overflow:hidden;user-select:none;-webkit-user-select:none}',
+      '.exam-3d-wrap[data-narrow="1"] .exam-3d-stage,.exam-3d-wrap[data-narrow="1"] .exam-3d-canvas-wrap{height:' + DEFAULT_NARROW_STAGE_H + 'px}',
       '.exam-3d-stage canvas.exam-3d-canvas{grid-row:auto!important;touch-action:none!important;display:block;width:100%!important;height:100%!important;aspect-ratio:auto!important;border-radius:0;cursor:grab}',
       '.exam-3d-stage canvas.exam-3d-canvas:active{cursor:grabbing}',
       '.exam-3d-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:hidden}',
       '.exam-3d-reset{position:absolute;top:8px;left:8px;z-index:4;min-width:44px;min-height:44px;padding:4px 11px;border-radius:9px;border:1px solid rgba(148,195,214,0.36);background:rgba(8,22,34,0.82);color:#e2f3f8;font:700 calc(12.5px * var(--fs,1))/1.1 system-ui,-apple-system,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}',
       '.exam-3d-reset:hover{border-color:#7ef3df;color:#7ef3df}',
       '.exam-3d-reset svg{width:14px;height:14px;flex:none}',
-      '.exam-3d-hint{position:absolute;left:8px;bottom:8px;z-index:3;pointer-events:none;font:500 calc(11.5px * var(--fs,1))/1.28 system-ui,-apple-system,sans-serif;color:rgba(214,236,244,0.82);background:rgba(5,14,22,0.72);padding:3px 8px;border-radius:6px;border:1px solid rgba(126,243,223,0.14);max-width:calc(100% - 16px)}',
+      '.exam-3d-hint{position:absolute;left:8px;bottom:8px;z-index:3;pointer-events:none;font:500 calc(12px * var(--fs,1))/1.28 system-ui,-apple-system,sans-serif;color:rgba(214,236,244,0.84);background:rgba(5,14,22,0.74);padding:3px 8px;border-radius:6px;border:1px solid rgba(126,243,223,0.14);max-width:calc(100% - 16px)}',
       '.exam-3d-cards{position:absolute;top:8px;right:10px;bottom:8px;width:min(43%,246px);z-index:3;display:flex;flex-direction:column;justify-content:center;gap:5px;pointer-events:none;box-sizing:border-box}',
       '.exam-3d-cards[data-empty="1"]{display:none}',
       '.exam-3d-wrap[data-narrow="1"] .exam-3d-cards{position:static;width:auto;padding:8px 10px 10px;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;background:rgba(5,14,23,0.94);border-top:1px solid rgba(126,243,223,0.16);pointer-events:auto}',
       '.exam-3d-wrap[data-narrow="1"] .exam-3d-cards[data-empty="1"]{display:none}',
       '.exam-3d-card{background:rgba(8,22,34,0.9);border:1px solid rgba(148,195,214,0.32);border-left:3px solid var(--c-col,#7ef3df);border-radius:8px;padding:5px 9px;box-shadow:0 4px 12px rgba(0,0,0,0.32);box-sizing:border-box;min-width:0;overflow:hidden}',
       '.exam-3d-card[data-hi="1"]{background:rgba(12,42,56,0.95);border-color:var(--c-col,#7ef3df);box-shadow:0 4px 14px rgba(0,0,0,0.42)}',
-      '.exam-3d-title{display:flex;align-items:center;gap:6px;font:750 calc(13px * var(--fs,1))/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--c-col,#f3f9fa);min-width:0;overflow-wrap:anywhere}',
-      '.exam-3d-badge{flex:none;display:none;width:18px;height:18px;border-radius:50%;background:rgba(8,22,34,0.95);border:1.5px solid var(--c-col,#7ef3df);color:#ffffff;font:800 11px/1 system-ui,sans-serif;align-items:center;justify-content:center}',
+      '.exam-3d-title,.exam-3d-card-title{display:flex;align-items:center;gap:6px;font:750 calc(13px * var(--fs,1))/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--c-col,#f3f9fa);min-width:0;overflow-wrap:anywhere}',
+      '.exam-3d-card sup,.exam-3d-card sub,.exam-3d-title sup,.exam-3d-title sub,.exam-3d-card-title sup,.exam-3d-card-title sub{font-size:calc(12px * var(--fs,1));line-height:1}',
+      '.exam-3d-badge{flex:none;display:none;width:24px;height:24px;border-radius:50%;background:rgba(8,22,34,0.95);border:1.5px solid var(--c-col,#7ef3df);color:#ffffff;font:800 calc(12px * var(--fs,1))/1 system-ui,sans-serif;align-items:center;justify-content:center}',
       '.exam-3d-wrap[data-narrow="1"] .exam-3d-badge{display:inline-flex}',
       '.exam-3d-sub{margin-top:2px;font:500 calc(12px * var(--fs,1))/1.36 system-ui,-apple-system,"Segoe UI",sans-serif;color:#dceef5;min-width:0;overflow-wrap:anywhere}',
       '.exam-3d-sub .katex{font-size:1.02em}'
@@ -442,7 +448,7 @@
     var booted = false;
     var bootPromise = null;
 
-    // 單幀防重複繪圖鎖狀態
+    // 單幀防重複繪圖鎖與可見度自動停幀狀態
     var pendingRaf = 0;
     var inRenderFrame = false;
     var forceDirty = false;
@@ -451,6 +457,9 @@
     var accumTickDt = 0;
     var prevAnimTs = null;
     var renderCount = 0;
+    var inViewport = true;
+    var dirtyWhenHidden = false;
+    var io = null;
 
     var THREE = null;
     var renderer = null;
@@ -463,8 +472,41 @@
     var extExploder = null;
     var rawExtBtn = null;
     var projVec = null;
-    var homePos = (o.camera && Array.isArray(o.camera.pos)) ? o.camera.pos.slice(0, 3) : [0, 3.2, 8.5];
-    var homeTarget = (o.camera && Array.isArray(o.camera.target)) ? o.camera.target.slice(0, 3) : [0, 0, 0];
+
+    // 寬版與窄版（< 540px）預設鏡頭與直式舞台高度設定
+    var camCfg = o.camera || {};
+    var narrowDistScale = (typeof camCfg.narrowDistScale === 'number' && camCfg.narrowDistScale > 0)
+      ? camCfg.narrowDistScale
+      : DEFAULT_NARROW_DIST_SCALE;
+    var narrowExplodedDistScale = (typeof camCfg.narrowExplodedDistScale === 'number' && camCfg.narrowExplodedDistScale > 0)
+      ? camCfg.narrowExplodedDistScale
+      : Math.max(narrowDistScale, DEFAULT_NARROW_EXPLODED_DIST_SCALE);
+    var hasExplicitNarrowPos = Array.isArray(camCfg.narrowPos) && camCfg.narrowPos.length >= 3;
+    var hasExplicitNarrowTarget = Array.isArray(camCfg.narrowTarget) && camCfg.narrowTarget.length >= 3;
+    var wideHomePos = (Array.isArray(camCfg.pos) && camCfg.pos.length >= 3) ? camCfg.pos.slice(0, 3) : [0, 3.2, 8.5];
+    var wideHomeTarget = (Array.isArray(camCfg.target) && camCfg.target.length >= 3) ? camCfg.target.slice(0, 3) : [0, 0, 0];
+    var wideFov = camCfg.fov > 0 ? camCfg.fov : 36;
+    var narrowFov = camCfg.narrowFov > 0 ? camCfg.narrowFov : wideFov;
+    var narrowHomeTarget = hasExplicitNarrowTarget ? camCfg.narrowTarget.slice(0, 3) : wideHomeTarget.slice(0, 3);
+    function getNarrowScaleForEz(ezVal) {
+      var k = clamp(+ezVal || 0, 0, 1);
+      return narrowDistScale + (narrowExplodedDistScale - narrowDistScale) * k;
+    }
+    function getNarrowHomePosForEz(ezVal) {
+      if (hasExplicitNarrowPos) return camCfg.narrowPos.slice(0, 3);
+      var sc = getNarrowScaleForEz(ezVal);
+      return [
+        narrowHomeTarget[0] + (wideHomePos[0] - wideHomeTarget[0]) * sc,
+        narrowHomeTarget[1] + (wideHomePos[1] - wideHomeTarget[1]) * sc,
+        narrowHomeTarget[2] + (wideHomePos[2] - wideHomeTarget[2]) * sc
+      ];
+    }
+    var narrowHomePos = getNarrowHomePosForEz(0);
+    var lastNarrowEz = clamp(+s.explodeK || 0, 0, 1);
+    var customNarrowHeight = o.narrowCanvasHeight > 0
+      ? Math.round(o.narrowCanvasHeight)
+      : (camCfg.narrowCanvasHeight > 0 ? Math.round(camCfg.narrowCanvasHeight) : 0);
+    var detailsEl = (root && typeof root.closest === 'function') ? root.closest('details') : null;
 
     var reqFrame = (win && typeof win.requestAnimationFrame === 'function')
       ? win.requestAnimationFrame.bind(win)
@@ -567,12 +609,20 @@
       }
       return {
         isWebGL: function () { return false; },
+        isVisible: function () {
+          if (disposed) return false;
+          if (doc && doc.hidden) return false;
+          var detFb = detailsEl || (root && typeof root.closest === 'function' ? root.closest('details') : null);
+          if (detFb && !detFb.open) return false;
+          return true;
+        },
+        isInViewport: function () { return true; },
         ready: Promise.resolve(false),
         requestRender: function () { if (typeof o.onFallbackRender === 'function') o.onFallbackRender(); },
         syncCallouts: function () {},
         tick: function (dt) { if (ownedExploder) ownedExploder.step(dt); },
         resetView: function () {},
-        _stats: function () { return { renders: 0, pending: false, is2DFallback: true }; },
+        _stats: function () { return { renders: 0, pending: false, is2DFallback: true, dirtyWhenHidden: false }; },
         dispose: function () {
           disposed = true;
           if (ownedExploder) ownedExploder.dispose();
@@ -594,7 +644,7 @@
     wrap.hidden = true;
 
     var stageBox = doc.createElement('div');
-    stageBox.className = 'exam-3d-stage';
+    stageBox.className = 'exam-3d-stage exam-3d-canvas-wrap';
 
     var canvas3D = doc.createElement('canvas');
     canvas3D.className = 'exam-3d-canvas';
@@ -648,6 +698,46 @@
     var stageW = 0;
     var stageH = 0;
     var isWide = true;
+    var lastAppliedWide = null;
+
+    function computeDist3(a, b) {
+      var dx = a[0] - b[0];
+      var dy = a[1] - b[1];
+      var dz = a[2] - b[2];
+      return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    function syncOrbitMinDistance(wideMode) {
+      if (!orbit || !(camCfg.minDistance > 0)) return;
+      if (wideMode) {
+        orbit.minDistance = camCfg.minDistance;
+      } else {
+        var nhDist = computeDist3(narrowHomePos, narrowHomeTarget);
+        orbit.minDistance = nhDist > 0 ? Math.min(camCfg.minDistance, nhDist * 0.85) : camCfg.minDistance;
+      }
+    }
+
+    function setCameraHomePose(wideMode) {
+      if (!camera) return;
+      var curEz = clamp(+s.explodeK || 0, 0, 1);
+      lastNarrowEz = curEz;
+      var pos = wideMode ? wideHomePos : getNarrowHomePosForEz(curEz);
+      var tgt = wideMode ? wideHomeTarget : narrowHomeTarget;
+      camera.fov = wideMode ? wideFov : narrowFov;
+      syncOrbitMinDistance(wideMode);
+      if (orbit && orbit.target && typeof orbit.target.set === 'function') {
+        orbit.target.set(tgt[0], tgt[1], tgt[2]);
+      }
+      if (camera.position && typeof camera.position.set === 'function') {
+        camera.position.set(pos[0], pos[1], pos[2]);
+      }
+      if (orbit && typeof orbit.update === 'function') {
+        var prevDamp = orbit.enableDamping;
+        orbit.enableDamping = false;
+        orbit.update();
+        orbit.enableDamping = prevDamp;
+      }
+    }
 
     function measureStageSize() {
       var wr = typeof wrap.getBoundingClientRect === 'function' ? wrap.getBoundingClientRect() : null;
@@ -655,8 +745,18 @@
       var wideNow = w >= WIDE_BREAKPOINT;
       isWide = wideNow;
       wrap.setAttribute('data-narrow', wideNow ? '0' : '1');
+      if (stageBox && stageBox.style) {
+        if (!wideNow && customNarrowHeight > 0) {
+          stageBox.style.height = customNarrowHeight + 'px';
+        } else {
+          stageBox.style.height = '';
+        }
+      }
+      var fallbackNarrowH = customNarrowHeight > 0 ? customNarrowHeight : DEFAULT_NARROW_STAGE_H;
       var sr = typeof stageBox.getBoundingClientRect === 'function' ? stageBox.getBoundingClientRect() : null;
-      var h = (sr && sr.height) || stageBox.clientHeight || (wideNow ? 302 : 236);
+      var h = (!wideNow && customNarrowHeight > 0)
+        ? customNarrowHeight
+        : ((sr && sr.height) || stageBox.clientHeight || (wideNow ? DEFAULT_WIDE_STAGE_H : fallbackNarrowH));
       stageW = Math.max(1, Math.round(w));
       stageH = Math.max(1, Math.round(h));
     }
@@ -664,6 +764,30 @@
     function applyCameraLayout() {
       if (!renderer || !camera) return;
       measureStageSize();
+      if (lastAppliedWide === null) {
+        lastAppliedWide = isWide;
+      } else if (lastAppliedWide !== isWide) {
+        lastAppliedWide = isWide;
+        syncOrbitMinDistance(isWide);
+        camera.fov = isWide ? wideFov : narrowFov;
+        var curEzLayout = clamp(+s.explodeK || 0, 0, 1);
+        var activeNarrowScale = getNarrowScaleForEz(curEzLayout);
+        lastNarrowEz = curEzLayout;
+        if (hasExplicitNarrowPos || hasExplicitNarrowTarget) {
+          setCameraHomePose(isWide);
+        } else if (camera.position && typeof camera.position.set === 'function') {
+          var tx = (orbit && orbit.target && isFinite(orbit.target.x)) ? orbit.target.x : wideHomeTarget[0];
+          var ty = (orbit && orbit.target && isFinite(orbit.target.y)) ? orbit.target.y : wideHomeTarget[1];
+          var tz = (orbit && orbit.target && isFinite(orbit.target.z)) ? orbit.target.z : wideHomeTarget[2];
+          var ratio = isWide ? (1 / activeNarrowScale) : activeNarrowScale;
+          camera.position.set(
+            tx + (camera.position.x - tx) * ratio,
+            ty + (camera.position.y - ty) * ratio,
+            tz + (camera.position.z - tz) * ratio
+          );
+          if (orbit && typeof orbit.update === 'function') orbit.update();
+        }
+      }
       renderer.setSize(stageW, stageH, false);
       camera.aspect = stageW / stageH;
       if (isWide && typeof camera.setViewOffset === 'function') {
@@ -771,7 +895,7 @@
           }
           var subHtml = renderFormulaHtml(item.formula, item.sub);
           cNode.innerHTML =
-            '<div class="exam-3d-title">' +
+            '<div class="exam-3d-title exam-3d-card-title">' +
               '<span class="exam-3d-badge">' + (idx + 1) + '</span>' +
               '<strong>' + sciToSafeHtml(item.title || '') + '</strong>' +
             '</div>' +
@@ -799,8 +923,8 @@
         if (typeof projVec.project === 'function') projVec.project(camera);
         if (projVec.z > 1) continue;
 
-        var sx = clamp((projVec.x * 0.5 + 0.5) * stageW, 12, stageW - 12);
-        var sy = clamp((-projVec.y * 0.5 + 0.5) * stageH, 12, stageH - 12);
+        var sx = clamp((projVec.x * 0.5 + 0.5) * stageW, 14, stageW - 14);
+        var sy = clamp((-projVec.y * 0.5 + 0.5) * stageH, 14, stageH - 14);
         var cColor = ci.color || '#7ef3df';
 
         if (isWide) {
@@ -828,13 +952,13 @@
             'stroke-linejoin': 'round'
           }));
         } else {
-          svgOverlay.appendChild(makeSvgEl('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: '10.5', fill: '#06131e', 'fill-opacity': '0.9', stroke: cColor, 'stroke-width': '1.8' }));
+          svgOverlay.appendChild(makeSvgEl('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: '12', fill: '#06131e', 'fill-opacity': '0.92', stroke: cColor, 'stroke-width': '1.8' }));
           var numEl = makeSvgEl('text', {
             x: sx.toFixed(1),
-            y: (sy + 3.8).toFixed(1),
+            y: (sy + 4.2).toFixed(1),
             'text-anchor': 'middle',
             fill: '#ffffff',
-            'font-size': '11',
+            'font-size': '12',
             'font-weight': '800',
             'font-family': 'system-ui, sans-serif'
           });
@@ -845,22 +969,70 @@
     }
 
     function syncCallouts() {
-      if (disposed || !webglActive) return;
+      if (disposed || !webglActive || !isStageVisible()) return;
       // 若本幀已有排隊中的 rAF 或正處於 renderFrame 中，交由該幀統一更新，避免同幀重複計算 DOM/SVG
       if (pendingRaf || inRenderFrame) return;
       updateCalloutsNow();
     }
 
+    function syncViewportRectFallback() {
+      if (!win || typeof win.innerHeight !== 'number' || win.innerHeight <= 0) return;
+      if (!wrap || wrap.hidden || typeof wrap.getBoundingClientRect !== 'function') return;
+      var r = wrap.getBoundingClientRect();
+      if (!r || (r.width <= 0 && r.height <= 0)) return;
+      var maxW = typeof win.innerWidth === 'number' && win.innerWidth > 0 ? win.innerWidth : 99999;
+      inViewport = r.bottom > 0 && r.top < win.innerHeight && r.right > 0 && r.left < maxW;
+    }
+
+    function isStageVisible() {
+      if (disposed) return false;
+      if (doc && doc.hidden) return false;
+      var det = detailsEl || (root && typeof root.closest === 'function' ? root.closest('details') : null);
+      if (det && !det.open) return false;
+      if (!inViewport) return false;
+      return true;
+    }
+
     function isPausedContext() {
-      if (disposed || !webglActive) return true;
-      if (doc && doc.hidden) return true;
-      var det = root && typeof root.closest === 'function' ? root.closest('details') : null;
-      if (det && !det.open) return true;
-      return false;
+      return !webglActive || !isStageVisible();
+    }
+
+    var lastVisibleState = isStageVisible();
+
+    function handleVisibilityTransition() {
+      if (disposed) return;
+      var nowVis = isStageVisible();
+      if (!nowVis) {
+        if (pendingRaf && cancelFrame) {
+          cancelFrame(pendingRaf);
+          pendingRaf = 0;
+          prevAnimTs = null;
+          dirtyWhenHidden = true;
+        }
+        if (forceDirty || tickPending) {
+          dirtyWhenHidden = true;
+          forceDirty = false;
+          tickPending = false;
+          accumTickDt = 0;
+        }
+      }
+      if (nowVis === lastVisibleState) return;
+      lastVisibleState = nowVis;
+      if (nowVis && webglActive && dirtyWhenHidden) {
+        dirtyWhenHidden = false;
+        requestRender();
+      }
+      if (typeof o.onVisibilityChange === 'function') {
+        try { o.onVisibilityChange(nowVis); } catch (eVis) { /* 忽略 */ }
+      }
     }
 
     function scheduleFrameIfNeeded() {
-      if (disposed || !webglActive || isPausedContext()) return;
+      if (disposed || !webglActive) return;
+      if (!isStageVisible()) {
+        dirtyWhenHidden = true;
+        return;
+      }
       if (!reqFrame) {
         renderFrame(Date.now());
         return;
@@ -873,6 +1045,9 @@
     function renderFrame(now) {
       pendingRaf = 0;
       if (isPausedContext() || !renderer || !scene || !camera) {
+        if (webglActive && !isStageVisible() && (forceDirty || tickPending)) {
+          dirtyWhenHidden = true;
+        }
         prevAnimTs = null;
         forceDirty = false;
         tickPending = false;
@@ -900,11 +1075,36 @@
         if (extExploder && typeof extExploder._stepFromStage === 'function') {
           exploderMoving = !!extExploder._stepFromStage(stepDt);
         }
+        var curEzFrame = clamp(+s.explodeK || 0, 0, 1);
+        if (Math.abs(curEzFrame - lastNarrowEz) > 1e-4) {
+          if (!isWide && !hasExplicitNarrowPos && camera && camera.position && typeof camera.position.set === 'function') {
+            var prevSc = getNarrowScaleForEz(lastNarrowEz);
+            var nextSc = getNarrowScaleForEz(curEzFrame);
+            if (prevSc > 0) {
+              var stepRatio = nextSc / prevSc;
+              var otx = (orbit && orbit.target && isFinite(orbit.target.x)) ? orbit.target.x : narrowHomeTarget[0];
+              var oty = (orbit && orbit.target && isFinite(orbit.target.y)) ? orbit.target.y : narrowHomeTarget[1];
+              var otz = (orbit && orbit.target && isFinite(orbit.target.z)) ? orbit.target.z : narrowHomeTarget[2];
+              camera.position.set(
+                otx + (camera.position.x - otx) * stepRatio,
+                oty + (camera.position.y - oty) * stepRatio,
+                otz + (camera.position.z - otz) * stepRatio
+              );
+            }
+          }
+          lastNarrowEz = curEzFrame;
+        }
         if (orbit && typeof orbit.update === 'function') {
           orbitMoved = !!orbit.update();
         }
         if (sceneHook && typeof sceneHook.update === 'function') {
-          var ret = sceneHook.update({ state: s, ez: clamp(+s.explodeK || 0, 0, 1), dt: stepDt, wide: isWide });
+          var ret = sceneHook.update({
+            state: s,
+            ez: curEzFrame,
+            dt: stepDt,
+            wide: isWide,
+            narrowDistScale: narrowDistScale
+          });
           if (ret === false) sceneChanged = false;
         }
       } finally {
@@ -928,6 +1128,10 @@
 
     function requestRender() {
       if (disposed || !webglActive) return;
+      if (!isStageVisible()) {
+        dirtyWhenHidden = true;
+        return;
+      }
       if (inRenderFrame) {
         nextFrameRequested = true;
         return;
@@ -942,6 +1146,10 @@
         if (ownedExploder) ownedExploder.step(dt);
         return;
       }
+      if (!isStageVisible()) {
+        dirtyWhenHidden = true;
+        return;
+      }
       var safeDt = isFinite(dt) && dt > 0 ? Math.min(0.1, dt) : 0;
       if (inRenderFrame) {
         nextFrameRequested = true;
@@ -954,17 +1162,10 @@
 
     function resetView() {
       if (!camera || !orbit) return;
-      var damp = orbit.enableDamping;
-      orbit.enableDamping = false;
-      if (typeof orbit.update === 'function') orbit.update();
-      orbit.enableDamping = damp;
-      if (orbit.target && typeof orbit.target.set === 'function') {
-        orbit.target.set(homeTarget[0], homeTarget[1], homeTarget[2]);
-      }
-      if (camera.position && typeof camera.position.set === 'function') {
-        camera.position.set(homePos[0], homePos[1], homePos[2]);
-      }
-      if (typeof orbit.update === 'function') orbit.update();
+      measureStageSize();
+      lastAppliedWide = isWide;
+      setCameraHomePose(isWide);
+      applyCameraLayout();
       requestRender();
     }
 
@@ -973,6 +1174,7 @@
     function fallbackTo2D() {
       webglActive = false;
       if (pendingRaf && cancelFrame) { cancelFrame(pendingRaf); pendingRaf = 0; }
+      if (io && typeof io.disconnect === 'function') { io.disconnect(); io = null; }
       wrap.hidden = true;
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
       if (canvas2D) canvas2D.hidden = false;
@@ -1029,14 +1231,13 @@
         }
 
         scene = new THREE.Scene();
-        var camCfg = o.camera || {};
         camera = new THREE.PerspectiveCamera(
-          camCfg.fov > 0 ? camCfg.fov : 36,
+          wideFov,
           1.6,
           camCfg.near > 0 ? camCfg.near : 0.05,
           camCfg.far > 0 ? camCfg.far : 500
         );
-        camera.position.set(homePos[0], homePos[1], homePos[2]);
+        camera.position.set(wideHomePos[0], wideHomePos[1], wideHomePos[2]);
 
         orbit = new lib.OrbitControls(camera, canvas3D);
         orbit.enableDamping = true;
@@ -1048,7 +1249,7 @@
         if (typeof camCfg.minPolarAngle === 'number') orbit.minPolarAngle = camCfg.minPolarAngle;
         if (typeof camCfg.maxPolarAngle === 'number') orbit.maxPolarAngle = camCfg.maxPolarAngle;
         if (orbit.target && typeof orbit.target.set === 'function') {
-          orbit.target.set(homeTarget[0], homeTarget[1], homeTarget[2]);
+          orbit.target.set(wideHomeTarget[0], wideHomeTarget[1], wideHomeTarget[2]);
         }
         if (typeof orbit.update === 'function') orbit.update();
         if (typeof orbit.addEventListener === 'function') {
@@ -1108,6 +1309,11 @@
         if (extExploder && typeof extExploder.setExternalDriver === 'function') {
           extExploder.setExternalDriver(true);
         }
+        syncViewportRectFallback();
+        lastVisibleState = isStageVisible();
+        measureStageSize();
+        lastAppliedWide = isWide;
+        setCameraHomePose(isWide);
         applyCameraLayout();
 
         if (typeof o.buildScene === 'function') {
@@ -1122,12 +1328,18 @@
             studioEnv: studioEnv,
             renderer: renderer,
             requestRender: requestRender,
-            container: stageBox
+            container: stageBox,
+            wide: isWide,
+            narrowDistScale: narrowDistScale
           }) || null;
         }
 
-        forceDirty = true;
-        renderFrame(Date.now());
+        if (isStageVisible()) {
+          forceDirty = true;
+          renderFrame(Date.now());
+        } else {
+          dirtyWhenHidden = true;
+        }
         return true;
       }).catch(function () {
         if (!disposed) fallbackTo2D();
@@ -1137,24 +1349,46 @@
       return bootPromise;
     }
 
-    var detailsEl = (root && typeof root.closest === 'function') ? root.closest('details') : null;
     function onDetailsToggle() {
       if (disposed) return;
       if (!detailsEl || detailsEl.open) {
-        if (!booted) boot3D();
-        else {
+        if (!booted) {
+          boot3D();
+        } else {
+          syncViewportRectFallback();
           applyCameraLayout();
-          requestRender();
+          dirtyWhenHidden = true;
         }
-      } else if (pendingRaf && cancelFrame) {
-        cancelFrame(pendingRaf);
-        pendingRaf = 0;
-        prevAnimTs = null;
       }
+      handleVisibilityTransition();
     }
     if (detailsEl && typeof detailsEl.addEventListener === 'function') {
       detailsEl.addEventListener('toggle', onDetailsToggle);
     }
+
+    var IOCtor = o.IntersectionObserver
+      || (win && win.IntersectionObserver)
+      || (typeof IntersectionObserver === 'function' ? IntersectionObserver : null);
+    if (typeof IOCtor === 'function') {
+      try {
+        io = new IOCtor(function (entries) {
+          if (disposed || !entries || !entries.length) return;
+          var entry = entries[entries.length - 1];
+          var nextIn = !!(entry && (entry.isIntersecting || entry.intersectionRatio > 0));
+          if (nextIn !== inViewport) {
+            inViewport = nextIn;
+            handleVisibilityTransition();
+          }
+        }, { threshold: 0 });
+        if (io && typeof io.observe === 'function') {
+          io.observe(wrap);
+        }
+      } catch (eIo) {
+        io = null;
+        inViewport = true;
+      }
+    }
+
     if (!detailsEl || detailsEl.open) {
       boot3D();
     }
@@ -1166,8 +1400,11 @@
       applyCameraLayout();
       requestRender();
     }
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(handleResize);
+    var ROCtor = o.ResizeObserver
+      || (win && win.ResizeObserver)
+      || (typeof ResizeObserver === 'function' ? ResizeObserver : null);
+    if (typeof ROCtor === 'function') {
+      ro = new ROCtor(handleResize);
       ro.observe(wrap);
     } else if (win && typeof win.addEventListener === 'function') {
       onWinResize = handleResize;
@@ -1185,11 +1422,11 @@
       if (webglActive) requestRender();
     }
     function onVisChange() {
-      if (doc && doc.hidden) {
-        if (pendingRaf && cancelFrame) { cancelFrame(pendingRaf); pendingRaf = 0; prevAnimTs = null; }
-      } else if (webglActive) {
-        requestRender();
+      if (disposed) return;
+      if (!(doc && doc.hidden) && webglActive) {
+        dirtyWhenHidden = true;
       }
+      handleVisibilityTransition();
     }
     function disposeStage() {
       if (disposed) return;
@@ -1203,6 +1440,10 @@
       if (ownedExploder) ownedExploder.dispose();
       if (detailsEl && typeof detailsEl.removeEventListener === 'function') {
         detailsEl.removeEventListener('toggle', onDetailsToggle);
+      }
+      if (io && typeof io.disconnect === 'function') {
+        io.disconnect();
+        io = null;
       }
       if (ro) ro.disconnect();
       if (win && typeof win.removeEventListener === 'function') {
@@ -1255,12 +1496,22 @@
 
     return {
       isWebGL: function () { return webglActive; },
+      isVisible: isStageVisible,
+      isInViewport: function () { return inViewport; },
       get ready() { return bootPromise || Promise.resolve(false); },
       requestRender: requestRender,
       syncCallouts: syncCallouts,
       tick: tickStage,
       resetView: resetView,
-      _stats: function () { return { renders: renderCount, pending: !!pendingRaf, is2DFallback: is2DFallbackMode }; },
+      _stats: function () {
+        return {
+          renders: renderCount,
+          pending: !!pendingRaf,
+          is2DFallback: is2DFallbackMode,
+          inViewport: inViewport,
+          dirtyWhenHidden: dirtyWhenHidden
+        };
+      },
       dispose: disposeStage
     };
   }
@@ -1561,6 +1812,8 @@
   var api = {
     CANVAS_WIDTH: CANVAS_W,
     WIDE_BREAKPOINT: WIDE_BREAKPOINT,
+    DEFAULT_NARROW_STAGE_H: DEFAULT_NARROW_STAGE_H,
+    DEFAULT_NARROW_DIST_SCALE: DEFAULT_NARROW_DIST_SCALE,
     easeInOutCubic: easeInOutCubic,
     lerp: lerp,
     strip3DText: strip3DText,

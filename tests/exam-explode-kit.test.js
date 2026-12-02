@@ -70,6 +70,7 @@ function makeDomNode(tag, widthRef) {
     parentNode: null,
     children: [],
     style: {
+      height: '',
       minHeight: '',
       minWidth: '',
       padding: '',
@@ -131,7 +132,7 @@ function makeDomNode(tag, widthRef) {
     },
     getBoundingClientRect() {
       const w = widthRef ? widthRef() : 640;
-      if (this.className === 'exam-3d-stage') return { left: 0, top: 0, width: w, height: w >= 540 ? 302 : 236 };
+      if (String(this.className).includes('exam-3d-stage')) return { left: 0, top: 0, width: w, height: w >= 540 ? 302 : 310 };
       if (this.className === 'exam-3d-card') return { left: w - 240, top: 20, width: 230, height: 48 };
       return { left: 0, top: 0, width: w, height: 320 };
     }
@@ -146,6 +147,24 @@ function makeEnvMock(opts = {}) {
   let rafSeq = 0;
   const rafs = new Map();
   const listeners = new Map();
+  const ioInstances = [];
+
+  class MockIntersectionObserver {
+    constructor(cb, options) {
+      this.cb = cb;
+      this.options = options || {};
+      this.observed = [];
+      this.disconnected = false;
+      ioInstances.push(this);
+    }
+    observe(el) { this.observed.push(el); }
+    unobserve(el) { this.observed = this.observed.filter(x => x !== el); }
+    disconnect() { this.disconnected = true; this.observed = []; }
+    trigger(isIntersecting) {
+      if (this.disconnected) return;
+      this.cb([{ isIntersecting: !!isIntersecting, intersectionRatio: isIntersecting ? 1 : 0 }]);
+    }
+  }
 
   const head = makeDomNode('head', () => wrapWidth);
   const styleMap = new Map();
@@ -170,6 +189,7 @@ function makeEnvMock(opts = {}) {
     location: { search: opts.search || '' },
     devicePixelRatio: 2,
     LabGLB,
+    IntersectionObserver: opts.disableIO ? undefined : MockIntersectionObserver,
     katex: {
       renderToString: tex => `<span class="katex">${tex}</span>`
     },
@@ -228,6 +248,11 @@ function makeEnvMock(opts = {}) {
     setWidth(w) { wrapWidth = w; win.dispatch('resize'); },
     setLang(l) { lang = l; win.dispatch('lab:langchange'); },
     setReduced(r) { reduced = !!r; },
+    setHidden(h) { doc.hidden = !!h; win.dispatch('doc:visibilitychange'); },
+    setInViewport(flag) {
+      for (const inst of ioInstances) inst.trigger(flag);
+    },
+    ioInstances: () => ioInstances,
     activeRafCount: () => rafs.size,
     listenerCount: type => (listeners.get(type) ? listeners.get(type).size : 0)
   };
@@ -779,7 +804,266 @@ async function main() {
     exp20.dispose();
   }
 
-  console.log(`✓ 學測真 3D 拆解舞台、單幀防重鎖、2D 退路剝除 3D 與銳利浮標套件 ${checks} 項通過`);
+  // 10. 【Day 3・中 1】測試 IntersectionObserver + visibilitychange + details 停幀保護、stage.isVisible()、onVisibilityChange 與 dirtyWhenHidden 恢復補繪
+  {
+    const origRO = global.ResizeObserver;
+    global.ResizeObserver = undefined;
+    try {
+      const env = makeEnvMock({ lang: 'zh-Hant', width: 680 });
+      const details = env.doc.createElement('details');
+      details.open = false;
+      const root = env.doc.createElement('div');
+      details.appendChild(root);
+      const canvas2D = env.doc.createElement('canvas');
+      root.appendChild(canvas2D);
+
+      const mockThree = makeMockThreeLib();
+      const visEvents = [];
+      const stage = Kit.mount3DStage({
+        root,
+        canvas2D,
+        state: {},
+        window: env.win,
+        document: env.doc,
+        LabGLB,
+        onVisibilityChange: v => visEvents.push(v),
+        threeLoader: () => Promise.resolve(mockThree.lib),
+        buildScene: () => ({
+          update: () => true,
+          getCallouts: () => [{ id: 'v1', pos: [0, 0, 0], title: '可見度測試', color: '#7ef3df' }]
+        })
+      });
+
+      eq(stage.isVisible(), false, '<details> 未展開時 stage.isVisible() 為 false');
+      eq(env.ioInstances().length, 1, '自動建立 1 個 IntersectionObserver 實例');
+      eq(env.ioInstances()[0].options.threshold, 0, 'IntersectionObserver threshold 設為 0');
+
+      // 展開 details
+      details.open = true;
+      details.dispatchEvent('toggle');
+      eq(await stage.ready, true, '展開後啟動 3D 舞台');
+      eq(stage.isVisible(), true, '展開且在視區內、分頁可見時 stage.isVisible() 為 true');
+      ok(visEvents.includes(true), '展開時觸發 onVisibilityChange(true)');
+
+      const rendersBeforeScrollOut = mockThree.stats().renderCalls;
+
+      // (a) 模擬捲出畫面（IntersectionObserver isIntersecting = false）
+      visEvents.length = 0;
+      env.setInViewport(false);
+      eq(stage.isVisible(), false, '捲出畫面後 stage.isVisible() 為 false');
+      eq(stage.isInViewport(), false, '捲出畫面後 stage.isInViewport() 為 false');
+      assert.deepStrictEqual(visEvents, [false], '捲出畫面觸發 onVisibilityChange(false)');
+
+      // 在視區外連續呼叫 requestRender 與 tick：必須 0 rAF、0 次 renderer.render，並標記 dirtyWhenHidden = true
+      for (let i = 0; i < 6; i++) stage.requestRender();
+      for (let i = 0; i < 10; i++) stage.tick(0.016);
+      eq(env.activeRafCount(), 0, '視區外呼叫 requestRender/tick 絕不排入 rAF');
+      env.win.stepFrames(5, 16);
+      eq(mockThree.stats().renderCalls - rendersBeforeScrollOut, 0, '視區外 renderer.render 次數嚴格為 0');
+      eq(stage._stats().dirtyWhenHidden, true, '視區外累積待繪狀態 dirtyWhenHidden = true');
+
+      // (b) 捲回畫面（IntersectionObserver isIntersecting = true）：自動補排一次渲染並通知 onVisibilityChange(true)
+      visEvents.length = 0;
+      env.setInViewport(true);
+      eq(stage.isVisible(), true, '捲回畫面後 stage.isVisible() 恢復 true');
+      assert.deepStrictEqual(visEvents, [true], '捲回畫面觸發 onVisibilityChange(true)');
+      eq(env.activeRafCount(), 1, '因 dirtyWhenHidden 為真，自動補排 1 個 rAF');
+      env.win.stepFrames(1, 16);
+      eq(mockThree.stats().renderCalls - rendersBeforeScrollOut, 1, '捲回畫面後精準補繪 1 次');
+      eq(stage._stats().dirtyWhenHidden, false, '補繪後清除 dirtyWhenHidden');
+
+      // (c) 模擬分頁切換至背景（document.hidden = true）
+      const rendersBeforeHide = mockThree.stats().renderCalls;
+      visEvents.length = 0;
+      env.setHidden(true);
+      eq(stage.isVisible(), false, '分頁隱藏時 stage.isVisible() 為 false');
+      assert.deepStrictEqual(visEvents, [false], '分頁隱藏觸發 onVisibilityChange(false)');
+      stage.requestRender();
+      stage.tick(0.016);
+      env.win.stepFrames(3, 16);
+      eq(mockThree.stats().renderCalls - rendersBeforeHide, 0, '分頁隱藏期間零渲染');
+
+      // 分頁切回前景：自動恢復並補繪 1 次
+      visEvents.length = 0;
+      env.setHidden(false);
+      eq(stage.isVisible(), true, '分頁切回前景 stage.isVisible() 為 true');
+      assert.deepStrictEqual(visEvents, [true], '分頁切回前景觸發 onVisibilityChange(true)');
+      env.win.stepFrames(1, 16);
+      eq(mockThree.stats().renderCalls - rendersBeforeHide, 1, '分頁切回前景自動補繪 1 次');
+
+      // (d) 無 IntersectionObserver 環境安全降級（預設視為 inViewport = true）
+      const envNoIO = makeEnvMock({ disableIO: true });
+      const rNoIO = envNoIO.doc.createElement('div');
+      const cNoIO = envNoIO.doc.createElement('canvas');
+      rNoIO.appendChild(cNoIO);
+      const stNoIO = Kit.mount3DStage({
+        root: rNoIO,
+        canvas2D: cNoIO,
+        state: {},
+        window: envNoIO.win,
+        document: envNoIO.doc,
+        LabGLB,
+        threeLoader: () => Promise.resolve(makeMockThreeLib().lib),
+        buildScene: () => ({})
+      });
+      eq(await stNoIO.ready, true, '無 IntersectionObserver 環境仍正常啟動');
+      eq(stNoIO.isVisible(), true, '無 IntersectionObserver 環境安全降級視為 inViewport = true');
+      stNoIO.dispose();
+
+      // (e) dispose 必須斷開 IntersectionObserver
+      stage.dispose();
+      eq(env.ioInstances()[0].disconnected, true, 'dispose 後確實呼叫 IntersectionObserver.disconnect()');
+      eq(stage.isVisible(), false, 'dispose 後 stage.isVisible() 為 false');
+    } finally {
+      global.ResizeObserver = origRO;
+    }
+  }
+
+  // 11. 【Day 3・中 2】測試寬 < 520px 浮標與舞台內所有非 KaTeX 文字設定全面 >= 12px
+  {
+    const origRO = global.ResizeObserver;
+    global.ResizeObserver = undefined;
+    try {
+      const env = makeEnvMock({ lang: 'zh-Hant', width: 390 });
+      const root = env.doc.createElement('div');
+      const canvas2D = env.doc.createElement('canvas');
+      root.appendChild(canvas2D);
+      const mockThree = makeMockThreeLib();
+
+      const stage = Kit.mount3DStage({
+        root,
+        canvas2D,
+        state: { exploded: true, explodeK: 1 },
+        window: env.win,
+        document: env.doc,
+        LabGLB,
+        threeLoader: () => Promise.resolve(mockThree.lib),
+        buildScene: () => ({
+          update: () => false,
+          getCallouts: () => [
+            { id: 'f1', pos: [0, 1, 0], title: '密度換算：1 m^{3} = 1000 kg', sub: 'ΔU_{1} = mgh', color: '#7ef3df' }
+          ]
+        })
+      });
+      eq(await stage.ready, true, '390px 窄螢幕成功掛載');
+
+      const cssEl = env.doc.getElementById('exam-explode-kit-css');
+      ok(cssEl && cssEl.textContent, '已注入共用舞台樣式表');
+      const css = cssEl.textContent;
+      ok(css.includes('.exam-3d-hint{') && css.includes('calc(12px * var(--fs,1))') && !css.includes('11.5px'),
+        '.exam-3d-hint 字級已調升為 12px（無 11.5px）');
+      ok(css.includes('.exam-3d-badge{') && css.includes('width:24px;height:24px') && !css.includes('800 11px'),
+        '.exam-3d-badge 已調升為 24x24px 與 12px 字級（無 11px）');
+      ok(css.includes('.exam-3d-card sup,.exam-3d-card sub') && css.includes('.exam-3d-card-title sup,.exam-3d-card-title sub'),
+        '卡片與標題內非 KaTeX 之 sup/sub 已明確鎖定 12px 字級');
+
+      const wrapEl = root.children[0];
+      const svgEl = wrapEl.children[0].children[1];
+      const textNode = svgEl.children.find(n => n.tagName === 'TEXT');
+      const circleNode = svgEl.children.find(n => n.tagName === 'CIRCLE');
+      ok(textNode && Number(textNode.getAttribute('font-size')) >= 12, '窄版 SVG 圓章編號文字 font-size >= 12px');
+      ok(circleNode && Number(circleNode.getAttribute('r')) >= 12, '窄版 SVG 圓章半徑 r >= 12px（直徑 24px）');
+
+      const cardEl = wrapEl.children[1].children[0];
+      ok(cardEl.innerHTML.includes('exam-3d-card-title') && cardEl.innerHTML.includes('<sup>3</sup>'),
+        '卡片標題同時具備 exam-3d-card-title 並渲染 HTML <sup>');
+
+      stage.dispose();
+    } finally {
+      global.ResizeObserver = origRO;
+    }
+  }
+
+  // 12. 【Day 3・小 5】測試窄螢幕 (< 540px) 直式舞台比例與預設鏡頭自動拉近（0.78 倍及自訂 narrowPos/narrowFov）
+  {
+    const origRO = global.ResizeObserver;
+    global.ResizeObserver = undefined;
+    try {
+      // (a) 未傳 narrowPos：預設在 <540px 將距離向量乘上 0.78 拉近，並套用 310px 直式舞台高
+      const env = makeEnvMock({ width: 390 });
+      const root = env.doc.createElement('div');
+      const canvas2D = env.doc.createElement('canvas');
+      root.appendChild(canvas2D);
+      const mockThree = makeMockThreeLib();
+      let camRef = null;
+
+      const stage = Kit.mount3DStage({
+        root,
+        canvas2D,
+        state: {},
+        camera: { pos: [0, 3, 10], target: [0, 1, 0], fov: 36, minDistance: 9.5 },
+        window: env.win,
+        document: env.doc,
+        LabGLB,
+        threeLoader: () => Promise.resolve(mockThree.lib),
+        buildScene: ctx => { camRef = ctx.camera; return { update: () => false }; }
+      });
+      eq(await stage.ready, true, '390px 窄版成功啟動');
+      const stageBox = root.children[0].children[0];
+      ok(stageBox.className.includes('exam-3d-canvas-wrap'), '舞台容器具備 .exam-3d-canvas-wrap 類別');
+      eq(Kit.DEFAULT_NARROW_STAGE_H, 310, '窄版預設直式舞台高度為 310px');
+      eq(Kit.DEFAULT_NARROW_DIST_SCALE, 0.78, '窄版預設鏡頭距離縮放比為 0.78');
+
+      // target=[0,1,0], widePos=[0,3,10] -> delta=[0,2,10] -> narrowPos=[0, 1 + 2*0.78, 0 + 10*0.78] = [0, 2.56, 7.8]
+      ok(Math.abs(camRef.position.y - 2.56) < 1e-6 && Math.abs(camRef.position.z - 7.8) < 1e-6,
+        '390px 初始掛載自動將相機距離向量乘上 0.78 拉近（實得 y=' + camRef.position.y + ', z=' + camRef.position.z + '）');
+
+      // 跨越斷點至寬版 680px：自動平滑還原至寬版距離 [0, 3, 10]
+      env.setWidth(680);
+      env.win.stepFrames(1, 16);
+      ok(Math.abs(camRef.position.y - 3.0) < 1e-5 && Math.abs(camRef.position.z - 10.0) < 1e-5,
+        '切換至 680px 寬版自動還原預設距離');
+
+      // 再次縮回 390px 窄版：自動拉近回 [0, 2.56, 7.8]
+      env.setWidth(390);
+      env.win.stepFrames(1, 16);
+      ok(Math.abs(camRef.position.y - 2.56) < 1e-5 && Math.abs(camRef.position.z - 7.8) < 1e-5,
+        '縮回 390px 窄版再次自動拉近 0.78 倍');
+
+      // 手動把相機移遠後按「重設視角」：窄版必須回到窄版拉近預設視角
+      camRef.position.set(4, 9, 18);
+      stage.resetView();
+      ok(Math.abs(camRef.position.x - 0) < 1e-6 && Math.abs(camRef.position.y - 2.56) < 1e-6 && Math.abs(camRef.position.z - 7.8) < 1e-6,
+        '窄版點擊重設視角精確回到拉近後預設視角');
+      stage.dispose();
+
+      // (b) 明確指定 camera.narrowPos / narrowFov / narrowCanvasHeight 時優先採用自訂值
+      const envCustom = makeEnvMock({ width: 390 });
+      const rCustom = envCustom.doc.createElement('div');
+      const cCustom = envCustom.doc.createElement('canvas');
+      rCustom.appendChild(cCustom);
+      let camCustom = null;
+      const stCustom = Kit.mount3DStage({
+        root: rCustom,
+        canvas2D: cCustom,
+        state: {},
+        narrowCanvasHeight: 336,
+        camera: { pos: [0, 4, 12], narrowPos: [0.5, 2.2, 7.5], fov: 36, narrowFov: 40 },
+        window: envCustom.win,
+        document: envCustom.doc,
+        LabGLB,
+        threeLoader: () => Promise.resolve(makeMockThreeLib().lib),
+        buildScene: ctx => { camCustom = ctx.camera; return { update: () => false }; }
+      });
+      eq(await stCustom.ready, true, '自訂 narrowPos 舞台啟動');
+      const sbCustom = rCustom.children[0].children[0];
+      eq(sbCustom.style.height, '336px', '套用自訂 narrowCanvasHeight 336px');
+      eq(camCustom.fov, 40, '窄版套用自訂 narrowFov 40');
+      ok(Math.abs(camCustom.position.x - 0.5) < 1e-6 && Math.abs(camCustom.position.z - 7.5) < 1e-6,
+        '窄版優先採用自訂 camera.narrowPos');
+      envCustom.setWidth(720);
+      envCustom.win.stepFrames(1, 16);
+      eq(sbCustom.style.height, '', '切回寬版清除自訂窄版高度');
+      eq(camCustom.fov, 36, '切回寬版恢復預設 fov 36');
+      ok(Math.abs(camCustom.position.x - 0) < 1e-6 && Math.abs(camCustom.position.z - 12) < 1e-6,
+        '切回寬版恢復寬版 camera.pos');
+      stCustom.dispose();
+    } finally {
+      global.ResizeObserver = origRO;
+    }
+  }
+
+  console.log(`✓ 學測真 3D 拆解舞台、視區停幀、窄版 >=12px 與拉近鏡頭套件 ${checks} 項通過`);
 }
 
 main().catch(err => { console.error(err); process.exit(1); });
