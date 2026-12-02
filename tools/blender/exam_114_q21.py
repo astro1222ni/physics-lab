@@ -384,14 +384,17 @@ def build_reservoir_dam():
 
 
 def build_water_cube():
-    """建立邊長 1.0、原點置中之晶瑩圓角水藍立方體單元（供山頂陣列實例化堆疊）。"""
+    """建立邊長 1.0、原點置中之晶瑩圓角水藍立方體單元（供山頂陣列實例化堆疊，保留明確節點名稱 WaterCube）。"""
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=t2b(0.0, 0.0, 0.0))
     cube_obj = bpy.context.active_object
     cube_obj.name = "WaterCube"
     cube_obj.data.name = "WaterCube_Mesh"
+    cb.apply_transforms(cube_obj, location=False)
     cb.add_bevel(cube_obj, width=0.075, segments=2)
     cb.box_uv_project(cube_obj, scale=1.0)
     set_origin_zero(cube_obj)
+    cube_obj.name = "WaterCube"
+    cube_obj.data.name = "WaterCube_Mesh"
 
     sz = 64
     px = [1.0] * (sz * sz * 4)
@@ -411,12 +414,15 @@ def build_water_cube():
             px[idx + 2] = min(1.0, b)
             px[idx + 3] = 1.0
 
-    img = bpy.data.images.new("WaterCube_BaseColor", width=sz, height=sz, alpha=False)
-    img.pixels[:] = px
-    img.pack()
-    mat = cb.make_image_material("WaterCube_Mat", img, metallic=0.10, roughness=0.14)
+    src_img = bpy.data.images.new("WaterCube_Src", width=sz, height=sz, alpha=False)
+    src_img.pixels[:] = px
+    src_mat = cb.make_image_material("WaterCube_SrcMat", src_img, metallic=0.10, roughness=0.14)
     cube_obj.data.materials.clear()
-    cube_obj.data.materials.append(mat)
+    cube_obj.data.materials.append(src_mat)
+    cb.bake_object_to_pbr(cube_obj, "WaterCube_Baked", tex_size=64, metallic=0.10, roughness=0.14, ao_strength=0.42)
+    bpy.data.images.remove(src_img)
+    cube_obj.name = "WaterCube"
+    cube_obj.data.name = "WaterCube_Mesh"
     return cube_obj
 
 
@@ -551,6 +557,15 @@ def build():
 
     out_path = os.path.join(cb.REPO_ROOT, "assets", "models", "exam", "114-q21.glb")
     cb.export_glb(out_path, image_quality=74)
+
+    with open(out_path, "rb") as f:
+        raw = f.read()
+    _, _, _, chunk_len, _ = struct.unpack_from("<IIIII", raw, 0)
+    gltf = json.loads(raw[20 : 20 + chunk_len].decode("utf-8"))
+    node_names = {n.get("name", "") for n in gltf.get("nodes", []) if n.get("name")}
+    expected = {"YushanTerrain", "ReservoirDam", "WaterCube", "DensityValve", "EnergyGauge"}
+    assert "WaterCube" in node_names and expected.issubset(node_names), f"缺少節點：{expected - node_names}"
+    print(f"✓ GLB 內部節點驗證通過：{sorted(node_names)}")
 
 
 if __name__ == "__main__":

@@ -168,7 +168,7 @@
         'E = 4.3×10^{17} J (1.2×10^{11} kWh)'],
       [y2,cx+78*scx,gCol,
         narrow
-          ?(s.wrongUnit?T('2. 陷阱：漏乘 1000 倍！','2. Trap: off by 1000×!'):T('2. 密度：8×10^{10} kg/座','2. Mass: 8×10^{10} kg'))
+          ?(s.wrongUnit?T('2. 陷阱：漏乘 1000 倍！','2. Trap: off by 1000×!'):T('2. 質量：8×10^{10} kg/座','2. Mass: 8×10^{10} kg'))
           :(s.wrongUnit?T('2. 陷阱：誤把 m^{3} 當 kg（少 1000 倍）','2. Trap: m^{3} as kg (off by 1000×)'):T('2. 密度換算：1 m^{3} 水 = 1000 kg','2. Density gate: 1 m^{3} = 1000 kg')),
         s.wrongUnit?T('誤算 m = 8×10^{7} kg（漏乘密度）','Took m = 8×10^{7} kg (missed ×1000)'):'m = ρV = 1000×8×10^{7} = 8×10^{10} kg'],
       [y3,cx+78*scx,C.gold,
@@ -350,12 +350,14 @@
     liftHead.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),tang);
     landscapeGrp.add(liftTube,liftHead);
 
-    // 山頂 18 顆水立方池（依 logN 決定顯示顆數與超載警示色）
+    // 山頂 18 顆水立方池（依 logN 決定顯示顆數與超載警示色，保留明確節點名稱 WaterCube）
     const summitStack=new THREE.Group();
+    summitStack.name='WaterCubeGroup';
     summitStack.position.set(0.38,2.24,-0.08);
     const summitCubes=[];
     for(let i=0;i<18;i++){
       const m=new THREE.Mesh(cubeGeoShared,cubeMatShared);
+      m.name=i===0?'WaterCube':'WaterCube_'+i;
       const col=i%3, row=Math.floor(i/3)%3, lv=Math.floor(i/9);
       m.scale.setScalar(0.16);
       m.position.set((col-1)*0.185,lv*0.185+0.09,(row-1)*0.185);
@@ -403,8 +405,10 @@
     // 第 3 層：單座水庫立方體 + 鉛直抬升 4000 m 立體箭頭柱（ΔU_1 = mgh）
     const layer3Grp=new THREE.Group();
     const l3CubeLow=new THREE.Mesh(cubeGeoShared,cubeMatShared);
+    l3CubeLow.name='WaterCube_Low';
     l3CubeLow.scale.setScalar(0.26);l3CubeLow.position.set(-0.46,-0.22,0);
     const l3CubeHigh=new THREE.Mesh(cubeGeoShared,cubeMatShared);
+    l3CubeHigh.name='WaterCube_Lifted';
     l3CubeHigh.scale.setScalar(0.32);l3CubeHigh.position.set(0.36,0.18,0);
     const l3ShaftMat=track(new THREE.MeshStandardMaterial({color:0xfbbf24,emissive:0xd97706,emissiveIntensity:0.3,roughness:0.3}));
     const l3Shaft=new THREE.Mesh(track(new THREE.CylinderGeometry(0.032,0.032,0.52,10)),l3ShaftMat);
@@ -433,8 +437,40 @@
     layer4Grp.add(railStay,railUp,sqrtPost,ptrBall);
     expMidGrp.add(layer4Grp);
 
+    const WIDE_CAM=[0.16,2.25,9.8], NARROW_CAM=[0,0.35,8.45];
+    let lastWide=null, userMovedCam=false, syncingCam=false;
+    const isWideNow=u=>{
+      if(u&&typeof u.wide==='boolean')return u.wide;
+      const cw=ctx.container&&(ctx.container.clientWidth||(ctx.container.getBoundingClientRect&&ctx.container.getBoundingClientRect().width));
+      return !(cw>0&&cw<540);
+    };
+    const applyPresetCam=wide=>{
+      if(!ctx.camera||!ctx.orbit)return;
+      syncingCam=true;
+      const p=wide?WIDE_CAM:NARROW_CAM;
+      ctx.orbit.target.set(0,wide?0:-0.12,0);
+      ctx.camera.position.set(p[0],p[1],p[2]);
+      ctx.orbit.update();
+      syncingCam=false;
+    };
+    if(ctx.orbit&&typeof ctx.orbit.addEventListener==='function'){
+      ctx.orbit.addEventListener('start',()=>{if(!syncingCam)userMovedCam=true;});
+    }
+    const rstBtn=ctx.container&&ctx.container.querySelector&&ctx.container.querySelector('.exam-3d-reset');
+    if(rstBtn){
+      rstBtn.addEventListener('click',()=>{
+        userMovedCam=false;
+        setTimeout(()=>{applyPresetCam(isWideNow());if(ctx.requestRender)ctx.requestRender();},0);
+      });
+    }
+
     function updateScene(u){
       const ez=clamp(u&&typeof u.ez==='number'?u.ez:(s.explodeK||0),0,1);
+      const wide=isWideNow(u);
+      if(lastWide!==wide){
+        lastWide=wide;
+        if(!userMovedCam)applyPresetCam(wide);
+      }
       const N=10**s.logN, per=s.wrongUnit?ONE.perReservoir/1000:ONE.perReservoir, need=N*per, ratio=need/ENERGY;
       const nMax=ENERGY/per, mant=nMax/10**Math.floor(Math.log10(nMax));
 
@@ -459,25 +495,29 @@
         overCone.visible=false;
       }
 
-      // 組裝態 <-> 五層爆炸拆解平滑位置過渡（靜置時 0 fps 零耗電！）
-      const y1=2.45*ez, y2=1.22*ez, y3=-0.02*ez, y4=-1.22*ez, y5=-2.78*ez;
+      // 組裝態 <-> 五層爆炸拆解平滑位置過渡（窄版自動居中放大且五層留有乾淨間隙，靜置時 0 fps 零耗電！）
+      const xCol=wide?-0.36:0.08;
+      const y1=(wide?2.45:2.02)*ez, y2=(wide?1.22:1.04)*ez, y3=(wide?-0.02:0.12)*ez, y4=(wide?-1.22:-0.76)*ez, y5=(wide?-2.78:-2.42)*ez;
 
-      // 地景：組裝態 (-0.72, -1.08, 0, scale 1.05) -> 拆解態第 5 層底座 (-0.36, y5, 0, scale 0.56)
-      landscapeGrp.position.set(-0.72+(-0.36+0.72)*ez,-1.08+(y5+1.08)*ez,0);
-      landscapeGrp.scale.setScalar(1.05+(0.56-1.05)*ez);
+      const landX0=wide?-0.72:-0.66, landY0=wide?-1.08:-1.02, landS0=wide?1.05:1.08, landS1=wide?0.56:0.68;
+      landscapeGrp.position.set(landX0+(xCol-landX0)*ez,landY0+(y5-landY0)*ez,0);
+      landscapeGrp.scale.setScalar(landS0+(landS1-landS0)*ez);
 
-      // 能量比較台：組裝態 (1.28, -0.98, 0.12, scale 0.96) -> 拆解態第 1 層頂部 (-0.36, y1-0.36, 0, scale 0.66)
-      gaugeWrap.position.set(1.28+(-0.36-1.28)*ez,-0.98+((y1-0.36)+0.98)*ez,0.12*(1-ez));
-      gaugeWrap.scale.setScalar(0.96+(0.66-0.96)*ez);
+      const gaugeX0=wide?1.28:1.08, gaugeY0=wide?-0.98:-0.92, gaugeS0=wide?0.96:1.02, gaugeS1=wide?0.66:0.72;
+      const gaugeTopOff=wide?0.36:0.38;
+      gaugeWrap.position.set(gaugeX0+(xCol-gaugeX0)*ez,gaugeY0+((y1-gaugeTopOff)-gaugeY0)*ez,0.12*(1-ez));
+      gaugeWrap.scale.setScalar(gaugeS0+(gaugeS1-gaugeS0)*ez);
 
       // 中間三層（第 2、3、4 層）淡入與狀態同步
       const midAlpha=clamp((ez-0.08)/0.82,0,1);
       expMidGrp.visible=midAlpha>0.015;
       if(expMidGrp.visible){
         setGroupOpacity(expMidGrp,midAlpha);
-        layer2Grp.position.set(-0.36,y2,0);
-        layer3Grp.position.set(-0.36,y3,0);
-        layer4Grp.position.set(-0.36,y4,0);
+        spineMesh.position.x=xCol;
+        spineMesh.scale.set(1,wide?1.0:0.84,1);
+        layer2Grp.position.set(xCol,y2,0);layer2Grp.scale.setScalar(wide?1.0:1.12);
+        layer3Grp.position.set(xCol,y3,0);layer3Grp.scale.setScalar(wide?1.0:0.96);
+        layer4Grp.position.set(xCol,y4,0);layer4Grp.scale.setScalar(wide?1.0:1.12);
 
         // 第 2 層密度閥狀態（正常青綠 vs 誤把 m^3 當 kg 偏轉紅燈斜槓）
         valveSlash.visible=!!s.wrongUnit;
@@ -503,41 +543,45 @@
 
     function getCallouts(u){
       const ez=clamp(u&&typeof u.ez==='number'?u.ez:(s.explodeK||0),0,1);
+      const wide=isWideNow(u);
       const N=10**s.logN, per=s.wrongUnit?ONE.perReservoir/1000:ONE.perReservoir, need=N*per, ratio=need/ENERGY;
       const nDisp=N<1e4?Math.round(N).toLocaleString('en-US'):sciText(N);
       const [needM,needE]=K.sciParts(need,2);
       const stCol=ratio>1.12?'#ff8a80':ratio<.88?'#7ef3df':'#6fe0a8';
       const stTxt=ratio>1.12?trFn('電不夠','not enough'):ratio<.88?trFn('還有剩','energy left'):trFn('剛好用完','uses it all');
 
-      // 組裝態（ez <= 0.04）：2 張精簡即時 KaTeX 浮標卡
+      // 組裝態（ez <= 0.04）：2 張精簡即時 KaTeX 浮標卡（小 1：選 B 時動態顯示誤算 1.34×10^5 座）
       if(ez<=0.04){
         return [
           {
-            id:'q21-asm-1',pos:[-0.28,1.25,-0.08],color:'#7ef3df',highlight:true,
+            id:'q21-asm-1',pos:[wide?-0.28:-0.24,wide?1.25:1.30,-0.08],color:'#7ef3df',highlight:true,
             title:trFn('抬上玉山 4000 m：N ≈ ','Lifted up Yushan: N ≈ ')+nDisp,
             formula:'U_{\\text{need}}='+needM+'\\times10^{'+needE+'}\\text{ J}',
             sub:s.wrongUnit?trFn('誤把 m^{3} 當 kg','m^{3} taken as kg'):''
           },
           {
-            id:'q21-asm-2',pos:[1.62,-0.32,0.15],color:stCol,
+            id:'q21-asm-2',pos:[wide?1.62:1.36,wide?-0.32:-0.26,0.15],color:stCol,
             title:trFn('電能比較：','Energy check: ')+stTxt,
             formula:'E_{\\text{tot}}=4.3\\times10^{17}\\text{ J}',
-            sub:trFn('約可抬 134 座','lifts ≈ 134')
+            sub:s.wrongUnit
+              ?trFn('誤算 ≈ 1.34×10^{5} 座','trap ≈ 1.34×10^{5}')
+              :trFn('約可抬 134 座','lifts ≈ 134')
           }
         ];
       }
 
-      const y1=2.45*ez, y2=1.22*ez, y3=-0.02*ez, y4=-1.22*ez, y5=-2.78*ez;
+      const xCol=wide?-0.36:0.08;
+      const y1=(wide?2.45:2.02)*ez, y2=(wide?1.22:1.04)*ez, y3=(wide?-0.02:0.12)*ez, y4=(wide?-1.22:-0.76)*ez, y5=(wide?-2.78:-2.42)*ez;
 
-      // 拆解態：5 張單行零裁切 HTML+KaTeX 銳利浮標（中英文單位與 1000 倍數 100% 對稱一致！）
+      // 拆解態：5 張單行零裁切 HTML+KaTeX 銳利浮標（小 3：去除多餘「選」字，清楚寫出同能量融冰與抬水對照且單行零折行！）
       return [
         {
-          id:'q21-c1',onlyExploded:true,pos:[0.12,y1,0.05],color:C.gold,
+          id:'q21-c1',onlyExploded:true,pos:[xCol+(wide?0.48:0.64),y1,0.08],color:C.gold,
           title:trFn('比特幣 1 年可用總電能','1-yr Bitcoin energy budget'),
           formula:'E_{\\text{tot}}=4.3\\times10^{17}\\text{ J}\\;(1.2\\times10^{11}\\text{ kWh})'
         },
         {
-          id:'q21-c2',onlyExploded:true,pos:[0.16,y2,0.05],color:s.wrongUnit?'#ff8a80':'#7ef3df',highlight:true,
+          id:'q21-c2',onlyExploded:true,pos:[xCol+(wide?0.52:0.72),y2,0.08],color:s.wrongUnit?'#ff8a80':'#7ef3df',highlight:true,
           title:s.wrongUnit
             ?trFn('陷阱：誤把 m^{3} 當 kg（少 1000 倍）','Trap: m^{3} as kg (off by 1000×)')
             :trFn('密度換算：1 m^{3} 水 = 1000 kg','Density gate: 1 m^{3} = 1000 kg'),
@@ -547,7 +591,7 @@
           sub:s.wrongUnit?trFn('漏乘密度 1000','missed ×1000'):''
         },
         {
-          id:'q21-c3',onlyExploded:true,pos:[0.18,y3,0.05],color:C.gold,
+          id:'q21-c3',onlyExploded:true,pos:[xCol+(wide?0.54:0.74),y3,0.08],color:C.gold,
           title:s.wrongUnit
             ?trFn('單座位能誤算（少算 1000 倍）','1-reservoir ΔU_{1} (off by 1000×)')
             :trFn('單座抬高 4000 m：ΔU_{1}=mgh','Lifted 4000 m: ΔU_{1}=mgh'),
@@ -557,7 +601,7 @@
           sub:s.wrongUnit?trFn('少 1000 倍','1000× too small'):'g=10, h=4 km'
         },
         {
-          id:'q21-c4',onlyExploded:true,pos:[0.42,y4,0.05],color:s.wrongUnit?'#ff8a80':'#6fe0a8',highlight:true,
+          id:'q21-c4',onlyExploded:true,pos:[xCol+(wide?0.78:0.96),y4,0.08],color:s.wrongUnit?'#ff8a80':'#6fe0a8',highlight:true,
           title:s.wrongUnit
             ?trFn('誤算暴增 1000 倍 → 10^{5}（錯選 B）','1000× too high → 10^{5} (trap B)')
             :trFn('可抬 N≈134 座 → 10^{2}（正解 A）','Count N≈134 → 10^{2} (choice A)'),
@@ -566,10 +610,10 @@
             :'1.34<\\sqrt{10}\\approx3.16\\Rightarrow10^{2}'
         },
         {
-          id:'q21-c5',onlyExploded:true,pos:[0.38,y5+0.68,0.05],color:stCol,
-          title:trFn('選 N≈'+nDisp+'：'+stTxt+'（玉山 4 km）','N≈'+nDisp+': '+stTxt+' (4 km)'),
-          formula:'gh=4\\!\\times\\!10^{4}\\text{J/kg}=L_{\\text{ice}}/8',
-          sub:trFn('融冰 8 倍重','8× Q20 mass')
+          id:'q21-c5',onlyExploded:true,pos:[xCol+(wide?0.74:0.76),y5+(wide?0.68:0.78)*ez,0.08],color:stCol,
+          title:trFn('N≈'+nDisp+'：'+stTxt+'（gh=L_{ice}/8）','N≈'+nDisp+': '+stTxt+' (gh=L_{ice}/8)'),
+          formula:'',
+          sub:trFn('同樣能量：融 1 kg 冰＝抬 8 kg 水','Same energy: 1 kg ice = 8 kg water')
         }
       ];
     }
@@ -660,6 +704,12 @@
       };
 
       if(!fallback2DMode&&window.ExamExplodeKit&&typeof ExamExplodeKit.mount3DStage==='function'){
+        if(typeof document!=='undefined'&&document.head&&!document.getElementById('q21-narrow-stage-css')){
+          const st=document.createElement('style');
+          st.id='q21-narrow-stage-css';
+          st.textContent='#q21-3d[data-narrow="1"] .exam-3d-stage{height:316px}';
+          document.head.appendChild(st);
+        }
         stage3d=ExamExplodeKit.mount3DStage({
           root:root,
           canvas2D:canvas,
@@ -668,7 +718,7 @@
           T:tr2,
           id:'q21-3d',
           glbUrl:'assets/models/exam/114-q21.glb',
-          camera:{pos:[0.2,2.6,10.6],target:[0,0,0],fov:36,minDistance:3.4,maxDistance:22},
+          camera:{pos:[0.16,2.25,9.8],narrowPos:[0,1.38,6.25],target:[0,0,0],fov:36,minDistance:3.0,maxDistance:22},
           explodeBtn:exploder||expBtn,
           onFallbackRender:onFallback2D,
           buildScene:ctx=>buildQ21Scene3D(ctx,s,tr2)

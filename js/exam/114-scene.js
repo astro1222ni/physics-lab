@@ -981,6 +981,655 @@ window.ExamScene=(()=>{
     });
     dot(g,left+s.t*(right-left)/3,Y(ratio),4,gold);label(g,'t',447,bottom+3,white,15);
   }
+  // ── 114-Q23 動手驗證區專屬升級：?webgl=0 2D 分層拆解退路 ＋ Blender GLB 真 3D 旋轉拆解舞台（絕不影響詳解錄影與題面圖） ──
+  function dopplerHandsExploded2D(g,s,ez){
+    stars(g);
+    const f=C.flight(s.t,s.real), maxB=s.real?0.0001:0.32, ramp=maxB>0?f.beta/maxB:0;
+    const lerp=(a,b)=>a+(b-a)*ez;
+    const y1=lerp(56,27), y2=lerp(92,75), y3=125, y4=lerp(158,174), y5=lerp(198,222);
+    const hasKit=typeof window!=='undefined'&&window.ExamExplodeKit;
+    if(hasKit&&typeof window.ExamExplodeKit.drawAxisGuide==='function'){
+      window.ExamExplodeKit.drawAxisGuide(g,96,y1+12,y5-12,ez,teal);
+    }
+
+    // 第 1 層：都卜勒方向判準（地球接收站 ↔ 拉寬波前 ↔ 遠離探測船）
+    g.save();
+    earth(g,26,y1,12);
+    const pX=132+f.distance*34;
+    const stepW=16/Math.max(0.7,s.real?0.82:f.ratio);
+    for(let xw=46;xw<pX-14;xw+=stepW){
+      g.beginPath();g.moveTo(xw+3,y1-10);g.quadraticCurveTo(xw-4,y1,xw+3,y1+10);
+      g.strokeStyle='#7ef3df';g.lineWidth=1.4;g.stroke();
+    }
+    g.save();g.translate(pX,y1);g.scale(0.72,0.72);g.translate(-pX,-y1);spacecraft(g,pX,y1);g.restore();
+    arrow(g,pX+11,y1,pX+28,y1,gold,2,5.5);
+    g.restore();
+
+    // 第 2、3、4 層：加速、等速、減速三段局部曲線與速度方向示意
+    const drawStageMini=(yc,idx,col,v1,v2,crossF0)=>{
+      g.save();g.globalAlpha=ez;
+      box(g,12,yc-15,176,30,6,'#071a27ee',col,idx===1?1.45:1.1);
+      arrow(g,22,yc-3,22+v1,yc-3,gold,1.9,5);
+      arrow(g,22,yc+7,22+v2,yc+7,gold,1.9,5);
+      fitSci(g,'+v',72,yc+5,24,gold,9.5,'left',700);
+      const gx0=96, gx1=180, gyTop=yc-9, gyBot=yc+9;
+      line(g,gx0,gyTop,gx1,gyTop,gold,1.1,[3,2]);
+      fitSci(g,'f_{0}',gx0-13,gyTop+3,14,gold,8.5,'left',600);
+      g.beginPath();
+      if(idx===0){g.moveTo(gx0,gyTop);g.lineTo(gx1,gyBot);}
+      else if(idx===1){g.moveTo(gx0,gyBot);g.lineTo(gx1,gyBot);}
+      else{g.moveTo(gx0,gyBot);g.lineTo(gx1,gyTop+1.5);}
+      g.strokeStyle=col;g.lineWidth=2.2;g.stroke();
+      if(crossF0){mark(g,(gx0+gx1)/2,gyTop,false,5.5);}
+      g.restore();
+    };
+    drawStageMini(y2,0,teal,14,38,false);
+    drawStageMini(y3,1,'#6fe0a8',34,34,true);
+    drawStageMini(y4,2,'#7fb6ff',36,16,false);
+
+    // 第 5 層：紅移光譜尺與 f-t 總覽縮圖
+    g.save();g.globalAlpha=ez;
+    box(g,12,y5-15,176,30,6,'#081826ee',gold,1.15);
+    const sp=g.createLinearGradient(20,0,106,0);
+    ['#6366f1','#38bdf8','#34d399','#facc15','#fb923c','#ef4444'].forEach((c,i)=>sp.addColorStop(i/5,c));
+    g.fillStyle=sp;g.fillRect(20,y5-5,86,10);
+    const xF0=48, xObs=48+12+26*(s.real?ramp:Math.max(0.25,ramp));
+    line(g,xF0,y5-9,xF0,y5+9,white,1.8);
+    line(g,xObs,y5-9,xObs,y5+9,'#ff8a80',2.2);
+    arrow(g,xF0+2,y5,xObs-2,y5,gold,1.5,4.5);
+    // 右側微縮三段凹槽全曲線
+    line(g,116,y5-8,180,y5-8,gold,1,[2,2]);
+    g.beginPath();g.moveTo(116,y5-8);g.lineTo(137,y5+8);g.lineTo(159,y5+8);g.lineTo(180,y5-8);
+    g.strokeStyle=teal;g.lineWidth=1.9;g.stroke();
+    dot(g,116+(s.t/3)*64,y5-8+(1-(s.real?(1-ramp*0.85):(f.ratio-0.717)/0.283))*16,3.2,gold);
+    g.restore();
+
+    const rows=[
+      {
+        y:y1,x0:pX+28,color:gold,highlight:true,
+        text:T('1. 都卜勒判準：看靠近或遠離','1. Doppler rule: approach vs recede'),
+        shortText:T('1. 遠離地球 ⇒ 波距拉長 f<f_{0}','1. Receding ⇒ f < f_{0}'),
+        sub:T('v_{away} > 0 ⇒ 波峰間隔變寬 ⇒ f < f_{0}','v_{away} > 0 ⇒ wider crests ⇒ f < f_{0}')
+      },
+      {
+        y:y2,x0:188,color:teal,
+        text:T('2. 加速過程：遠離變快（A✓、B✕）','2. Accelerating: faster away (A✓, B✕)'),
+        shortText:T('2. 加速遠離：f < f_{0}（A✓）','2. Accel. away: f < f_{0} (A✓)'),
+        sub:T('速率漸增 v↑ ⇒ f/f_{0} 持續下降 < 1','Speed rises v↑ ⇒ f/f_{0} drops < 1')
+      },
+      {
+        y:y3,x0:188,color:'#6fe0a8',highlight:true,
+        text:T('3. 等速過程：仍在遠離（D✓、C✕）','3. Cruising: still receding (D✓, C✕)'),
+        shortText:T('3. 等速仍遠離：f < f_{0}（D✓）','3. Cruise away: f < f_{0} (D✓)'),
+        sub:T('v 定值 > 0 ⇒ f 維持低於 f_{0}（非 f=f_{0}）','Constant v > 0 ⇒ f stays < f_{0} (not f_{0})')
+      },
+      {
+        y:y4,x0:188,color:'#7fb6ff',
+        text:T('4. 減速過程：仍背離地球（E✕）','4. Slowing: still receding (E✕)'),
+        shortText:T('4. 減速仍遠離：f < f_{0}（E✕）','4. Slowing away: f < f_{0} (E✕)'),
+        sub:T('減速但未回頭 v↓ > 0 ⇒ f 回升仍 < f_{0}','Slowing away v↓ > 0 ⇒ f rises, stays < f_{0}')
+      },
+      {
+        y:y5,x0:188,color:gold,highlight:true,
+        text:T('5. 電磁波紅移與 f-t 圖（正解 AD）','5. EM redshift & f-t curve (key AD)'),
+        shortText:T('5. 三段皆紅移 f<f_{0}（選 AD）','5. Redshift in all 3 (key AD)'),
+        sub:T('三段全程遠離地球：波長拉長、頻率變低','Receding in all 3 stages: λ > λ_{0}, f < f_{0}')
+      }
+    ];
+    if(hasKit&&typeof window.ExamExplodeKit.drawCalloutRows==='function'){
+      window.ExamExplodeKit.drawCalloutRows(g,rows,ez,{bx:200,bw:254});
+    }
+  }
+
+  function buildQ23Scene3D(ctx,s){
+    const THREE=ctx.THREE, scene=ctx.scene;
+    const disposables=[], track=o=>{if(o)disposables.push(o);return o;};
+    const clonePart=name=>{
+      if(ctx.isFallback)return null;
+      let src=(ctx.parts&&ctx.parts[name])||null;
+      if(!src&&ctx.glb){const rootObj=ctx.glb.scene||ctx.glb;if(rootObj&&typeof rootObj.getObjectByName==='function')src=rootObj.getObjectByName(name);}
+      if(!src)return null;
+      const c=src.clone(true);
+      c.name=name;
+      c.traverse(n=>{
+        if(n.isMesh&&n.material){
+          n.material=Array.isArray(n.material)?n.material.map(m=>track(m.clone())):track(n.material.clone());
+          if(ctx.studioEnv&&!scene.environment)n.material.envMapIntensity=1.15;
+        }
+      });
+      c.position.set(0,0,0);c.rotation.set(0,0,0);c.scale.set(1,1,1);
+      return c;
+    };
+    const setGroupOpacity=(obj,alpha)=>{
+      if(!obj)return;
+      obj.visible=alpha>0.015;
+      if(!obj.visible)return;
+      obj.traverse(n=>{
+        if(n.isMesh&&n.material){
+          const mats=Array.isArray(n.material)?n.material:[n.material];
+          mats.forEach(m=>{
+            if(m.userData&&m.userData.baseOpacity!==undefined){
+              m.transparent=true;m.opacity=m.userData.baseOpacity*alpha;
+            }else if(alpha<0.995){
+              m.transparent=true;m.opacity=alpha;
+            }else{
+              m.opacity=1;m.transparent=!!(m.userData&&m.userData.keepTransparent);
+            }
+          });
+        }
+      });
+    };
+
+    if(ctx.studioEnv&&!scene.environment)scene.environment=ctx.studioEnv;
+    const hemi=new THREE.HemisphereLight(0xdbeafe,0x091526,0.85);
+    const sun=new THREE.DirectionalLight(0xfffbeb,1.85);sun.position.set(6.5,7.2,6.0);
+    const rim=new THREE.DirectionalLight(0x38bdf8,0.85);rim.position.set(-6.0,-2.0,-5.0);
+    scene.add(hemi,sun,rim);
+
+    // 深空星場背景
+    const starGeo=track(new THREE.BufferGeometry());
+    const starPos=new Float32Array(210*3);
+    for(let i=0;i<210;i++){
+      const th=i*2.39996, ph=Math.acos(1-2*((i+0.5)/210)), sr=15+((i*5)%8);
+      starPos[i*3]=sr*Math.sin(ph)*Math.cos(th);
+      starPos[i*3+1]=sr*Math.cos(ph);
+      starPos[i*3+2]=sr*Math.sin(ph)*Math.sin(th);
+    }
+    starGeo.setAttribute('position',new THREE.BufferAttribute(starPos,3));
+    scene.add(new THREE.Points(starGeo,track(new THREE.PointsMaterial({color:0xcbeafe,size:0.085,transparent:true,opacity:0.62}))));
+
+    // ── 1. 載入或建立五大命名立體構件（含 ?glb=0 程序幾何退路） ──
+    const makeEarthFallback=()=>{
+      const grp=new THREE.Group();grp.name='EarthStation';
+      const globe=new THREE.Mesh(track(new THREE.SphereGeometry(0.52,26,18)),track(new THREE.MeshStandardMaterial({color:0x1d70a2,roughness:0.42,metalness:0.08})));
+      const dish=new THREE.Mesh(track(new THREE.ConeGeometry(0.20,0.12,18,1,true)),track(new THREE.MeshStandardMaterial({color:0xf8fafc,roughness:0.28,side:THREE.DoubleSide})));
+      dish.rotation.z=Math.PI/2;dish.position.set(0.60,0.14,0);
+      const feed=new THREE.Mesh(track(new THREE.SphereGeometry(0.038,12,8)),track(new THREE.MeshStandardMaterial({color:0x2dd4bf,emissive:0x14b8a6,emissiveIntensity:0.35})));
+      feed.position.set(0.73,0.14,0);
+      grp.add(globe,dish,feed);
+      return grp;
+    };
+    let earthStation=clonePart('EarthStation')||makeEarthFallback();
+    const atmoMat=track(new THREE.MeshBasicMaterial({color:0x67e8f9,transparent:true,opacity:0.15,side:THREE.BackSide}));
+    atmoMat.userData={baseOpacity:0.15,keepTransparent:true};
+    earthStation.add(new THREE.Mesh(track(new THREE.SphereGeometry(0.565,24,16)),atmoMat));
+
+    const makeProbeFallback=()=>{
+      const grp=new THREE.Group();grp.name='RecedingProbe';
+      const bus=new THREE.Mesh(track(new THREE.CylinderGeometry(0.18,0.18,0.42,6)),track(new THREE.MeshStandardMaterial({color:0xf59e0b,metalness:0.8,roughness:0.26})));
+      bus.rotation.z=Math.PI/2;
+      const nose=new THREE.Mesh(track(new THREE.ConeGeometry(0.175,0.22,16)),track(new THREE.MeshStandardMaterial({color:0x475569,metalness:0.55,roughness:0.36})));
+      nose.rotation.z=-Math.PI/2;nose.position.x=0.32;
+      const dish=new THREE.Mesh(track(new THREE.ConeGeometry(0.25,0.11,20,1,true)),track(new THREE.MeshStandardMaterial({color:0xf8fafc,roughness:0.28,side:THREE.DoubleSide})));
+      dish.rotation.z=-Math.PI/2;dish.position.x=-0.26;
+      const wingM=track(new THREE.MeshStandardMaterial({color:0x1d4ed8,metalness:0.45,roughness:0.22}));
+      const w1=new THREE.Mesh(track(new THREE.BoxGeometry(0.24,0.022,0.56)),wingM);w1.position.set(0.02,0,-0.52);
+      const w2=new THREE.Mesh(track(new THREE.BoxGeometry(0.24,0.022,0.56)),wingM);w2.position.set(0.02,0,0.52);
+      grp.add(bus,nose,dish,w1,w2);
+      return grp;
+    };
+    let mainProbe=clonePart('RecedingProbe')||makeProbeFallback();
+
+    // 探測船推進與制動光錐（加速段船尾藍青電漿噴流；等速段熄滅；減速段船首暖橙制動噴流）
+    const ionConeMat=track(new THREE.MeshBasicMaterial({color:0x5eead4,transparent:true,opacity:0.72}));
+    ionConeMat.userData={baseOpacity:0.72,keepTransparent:true};
+    const ionPlume=new THREE.Group();
+    for(const py of [-0.14,0.14]){
+      const ic=new THREE.Mesh(track(new THREE.ConeGeometry(0.055,0.34,12)),ionConeMat);
+      ic.rotation.z=Math.PI/2;ic.position.set(-0.40,py,0);
+      ionPlume.add(ic);
+    }
+    const retroMat=track(new THREE.MeshBasicMaterial({color:0xfb923c,transparent:true,opacity:0.72}));
+    retroMat.userData={baseOpacity:0.72,keepTransparent:true};
+    const retroPlume=new THREE.Group();
+    for(const py of [-0.12,0.12]){
+      const rc=new THREE.Mesh(track(new THREE.ConeGeometry(0.045,0.26,12)),retroMat);
+      rc.rotation.z=-Math.PI/2;rc.position.set(0.46,py,0);
+      retroPlume.add(rc);
+    }
+    mainProbe.add(ionPlume,retroPlume);
+
+    // 波前環共用幾何（優先取自 GLB WaveCrestRing）
+    let baseCrest=clonePart('WaveCrestRing');
+    let crestGeo=null;
+    if(baseCrest){
+      baseCrest.traverse(n=>{if(n.isMesh&&!crestGeo)crestGeo=n.geometry;});
+    }
+    if(!crestGeo){
+      crestGeo=track(new THREE.TorusGeometry(0.32,0.026,10,28));
+      crestGeo.rotateY(Math.PI/2);
+    }
+
+    let spectrumObj=clonePart('SpectrumBar');
+    if(!spectrumObj){
+      spectrumObj=new THREE.Group();spectrumObj.name='SpectrumBar';
+      const tray=new THREE.Mesh(track(new THREE.BoxGeometry(2.10,0.14,0.40)),track(new THREE.MeshStandardMaterial({color:0x1e293b,metalness:0.65,roughness:0.35})));
+      tray.position.y=-0.02;
+      spectrumObj.add(tray);
+      const cols=[0x6366f1,0x38bdf8,0x34d399,0xfacc15,0xfb923c,0xef4444];
+      cols.forEach((cHex,idx)=>{
+        const segM=new THREE.Mesh(track(new THREE.BoxGeometry(1.92/6,0.07,0.26)),track(new THREE.MeshStandardMaterial({color:cHex,roughness:0.28})));
+        segM.position.set(-0.96+(idx+0.5)*(1.92/6),0.075,0);
+        spectrumObj.add(segM);
+      });
+    }
+
+    let graphObj=clonePart('FreqStageGraph');
+    if(!graphObj){
+      graphObj=new THREE.Group();graphObj.name='FreqStageGraph';
+      const pl=new THREE.Mesh(track(new THREE.BoxGeometry(3.08,0.09,0.44)),track(new THREE.MeshStandardMaterial({color:0x1e293b,metalness:0.62,roughness:0.35})));
+      pl.position.y=-0.045;
+      const bar=new THREE.Mesh(track(new THREE.BoxGeometry(3.04,0.034,0.18)),track(new THREE.MeshStandardMaterial({color:0xfbbf24,metalness:0.8,roughness:0.24})));
+      bar.position.set(0,0.86,-0.06);
+      graphObj.add(pl,bar);
+      for(const px of [-1.50,-0.50,0.50,1.50]){
+        const post=new THREE.Mesh(track(new THREE.CylinderGeometry(0.022,0.022,0.88,10)),track(new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:0.75,roughness:0.28})));
+        post.position.set(px,0.44,-0.14);
+        graphObj.add(post);
+      }
+    }
+
+    // 立體向量箭頭建構器
+    const upAxis=new THREE.Vector3(0,1,0), tmpDir=new THREE.Vector3(), tmpQuat=new THREE.Quaternion();
+    const shaftGeo=track(new THREE.CylinderGeometry(0.034,0.034,1,10));
+    const headGeo=track(new THREE.ConeGeometry(0.092,0.22,12));
+    function makeArrow3D(hex,emHex){
+      const mat=track(new THREE.MeshStandardMaterial({color:hex,emissive:emHex||hex,emissiveIntensity:0.28,roughness:0.32,metalness:0.2}));
+      const grp=new THREE.Group();
+      const shaft=new THREE.Mesh(shaftGeo,mat), head=new THREE.Mesh(headGeo,mat);
+      grp.add(shaft,head);
+      grp.userData.setVec=(ox,oy,oz,dx,dy,dz,len)=>{
+        if(len<=0.02){grp.visible=false;return;}
+        grp.visible=true;grp.position.set(ox,oy,oz);
+        tmpDir.set(dx,dy,dz).normalize();
+        tmpQuat.setFromUnitVectors(upAxis,tmpDir);
+        grp.quaternion.copy(tmpQuat);
+        const hL=Math.min(0.22,len*0.42), sL=Math.max(0.02,len-hL);
+        shaft.scale.set(1,sL,1);shaft.position.set(0,sL*0.5,0);
+        head.scale.set(1,hL/0.22,1);head.position.set(0,sL+hL*0.5,0);
+      };
+      return grp;
+    }
+
+    // 兩點間立體圓柱線段定位輔助
+    function placeSegMesh(mesh,x0,y0,z0,x1,y1,z1){
+      const dx=x1-x0, dy=y1-y0, dz=z1-z0;
+      const len=Math.hypot(dx,dy,dz);
+      if(len<1e-4){mesh.visible=false;return;}
+      mesh.visible=true;
+      mesh.position.set((x0+x1)*0.5,(y0+y1)*0.5,(z0+z1)*0.5);
+      tmpDir.set(dx,dy,dz).divideScalar(len);
+      tmpQuat.setFromUnitVectors(upAxis,tmpDir);
+      mesh.quaternion.copy(tmpQuat);
+      mesh.scale.set(1,len,1);
+    }
+
+    const worldGrp=new THREE.Group();
+    scene.add(worldGrp);
+
+    // ── 組裝態／拆解第 1 層共用飛行波列群組 ──
+    const flightGrp=new THREE.Group();
+    worldGrp.add(flightGrp);
+    flightGrp.add(earthStation,mainProbe);
+
+    const mainVelArrow=makeArrow3D(0xfbbf24,0xd97706);
+    flightGrp.add(mainVelArrow);
+
+    const crestMat=track(new THREE.MeshStandardMaterial({color:0x7ef3df,emissive:0x14b8a6,emissiveIntensity:0.35,roughness:0.22,metalness:0.15,transparent:true,opacity:0.86}));
+    crestMat.userData={baseOpacity:0.86,keepTransparent:true};
+    const crestPool=[];
+    for(let i=0;i<16;i++){
+      const cm=new THREE.Mesh(crestGeo,crestMat);
+      cm.name=i===0?'WaveCrestRing':'WaveCrestRing_'+i;
+      flightGrp.add(cm);
+      crestPool.push(cm);
+    }
+
+    // ── 組裝態下方／拆解第 5 層右側：三階段 f/f0 - t 立體圖表群組 ──
+    const graphWrap=new THREE.Group();
+    worldGrp.add(graphWrap);
+    graphWrap.add(graphObj);
+
+    const segUnitGeo=track(new THREE.CylinderGeometry(0.032,0.032,1,10));
+    const curveActiveMat=track(new THREE.MeshStandardMaterial({color:0x5eead4,emissive:0x14b8a6,emissiveIntensity:0.42,roughness:0.25}));
+    const curveGuideMat=track(new THREE.MeshBasicMaterial({color:0x38bdf8,transparent:true,opacity:0.22}));
+    curveGuideMat.userData={baseOpacity:0.22,keepTransparent:true};
+
+    const SEG_PER_STAGE=14;
+    const stageSegs=[[],[],[]], stageGuides=[[],[],[]];
+    for(let st=0;st<3;st++){
+      for(let k=0;k<SEG_PER_STAGE;k++){
+        const sm=new THREE.Mesh(segUnitGeo,curveActiveMat);
+        const gm=new THREE.Mesh(segUnitGeo,curveGuideMat);
+        graphWrap.add(gm,sm);
+        stageSegs[st].push(sm);
+        stageGuides[st].push(gm);
+      }
+    }
+    const curDot3D=new THREE.Mesh(track(new THREE.SphereGeometry(0.088,18,14)),track(new THREE.MeshStandardMaterial({color:0xfbbf24,emissive:0xf59e0b,emissiveIntensity:0.55,roughness:0.2})));
+    const dropStickMat=track(new THREE.MeshBasicMaterial({color:0xff8a80,transparent:true,opacity:0.78}));
+    dropStickMat.userData={baseOpacity:0.78,keepTransparent:true};
+    const dropStick=new THREE.Mesh(track(new THREE.CylinderGeometry(0.018,0.018,1,8)),dropStickMat);
+    graphWrap.add(dropStick,curDot3D);
+
+    // ── 五層爆炸拆解專屬中間三層（第 2、3、4 層）與第 5 層左側紅移光譜尺 ──
+    const expMidGrp=new THREE.Group();
+    worldGrp.add(expMidGrp);
+
+    const spineMat=track(new THREE.MeshBasicMaterial({color:0x7ef3df,transparent:true,opacity:0.22}));
+    spineMat.userData={baseOpacity:0.22,keepTransparent:true};
+    const spineMesh=new THREE.Mesh(track(new THREE.CylinderGeometry(0.018,0.018,5.4,10)),spineMat);
+    expMidGrp.add(spineMesh);
+
+    function makeStageDemoLayer(stageIdx,curveHex,crossOutF0){
+      const grp=new THREE.Group();
+      // 左側：微型探測船（皆朝 +X 遠離！）＋ 速度箭頭 ＋ 波前環示意
+      const miniProbe=(clonePart('RecedingProbe')||makeProbeFallback());
+      miniProbe.name='RecedingProbe_Stage'+(stageIdx+1);
+      miniProbe.scale.setScalar(0.56);
+      miniProbe.position.set(-0.62,0,0.06);
+      grp.add(miniProbe);
+
+      if(stageIdx===0){
+        const pFlame=new THREE.Mesh(track(new THREE.ConeGeometry(0.05,0.22,10)),ionConeMat);
+        pFlame.rotation.z=Math.PI/2;pFlame.position.set(-0.88,0,0.06);
+        grp.add(pFlame);
+      }else if(stageIdx===2){
+        const rFlame=new THREE.Mesh(track(new THREE.ConeGeometry(0.045,0.18,10)),retroMat);
+        rFlame.rotation.z=-Math.PI/2;rFlame.position.set(-0.34,0,0.06);
+        grp.add(rFlame);
+      }
+
+      const vArrow=makeArrow3D(0xfbbf24,0xd97706);
+      const vLen=stageIdx===0?0.62:(stageIdx===1?0.74:0.42);
+      vArrow.userData.setVec(-0.38,0,0.06,1,0,0,vLen);
+      grp.add(vArrow);
+
+      // 左端局部疏波前環（加速段由左至右漸寬、等速段等寬疏距、減速段疏距）
+      const ringXs=stageIdx===0?[-1.46,-1.28,-1.05]:(stageIdx===1?[-1.48,-1.22,-0.96]:[-1.46,-1.23,-1.02]);
+      const miniRingMat=track(new THREE.MeshStandardMaterial({color:curveHex,emissive:curveHex,emissiveIntensity:0.28,roughness:0.25,transparent:true,opacity:0.82}));
+      miniRingMat.userData={baseOpacity:0.82,keepTransparent:true};
+      ringXs.forEach(rx=>{
+        const rm=new THREE.Mesh(crestGeo,miniRingMat);
+        rm.scale.setScalar(0.56);rm.position.set(rx,0,0.06);
+        grp.add(rm);
+      });
+
+      // 右側：該階段專屬 f/f0 對比微縮展台（頂部金色 f0 基準樑 vs 下方實際曲線）
+      const plate=new THREE.Mesh(track(new THREE.BoxGeometry(1.18,0.05,0.30)),track(new THREE.MeshStandardMaterial({color:0x0f2537,metalness:0.5,roughness:0.4})));
+      plate.position.set(0.82,-0.24,0);
+      const refBar=new THREE.Mesh(track(new THREE.BoxGeometry(1.08,0.026,0.08)),track(new THREE.MeshStandardMaterial({color:0xfbbf24,metalness:0.78,roughness:0.26})));
+      refBar.position.set(0.82,0.22,-0.02);
+      grp.add(plate,refBar);
+
+      const cMat=track(new THREE.MeshStandardMaterial({color:curveHex,emissive:curveHex,emissiveIntensity:0.38,roughness:0.24}));
+      const segM=new THREE.Mesh(segUnitGeo,cMat);
+      if(stageIdx===0)placeSegMesh(segM,0.32,0.22,0.04,1.32,-0.14,0.04);
+      else if(stageIdx===1)placeSegMesh(segM,0.32,-0.14,0.04,1.32,-0.14,0.04);
+      else placeSegMesh(segM,0.32,-0.14,0.04,1.32,0.18,0.04);
+      grp.add(segM);
+
+      // 第 3 層（等速段）在頂部 f=f0 處打上醒目珊瑚紅立體 ✕ 破除常見錯選 C！
+      if(crossOutF0){
+        const xMat=track(new THREE.MeshStandardMaterial({color:0xff8a80,emissive:0xef4444,emissiveIntensity:0.45,roughness:0.28}));
+        const b1=new THREE.Mesh(track(new THREE.BoxGeometry(0.26,0.042,0.042)),xMat);
+        const b2=new THREE.Mesh(track(new THREE.BoxGeometry(0.26,0.042,0.042)),xMat);
+        b1.position.set(0.82,0.22,0.06);b1.rotation.z=0.78;
+        b2.position.set(0.82,0.22,0.06);b2.rotation.z=-0.78;
+        grp.add(b1,b2);
+      }
+      return grp;
+    }
+
+    const layer2Grp=makeStageDemoLayer(0,0x7ef3df,false);
+    const layer3Grp=makeStageDemoLayer(1,0x6fe0a8,true);
+    const layer4Grp=makeStageDemoLayer(2,0x7fb6ff,false);
+    expMidGrp.add(layer2Grp,layer3Grp,layer4Grp);
+
+    // 第 5 層左側：SpectrumBar 紅移光譜尺與 f0 / 觀測紅移指針
+    const specWrap=new THREE.Group();
+    specWrap.add(spectrumObj);
+    const f0Pin=new THREE.Mesh(track(new THREE.CylinderGeometry(0.024,0.024,0.30,10)),track(new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xe2e8f0,emissiveIntensity:0.35})));
+    f0Pin.position.set(-0.22,0.22,0.04);
+    const obsPin=new THREE.Mesh(track(new THREE.CylinderGeometry(0.030,0.030,0.34,12)),track(new THREE.MeshStandardMaterial({color:0xff8a80,emissive:0xef4444,emissiveIntensity:0.5})));
+    obsPin.position.set(0.32,0.24,0.06);
+    const shiftArrow=makeArrow3D(0xfbbf24,0xd97706);
+    specWrap.add(f0Pin,obsPin,shiftArrow);
+    expMidGrp.add(specWrap);
+
+    // 寬版與窄版（390px）自適應預設鏡頭拉近機制
+    const WIDE_CAM=[0.08,1.25,9.0], NARROW_CAM=[0,0.25,8.2];
+    let lastWide=null, userMovedCam=false, syncingCam=false;
+    const isWideNow=u=>{
+      if(u&&typeof u.wide==='boolean')return u.wide;
+      const cw=ctx.container&&(ctx.container.clientWidth||(ctx.container.getBoundingClientRect&&ctx.container.getBoundingClientRect().width));
+      return !(cw>0&&cw<540);
+    };
+    const applyPresetCam=wide=>{
+      if(!ctx.camera||!ctx.orbit)return;
+      syncingCam=true;
+      const p=wide?WIDE_CAM:NARROW_CAM;
+      ctx.orbit.target.set(0,wide?0:-0.08,0);
+      ctx.camera.position.set(p[0],p[1],p[2]);
+      ctx.orbit.update();
+      syncingCam=false;
+    };
+    if(ctx.orbit&&typeof ctx.orbit.addEventListener==='function'){
+      ctx.orbit.addEventListener('start',()=>{if(!syncingCam)userMovedCam=true;});
+    }
+    const rstBtn=ctx.container&&ctx.container.querySelector&&ctx.container.querySelector('.exam-3d-reset');
+    if(rstBtn){
+      rstBtn.addEventListener('click',()=>{
+        userMovedCam=false;
+        setTimeout(()=>{applyPresetCam(isWideNow());if(ctx.requestRender)ctx.requestRender();},0);
+      });
+    }
+
+    const tmpCol=new THREE.Color();
+    function updateScene(u){
+      const ez=clamp(u&&typeof u.ez==='number'?u.ez:(s.explodeK||0),0,1);
+      const wide=isWideNow(u);
+      if(lastWide!==wide){
+        lastWide=wide;
+        if(!userMovedCam)applyPresetCam(wide);
+      }
+
+      const f=C.flight(s.t,s.real), maxB=s.real?0.0001:0.32, ramp=maxB>0?clamp(f.beta/maxB,0,1):0;
+      const xCol=wide?-0.38:0.06;
+
+      // 1. 更新飛行波列群組（組裝態位於上半部，拆解態移至第 1 層頂部 y1，避開左上重設鈕且不切頂邊）
+      const y1=wide?2.16:1.54, y2=wide?1.08:0.74, y3=wide?0.00:-0.06, y4=wide?-1.08:-0.88, y5=wide?-2.20:-1.74;
+      const flX=xCol+(wide?0:0.38*ez);
+      const flY=(wide?0.86:0.76)*(1-ez)+y1*ez;
+      const flS=(wide?1.0:0.90)*(1-ez)+(wide?0.70:0.68)*ez;
+      flightGrp.position.set(flX,flY,0);
+      flightGrp.scale.setScalar(flS);
+
+      const earthX=-1.82;
+      earthStation.position.set(earthX,0,0);
+      earthStation.scale.setScalar(0.86);
+
+      // 拆解態時若 s.t 為 0，第 1 層展示代表性遠離位置以便看清拉寬波列；組裝態嚴格跟隨 f.distance
+      const effDist=ez>0.5&&s.t<=0.001?0.55:f.distance;
+      const effRamp=ez>0.5&&s.t<=0.001?1.0:ramp;
+      const probeX=-0.62+effDist*2.32;
+      mainProbe.position.set(probeX,0,0);
+      mainProbe.scale.setScalar(0.82);
+
+      // 推進／制動尾焰與全程朝 +X 遠離之金色速度箭頭
+      const inAccel=s.t>0.001&&s.t<=1.0;
+      const inDecel=s.t>2.0&&s.t<2.999;
+      ionPlume.visible=inAccel;
+      retroPlume.visible=inDecel;
+      const vArrowLen=effRamp>0.015?(0.24+0.66*effRamp):0;
+      mainVelArrow.userData.setVec(probeX+0.36,0,0,1,0,0,vArrowLen);
+
+      // 電磁波前環排列：間距嚴格隨 1 / ratio 拉寬，色彩隨紅移漸暖
+      const effRatio=ez>0.5&&s.t<=0.001?C.frequencyRatio(maxB):f.ratio;
+      const baseStep=0.25, waveSpacing=baseStep/Math.max(0.55,effRatio);
+      const xStart=earthX+0.52, xEnd=probeX-0.36;
+      const phaseOff=((s.phase||0)%1)*waveSpacing;
+      const redFrac=s.real?effRamp*0.55:clamp((1-effRatio)/0.283,0,1);
+      tmpCol.setRGB(0.37+0.60*redFrac,0.92-0.36*redFrac,0.84-0.56*redFrac);
+      crestMat.color.copy(tmpCol);
+      crestMat.emissive.copy(tmpCol).multiplyScalar(0.55);
+
+      for(let i=0;i<crestPool.length;i++){
+        const wx=xStart+i*waveSpacing-phaseOff;
+        const ok=wx>=xStart-0.04&&wx<=xEnd;
+        crestPool[i].visible=ok;
+        if(ok){
+          const uSpan=clamp((xEnd-wx)/Math.max(0.4,xEnd-xStart),0,1);
+          crestPool[i].position.set(wx,0,0);
+          crestPool[i].scale.setScalar(0.56+0.42*uSpan);
+        }
+      }
+
+      // 2. 更新三階段 f/f0 - t 立體展台（組裝態位於下半部，拆解態縮移至第 5 層右半與光譜尺並排）
+      const grX=xCol*(1-ez)+(xCol+(wide?0.72:0.66))*ez;
+      const grY=(wide?-1.06:-0.98)*(1-ez)+(y5-0.24)*ez;
+      const grS=(wide?0.94:0.88)*(1-ez)+(wide?0.46:0.48)*ez;
+      graphWrap.position.set(grX,grY,0);
+      graphWrap.scale.setScalar(grS);
+
+      const lowR=C.frequencyRatio(maxB);
+      const yFromR=rVal=>0.86-((1-rVal)/Math.max(1e-7,1-lowR))*0.68;
+      const xFromT=tVal=>-1.46+(clamp(tVal,0,3)/3)*2.92;
+
+      for(let st=0;st<3;st++){
+        const ext=clamp(Math.max(s.extent[st]||0,s.scrub?clamp(s.t-st,0,1):0),0,1);
+        for(let k=0;k<SEG_PER_STAGE;k++){
+          const u0=k/SEG_PER_STAGE, u1=(k+1)/SEG_PER_STAGE;
+          const t0=st+u0, t1=st+u1;
+          const x0=xFromT(t0), y0=yFromR(C.flight(t0,s.real).ratio);
+          const x1=xFromT(t1), y1p=yFromR(C.flight(t1,s.real).ratio);
+
+          // 拆解態顯示全段淡青導引軌跡，讓未播放時也能看清三段凹槽走勢
+          if(ez>0.15){
+            placeSegMesh(stageGuides[st][k],x0,y0,0.03,x1,y1p,0.03);
+          }else{
+            stageGuides[st][k].visible=false;
+          }
+
+          if(ext>u0+1e-3){
+            const uc=Math.min(u1,ext), tc=st+uc;
+            placeSegMesh(stageSegs[st][k],x0,y0,0.06,xFromT(tc),yFromR(C.flight(tc,s.real).ratio),0.06);
+          }else{
+            stageSegs[st][k].visible=false;
+          }
+        }
+      }
+
+      const curX=xFromT(s.t), curY=yFromR(f.ratio);
+      curDot3D.position.set(curX,curY,0.08);
+      const dropLen=0.86-curY;
+      if(dropLen>0.025){
+        dropStick.visible=true;
+        dropStick.scale.set(1,dropLen,1);
+        dropStick.position.set(curX,curY+dropLen*0.5,0.07);
+      }else{
+        dropStick.visible=false;
+      }
+
+      // 3. 更新拆解態中間三層與第 5 層左側紅移光譜尺
+      const midAlpha=clamp((ez-0.08)/0.82,0,1);
+      expMidGrp.visible=midAlpha>0.015;
+      if(expMidGrp.visible){
+        setGroupOpacity(expMidGrp,midAlpha);
+        const midS=wide?0.84:0.86;
+        spineMesh.position.set(xCol,0,-0.18);
+        spineMesh.scale.set(1,wide?0.84:0.68,1);
+
+        layer2Grp.position.set(xCol,y2,0);layer2Grp.scale.setScalar(midS);
+        layer3Grp.position.set(xCol,y3,0);layer3Grp.scale.setScalar(midS);
+        layer4Grp.position.set(xCol,y4,0);layer4Grp.scale.setScalar(midS);
+
+        specWrap.position.set(xCol-(wide?0.80:0.72),y5-0.04,0.06);
+        specWrap.scale.setScalar(wide?0.55:0.54);
+        const shiftDist=0.18+0.58*effRamp;
+        obsPin.position.set(-0.22+shiftDist,0.24,0.06);
+        shiftArrow.userData.setVec(-0.18,0.22,0.10,1,0,0,Math.max(0.12,shiftDist-0.08));
+      }
+    }
+
+    function getCallouts(u){
+      const ez=clamp(u&&typeof u.ez==='number'?u.ez:(s.explodeK||0),0,1);
+      const wide=isWideNow(u);
+      const f=C.flight(s.t,s.real);
+      const xCol=wide?-0.38:0.06;
+
+      // 組裝態（ez <= 0.04）：2 張精簡即時單行 KaTeX 浮標卡
+      if(ez<=0.04){
+        const probeX=xCol+(-0.62+f.distance*2.32)*(wide?1.0:0.92);
+        const stName=s.t<=0.001
+          ?T('出發前（地表相對靜止）','At rest on Earth')
+          :(s.t<1
+            ?T('第 1 段：加速遠離地球','Stage 1: Accelerating away')
+            :(s.t<=2
+              ?T('第 2 段：等速遠離地球','Stage 2: Cruising away')
+              :(s.t<2.999
+                ?T('第 3 段：減速但仍遠離','Stage 3: Slowing, still away')
+                :T('抵達火星（相對靜止）','Arrived at Mars (at rest)'))));
+        const moving=s.t>0.001&&s.t<2.999;
+        return [
+          {
+            id:'q23-asm-1',pos:[Math.min(xCol+1.35,probeX),wide?1.02:0.94,0.1],color:gold,highlight:true,
+            title:stName,
+            formula:'v/c='+f.beta.toFixed(s.real?5:3),
+            sub:moving?T('遠離地球 → f<f_{0}','receding → f<f_{0}'):T('靜止 → f=f_{0}','at rest → f=f_{0}')
+          },
+          {
+            id:'q23-asm-2',pos:[xCol+0.62,wide?-0.60:-0.56,0.1],color:moving?teal:faint,
+            title:moving?T('地球測得頻率變低（紅移）','Lower received f (redshift)'):T('地球接收基準頻率 f_{0}','Reference frequency f_{0}'),
+            formula:'f/f_0='+f.ratio.toFixed(s.real?6:4),
+            sub:T('波距 ','Crest ')+(1/f.ratio).toFixed(s.real?5:3)+' T_{0}'
+          }
+        ];
+      }
+
+      const y1=(wide?2.16:1.54)*ez, y2=(wide?1.08:0.74)*ez, y3=(wide?0.00:-0.06)*ez, y4=(wide?-1.08:-0.88)*ez, y5=(wide?-2.20:-1.74)*ez;
+
+      // 拆解態：5 張單行零裁切 HTML+KaTeX 銳利浮標（嚴禁任何 Unicode 上下標字元）
+      return [
+        {
+          id:'q23-c1',onlyExploded:true,pos:[xCol+(wide?0.92:1.10),y1,0.08],color:gold,highlight:true,
+          title:T('都卜勒判準：看靠近或遠離','Doppler rule: approach vs recede'),
+          formula:'v_{\\text{away}}>0 \\Rightarrow \\lambda>\\lambda_0 \\Rightarrow f<f_0'
+        },
+        {
+          id:'q23-c2',onlyExploded:true,pos:[xCol+(wide?1.00:1.12),y2,0.08],color:teal,
+          title:T('加速過程：遠離變快（A✓、B✕）','Accelerating: faster away (A✓, B✕)'),
+          formula:'v\\uparrow\\;\\Rightarrow\\; f/f_0\\downarrow,\\; f<f_0'
+        },
+        {
+          id:'q23-c3',onlyExploded:true,pos:[xCol+(wide?1.00:1.12),y3,0.08],color:'#6fe0a8',highlight:true,
+          title:T('等速過程：仍在遠離（D✓、C✕）','Cruising: still receding (D✓, C✕)'),
+          formula:'v=\\text{const}>0 \\Rightarrow f<f_0\\;(f\\neq f_0)'
+        },
+        {
+          id:'q23-c4',onlyExploded:true,pos:[xCol+(wide?1.00:1.12),y4,0.08],color:'#7fb6ff',
+          title:T('減速過程：仍背離地球（E✕）','Slowing: still receding (E✕)'),
+          formula:'v\\downarrow>0 \\Rightarrow f\\uparrow < f_0'
+        },
+        {
+          id:'q23-c5',onlyExploded:true,pos:[xCol+(wide?1.04:1.14),y5,0.08],color:gold,highlight:true,
+          title:T('電磁波紅移與 f-t 圖（正解 AD）','EM redshift & f-t curve (key AD)'),
+          formula:'\\lambda_{\\text{obs}}>\\lambda_0',
+          sub:T('三段皆遠離：f<f_{0}','receding in all 3: f<f_{0}')
+        }
+      ];
+    }
+
+    updateScene({ez:s.explodeK||0});
+    return {
+      update:updateScene,
+      getCallouts:getCallouts,
+      dispose(){
+        disposables.forEach(d=>{if(d&&typeof d.dispose==='function')try{d.dispose();}catch(e){}});
+        disposables.length=0;
+      }
+    };
+  }
   const PX=v=>59+(v+100)*376/160,PY=i=>28+(.4-i)*181/1.6;
   function channel(g,s){
     for(let v=-100;v<=60;v+=20){
@@ -1134,7 +1783,7 @@ window.ExamScene=(()=>{
     const def=extra[q], s=def?def.state():defaults(), canvas=document.createElement('canvas'), controls=document.createElement('div'), readings=document.createElement('div');
     canvas.className='exam-canvas';canvas.setAttribute('role','img');canvas.setAttribute('aria-label',T(...ExamPaper.question.hands));
     controls.className='sim-controls';readings.className='sim-readings';root.append(canvas,controls,readings);
-    const redraw=surface(canvas,g=>(def?def.paint:painter[q])(g,s));
+    const redraw=surface(canvas,g=>q===23&&(s.explodeK||0)>0.001?dopplerHandsExploded2D(g,s,s.explodeK):(def?def.paint:painter[q])(g,s));
     const output=document.createElement('output');readings.append(output);
     let additions=()=>{}, frame=0, generation=0;
     function render(){
@@ -1147,6 +1796,7 @@ window.ExamScene=(()=>{
       }else if(q===23){
         const f=C.flight(s.t,s.real);
         output.innerHTML='v/c = '+f.beta.toFixed(5)+'　 f/f<sub>0</sub> = '+f.ratio.toFixed(6)+'　 '+T('波峰間隔','Crest interval')+' = '+(1/f.ratio).toFixed(6)+' T<sub>0</sub>';
+        additions(f);
       }else{
         const {voltage:dv,current:di,resistance}=C.measure(lineFit,...s.points);
         output.textContent='ΔV = '+dv+' mV　 ΔI = '+di.toFixed(3)+' mA　 ΔV/ΔI = '+(resistance===null?'—':resistance.toFixed(1)+' Ω');
@@ -1274,19 +1924,73 @@ window.ExamScene=(()=>{
     let move, hit;
     if(def){const r=def.interactive({s,canvas,controls,readings,output,range,btn,toggle,complete,render:()=>render(),root})||{};hit=r.hit;move=r.move;}
     if(!def&&q===23){
+      s.hands=true;s.exploded=false;s.explodeK=0;
+      const hasKit=()=>typeof window!=='undefined'&&window.ExamExplodeKit;
+      let stage3DCtl=null;
+      let fallback2DMode=typeof location!=='undefined'&&(/[?&]webgl=0(?:&|$)/.test(location.search||'')||!!window.__LAB_DISABLE_WEBGL);
+      const notifyStage=()=>{
+        if(stage3DCtl&&stage3DCtl.isWebGL()){
+          stage3DCtl.requestRender();
+        }
+      };
+      const renderAll=()=>{
+        render();
+        notifyStage();
+      };
+      const trBtn=(z,e)=>{
+        const raw=T(z,e);
+        if(!fallback2DMode)return raw;
+        return /[\u4e00-\u9fff]/.test(raw)?raw.replace(/\s*3D\s*/g,''):raw.replace(/\s*3D\s*/g,' ').replace(/\s{2,}/g,' ').trim();
+      };
+
+      const exploder=(hasKit()&&typeof window.ExamExplodeKit.bindExploder==='function')
+        ?window.ExamExplodeKit.bindExploder({
+          s:s,
+          root:root,
+          id:'q23-explode',
+          T:trBtn,
+          labels:{
+            off:['拆解 3D 都卜勒與三階段','Explode 3D Doppler stages'],
+            on:['組回 3D 探測船訊號全景','Reassemble 3D spacecraft']
+          },
+          btn:btn,
+          render:renderAll
+        })
+        :null;
+      const expBtn=exploder&&exploder.button?exploder.button:btn(trBtn('拆解 3D 都卜勒與三階段','Explode 3D Doppler stages'),b=>{
+        s.exploded=!s.exploded;s.explodeK=s.exploded?1:0;
+        b.setAttribute('aria-pressed',String(s.exploded));
+        b.textContent=s.exploded?trBtn('組回 3D 探測船訊號全景','Reassemble 3D spacecraft'):trBtn('拆解 3D 都卜勒與三階段','Explode 3D Doppler stages');
+        renderAll();
+      });
+      expBtn.id='q23-explode';
+
       const stageButtons=[];let scrubControl;
-      const stop=()=>{generation++;cancelAnimationFrame(frame);};
+      const stop=()=>{generation++;cancelAnimationFrame(frame);frame=0;};
       function stage(i){
         stop();const token=generation;let previous;
-        s.scrub=false;s.t=i;stageButtons.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+        s.scrub=false;s.t=i;stageButtons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
         function tick(now){
-          if(token!==generation||document.hidden||!root.closest('details').open)return;
+          const det=root.closest('details');
+          if(token!==generation||document.hidden||(det&&!det.open)){frame=0;return;}
           const dt=previous===undefined?0:Math.min(.1,(now-previous)/1000);previous=now;
-          s.t=Math.min(i+1,s.t+dt/2);syncScrubber();s.phase+=dt*1.5;s.extent[i]=Math.max(s.extent[i],s.t-i);render();
-          if(s.t<i+1)frame=requestAnimationFrame(tick);else if(s.extent.every(x=>x>=1))complete();
-        }frame=requestAnimationFrame(tick);
+          s.t=Math.min(i+1,s.t+dt/2);syncScrubber();s.phase+=dt*1.5;s.extent[i]=Math.max(s.extent[i],s.t-i);
+          renderAll();
+          if(s.t<i+1){
+            frame=requestAnimationFrame(tick);
+          }else{
+            frame=0;
+            if(s.extent.every(x=>x>=1))complete();
+          }
+        }
+        frame=requestAnimationFrame(tick);
       }
-      ['加速','等速','減速'].forEach((z,i)=>stageButtons.push(btn(T(z,['Accelerate','Cruise','Slow down'][i]),()=>stage(i))));
+      const stageLabels=[['加速','Accelerate'],['等速','Cruise'],['減速','Slow down']];
+      stageLabels.forEach(([z,e],i)=>{
+        const b=btn(T(z,e),()=>stage(i));
+        b.setAttribute('aria-pressed','false');
+        stageButtons.push(b);
+      });
       function syncScrubber(){
         if(!scrubControl)return;
         const percent=Math.round(s.t*100/3);scrubControl.input.value=percent;scrubControl.val.textContent=percent+'%';
@@ -1294,13 +1998,81 @@ window.ExamScene=(()=>{
       function scrub(t){
         stop();s.scrub=true;s.t=t;s.phase=t*2;syncScrubber();
         stageButtons.forEach(b=>b.setAttribute('aria-pressed','false'));
+        notifyStage();
       }
       scrubControl=range(T('飛行進度','Flight progress'),0,100,0,v=>scrub(v*3/100));
       syncScrubber();
-      toggle('真實比例','True speed scale',v=>s.real=v);
-      const guide=document.createElement('small');guide.textContent=T('按三段按鈕畫完整曲線，或拖太空船查看途中讀數。','Play each stage to trace its curve, or drag the spacecraft to inspect a moment.');controls.append(guide);
-      hit=(x,y)=>Math.hypot(x-(97+C.flight(s.t,s.real).distance*315),y-72)<32?0:null;
-      move=(_,x)=>{const d=clamp((x-97)/315,0,1)*2;scrub(d<.5?Math.sqrt(2*d):d<1.5?d+.5:3-Math.sqrt(2*(2-d)));render();};
+      const realBtn=toggle('真實比例','True speed scale',v=>{s.real=v;notifyStage();});
+
+      const guide=document.createElement('small');
+      const syncGuideText=()=>{
+        guide.textContent=fallback2DMode
+          ?T('按三段按鈕畫完整曲線，或拖太空船查看途中讀數。','Play each stage to trace its curve, or drag the spacecraft to inspect a moment.')
+          :T('按三段按鈕描繪完整 f-t 曲線，或調整飛行進度觀察波峰間距與紅移。','Play each stage to trace the f-t curve, or scrub progress to inspect crest spacing and redshift.');
+      };
+      syncGuideText();
+      controls.append(guide);
+
+      const expDetail=document.createElement('p');
+      expDetail.hidden=true;
+      readings.append(expDetail);
+      additions=()=>{
+        if(!s.exploded){
+          expDetail.hidden=true;
+          expDetail.innerHTML='';
+          return;
+        }
+        expDetail.hidden=false;
+        expDetail.innerHTML=T(
+          '分層拆解：都卜勒效應只看波源靠近或遠離接收者，不看加速度。加速、等速、減速三段太空船皆持續遠離地球（v<sub>away</sub> &gt; 0），波峰間隔皆被拉長，地球測得頻率全程滿足 f &lt; f<sub>0</sub>（紅移），故選 A、D（等速以為 f = f<sub>0</sub> 的 C 與減速以為 f &gt; f<sub>0</sub> 的 E 皆錯）。',
+          'Exploded view: Doppler shift depends on approaching vs receding, not acceleration. Throughout accelerating, cruising and slowing down, the spacecraft keeps receding from Earth (v<sub>away</sub> &gt; 0), stretching crest spacing so f &lt; f<sub>0</sub> (redshift) in all three stages — choices A and D are correct (C and E are misconceptions).'
+        );
+      };
+
+      const onFallback2D=()=>{
+        fallback2DMode=true;
+        if(exploder&&typeof exploder.relabel==='function')exploder.relabel();
+        syncGuideText();
+        render();
+      };
+
+      if(!fallback2DMode&&hasKit()&&typeof window.ExamExplodeKit.mount3DStage==='function'){
+        if(typeof document!=='undefined'&&document.head&&!document.getElementById('q23-narrow-stage-css')){
+          const st=document.createElement('style');
+          st.id='q23-narrow-stage-css';
+          st.textContent='#q23-3d[data-narrow="1"] .exam-3d-stage{height:316px}';
+          document.head.appendChild(st);
+        }
+        stage3DCtl=window.ExamExplodeKit.mount3DStage({
+          root:root,
+          canvas2D:canvas,
+          controls:controls,
+          state:s,
+          T:T,
+          id:'q23-3d',
+          glbUrl:'assets/models/exam/114-q23.glb',
+          camera:{pos:[0.08,1.35,8.8],narrowPos:[0,1.15,6.2],target:[0,0,0],fov:36,minDistance:3.0,maxDistance:22},
+          explodeBtn:exploder||expBtn,
+          onFallbackRender:onFallback2D,
+          buildScene:ctx=>buildQ23Scene3D(ctx,s)
+        });
+      }
+
+      const syncLang23=()=>{
+        canvas.setAttribute('aria-label',T(...ExamPaper.question.hands));
+        stageLabels.forEach(([z,e],i)=>{if(stageButtons[i])stageButtons[i].textContent=T(z,e);});
+        const sp=scrubControl&&scrubControl.input.parentElement&&scrubControl.input.parentElement.querySelector('span');
+        if(sp){const lb=T('飛行進度','Flight progress');sp.textContent=lb;scrubControl.input.setAttribute('aria-label',lb);}
+        if(realBtn)realBtn.textContent=T('真實比例','True speed scale');
+        syncGuideText();
+        renderAll();
+      };
+      addEventListener('lab:langchange',syncLang23);
+      addEventListener('lab:settingschange',syncLang23);
+      addEventListener('lab:themechange',renderAll);
+
+      hit=(x,y)=>(s.explodeK||0)>0.05?null:(Math.hypot(x-(97+C.flight(s.t,s.real).distance*315),y-72)<32?0:null);
+      move=(_,x)=>{const d=clamp((x-97)/315,0,1)*2;scrub(d<.5?Math.sqrt(2*d):d<1.5?d+.5:3-Math.sqrt(2*(2-d)));renderAll();};
       addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
     }
     if(!def&&q===49){
