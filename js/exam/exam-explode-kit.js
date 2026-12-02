@@ -392,6 +392,17 @@
       _stepFromStage: function (dt) {
         return step(dt);
       },
+      _snapToTarget: function () {
+        var tgt = s.exploded ? 1 : 0;
+        if (Math.abs(rawK - tgt) > 1e-4 || Math.abs((+s.explodeK || 0) - tgt) > 1e-4) {
+          stopAnim();
+          rawK = tgt;
+          s.explodeK = tgt;
+          notifyStep();
+          return true;
+        }
+        return false;
+      },
       setExternalDriver: function (flag) {
         externalDriven = !!flag;
         if (externalDriven) stopAnim();
@@ -1030,6 +1041,11 @@
     function scheduleFrameIfNeeded() {
       if (disposed || !webglActive) return;
       if (!isStageVisible()) {
+        if (extExploder && typeof extExploder._snapToTarget === 'function') {
+          extExploder._snapToTarget();
+        } else if (typeof s.exploded === 'boolean') {
+          s.explodeK = s.exploded ? 1 : 0;
+        }
         dirtyWhenHidden = true;
         return;
       }
@@ -1129,6 +1145,11 @@
     function requestRender() {
       if (disposed || !webglActive) return;
       if (!isStageVisible()) {
+        if (extExploder && typeof extExploder._snapToTarget === 'function') {
+          extExploder._snapToTarget();
+        } else if (typeof s.exploded === 'boolean') {
+          s.explodeK = s.exploded ? 1 : 0;
+        }
         dirtyWhenHidden = true;
         return;
       }

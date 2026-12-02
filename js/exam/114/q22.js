@@ -386,12 +386,13 @@
       // 隨拆解進度與寬窄螢幕自動拉近／調整鏡頭（窄螢幕適度拉近並完整框入頂層地球與底層對數尺）
       if(orbit&&camera&&(Math.abs(ez-lastEz)>0.002||lastWide!==wideNow)){
         lastEz=ez;lastWide=wideNow;
-        const tgtY=0.14*(1-ez)+1.15*ez;
-        const baseDist=wideNow?(5.65*(1-ez)+7.85*ez):(4.55*(1-ez)+7.05*ez);
+        const tgtX=wideNow?0:-0.24*ez;
+        const tgtY=0.14*(1-ez)+(wideNow?1.15:1.42)*ez;
+        const baseDist=wideNow?(5.65*(1-ez)+7.85*ez):(4.55*(1-ez)+7.45*ez);
         const dir=camera.position.clone().sub(orbit.target);
         if(dir.lengthSq()<1e-4)dir.set(0,1.8,5.6);
         dir.normalize().multiplyScalar(baseDist);
-        orbit.target.set(0,tgtY,0);
+        orbit.target.set(tgtX,tgtY,0);
         camera.position.copy(orbit.target).add(dir);
         orbit.update();
       }
@@ -600,7 +601,7 @@
           T:tr2,
           id:'q22-3d',
           glbUrl:'assets/models/exam/114-q22.glb',
-          camera:{pos:[0,1.75,5.65],narrowPos:[0,1.55,4.55],target:[0,0.14,0],fov:36},
+          camera:{pos:[0,1.75,5.65],narrowPos:[-0.28,2.05,5.85],narrowTarget:[-0.28,0.52,0],target:[0,0.14,0],fov:36},
           explodeBtn:expBtn,
           explodeLabels:expLabels,
           onFallbackRender:syncFallback2D,
