@@ -1609,7 +1609,8 @@ window.ExamScene=(()=>{
         {
           id:'q23-c4',onlyExploded:true,pos:[xCol+(wide?1.00:1.12),y4,0.08],color:'#7fb6ff',
           title:T('減速過程：仍背離地球（E✕）','Slowing: still receding (E✕)'),
-          formula:'v\\downarrow>0 \\Rightarrow f\\uparrow < f_0'
+          formula:'v\\downarrow>0 \\Rightarrow f<f_0',
+          sub:T('回升但仍 < f_{0}','rises, still < f_{0}')
         },
         {
           id:'q23-c5',onlyExploded:true,pos:[xCol+(wide?1.04:1.14),y5,0.08],color:gold,highlight:true,
