@@ -73,6 +73,7 @@ function makeDomNode(tag, widthRef) {
       height: '',
       minHeight: '',
       minWidth: '',
+      aspectRatio: '',
       padding: '',
       fontWeight: '',
       opacity: '',
@@ -131,6 +132,7 @@ function makeDomNode(tag, widthRef) {
       return null;
     },
     getBoundingClientRect() {
+      if (typeof this._rectFn === 'function') return this._rectFn();
       const w = widthRef ? widthRef() : 640;
       if (String(this.className).includes('exam-3d-stage')) return { left: 0, top: 0, width: w, height: w >= 540 ? 302 : 310 };
       if (this.className === 'exam-3d-card') return { left: w - 240, top: 20, width: 230, height: 48 };
@@ -1063,7 +1065,183 @@ async function main() {
     }
   }
 
-  console.log(`✓ 學測真 3D 拆解舞台、視區停幀、窄版 >=12px 與拉近鏡頭套件 ${checks} 項通過`);
+  // 13. 【Day 4】測試 mount2DStage：原地保留 canvas2D 與 pointer 事件、s.stage2dOverlay / stage2dWide 同步、2D 邏輯座標精準映射、三語 hint、不剝除按鈕文字與視區外 _snapToTarget 零 rAF
+  {
+    const origRO = global.ResizeObserver;
+    global.ResizeObserver = undefined;
+    try {
+      let curWidth = 600;
+      const env = makeEnvMock({ lang: 'zh-Hant', width: curWidth, search: '?q=24&webgl=0' });
+      const details = env.doc.createElement('details');
+      details.open = true;
+      const root = env.doc.createElement('div');
+      details.appendChild(root);
+
+      const canvas2D = env.doc.createElement('canvas');
+      canvas2D.className = 'exam-canvas';
+      // 模擬寬版 600px 時 stageBox 高 340px，canvas2D (600 x 326.087) 在 flex 容器垂直置中 (top = 6.9565)；窄版 368px 時 canvas2D (368 x 200) top = 0
+      canvas2D._rectFn = () => {
+        if (curWidth >= 540) {
+          const ch = curWidth * 250 / 460;
+          return { left: 10, top: 20 + (340 - ch) / 2, width: curWidth, height: ch };
+        }
+        return { left: 10, top: 20, width: curWidth, height: curWidth * 250 / 460 };
+      };
+
+      let pointerClicks = 0;
+      canvas2D.onpointerdown = () => { pointerClicks++; };
+      const controls = env.doc.createElement('div');
+      root.appendChild(canvas2D);
+      root.appendChild(controls);
+
+      const s = {};
+      let canvasRedraws = 0;
+      let layoutChanges = 0;
+      const exp = Kit.bindExploder({
+        s,
+        btn: env.btn,
+        root,
+        id: 'q24-explode',
+        labels: {
+          off: ['拆解能階與光譜層', 'Explode energy levels', '拆解能级与光谱层'],
+          on: ['組回能階圖表', 'Reassemble level chart', '组回能级图表']
+        },
+        render: () => {
+          canvasRedraws++;
+          if (stage2d) stage2d.requestRender();
+        },
+        window: env.win,
+        document: env.doc
+      });
+
+      const stage2d = Kit.mount2DStage({
+        root,
+        canvas2D,
+        controls,
+        state: s,
+        id: 'q24-2d',
+        logicalWidth: 460,
+        logicalHeight: 250,
+        explodeBtn: exp,
+        hint: ['點擊能階線讓電子躍遷', 'Click a level line to jump', '点击能级线让电子跃迁'],
+        window: env.win,
+        document: env.doc,
+        onLayoutChange: () => { layoutChanges++; canvasRedraws++; },
+        getCallouts: ({ ez }) => [
+          { id: 'lv1', pos: [131, 226], title: '基態 n = 1', formula: 'E_1 = -13.6\\text{ eV}', sub: 'ΔE_{1} = 0', color: '#7ef3df', onlyExploded: false },
+          { id: 'lv3', pos: [200, 99], title: '激發態 n = 3（不穩定）', formula: 'E_3 = -1.51\\text{ eV}', color: '#ffd97d', highlight: true, onlyExploded: true }
+        ]
+      });
+      // 讓 stageBox 的模擬矩形與 canvas2D 對齊同一基準原點 (left:10, top:20)
+      const wrapEl = root.children[0];
+      const stageBox = wrapEl.children[0];
+      stageBox._rectFn = () => (curWidth >= 540
+        ? { left: 10, top: 20, width: curWidth, height: 340 }
+        : { left: 10, top: 20, width: curWidth, height: (curWidth * 250 / 460) + 26 });
+      stage2d.syncCallouts();
+
+      eq(await stage2d.ready, true, 'mount2DStage 同步就緒回傳 true');
+      eq(stage2d.isWebGL(), false, 'mount2DStage 不啟用 WebGL');
+      eq(stage2d.is2DStage(), true, 'is2DStage() 為 true');
+      eq(stage2d.isWide(), true, '600px 判定為寬版');
+      eq(s.stage2dOverlay, true, '自動設定 s.stage2dOverlay = true');
+      eq(s.stage2dWide, true, '寬版自動設定 s.stage2dWide = true');
+      ok(wrapEl.className.includes('exam-3d-wrap') && wrapEl.className.includes('exam-2d-mode'), '外層容器掛上 .exam-3d-wrap.exam-2d-mode');
+
+      // 驗證原 canvas2D 節點被原地移入 stageBox，點擊事件 100% 保留，且 resetBtn 隱藏、hint 顯示
+      eq(stageBox.children[0], canvas2D, '原 canvas2D 節點被直接移入 stageBox 第一子節點');
+      canvas2D.onpointerdown();
+      eq(pointerClicks, 1, '原 canvas2D 上的 onpointerdown 事件 100% 保留未遺失');
+      const svgEl = stageBox.children[1];
+      const resetBtn = stageBox.children[2];
+      const hintEl = stageBox.children[3];
+      eq(resetBtn.hidden, true, '2D 舞台隱藏重設視角按鈕');
+      eq(hintEl.hidden, false, '有傳入 hint 時顯示操作提示');
+      eq(hintEl.textContent, '點擊能階線讓電子躍遷', '繁中 hint 正確');
+      eq(exp.button.textContent, '拆解能階與光譜層', '?webgl=0 下亦完整保留 2D 題按鈕原文字');
+
+      // 驗證寬版 2D 邏輯座標 (131, 226) -> SVG 錨點像素映射精準度
+      // cw = 600, ch = 600*250/460 = 326.086956, offLeft = 0, offTop = (340 - ch)/2 = 6.95652
+      // sc = 600 / 460 = 1.3043478, sx = 131 * sc = 170.9, sy = offTop + 226 * sc = 6.95652 + 294.7826 = 301.7
+      const c0 = svgEl.children.find(n => n.tagName === 'CIRCLE');
+      const poly0 = svgEl.children.find(n => n.tagName === 'POLYLINE');
+      ok(c0 && poly0, '寬版繪製 SVG 錨點圓點與折線引線');
+      ok(Math.abs(parseFloat(c0.getAttribute('cx')) - (131 * 600 / 460)) < 0.15, '寬版 SVG 錨點 cx 零誤差對齊邏輯 X');
+      const expectedWideSy = (340 - (600 * 250 / 460)) / 2 + 226 * (600 / 460);
+      ok(Math.abs(parseFloat(c0.getAttribute('cy')) - expectedWideSy) < 0.15, '寬版 SVG 錨點 cy 零誤差納入 flex 垂直置中偏移');
+
+      // 點擊拆解緩動：驗證單一 rAF 同步推進 2D 畫布重繪與浮標，到位後 0 rAF
+      const redrawBefore = canvasRedraws;
+      exp.button.click();
+      eq(env.activeRafCount(), 1, '點擊拆解只啟動單一 rAF');
+      env.win.stepFrames(25, 45);
+      eq(s.explodeK, 1, '緩動完成抵達 explodeK = 1');
+      eq(env.activeRafCount(), 0, '緩動結束後自動停在 0 rAF');
+      ok(canvasRedraws > redrawBefore + 2, '緩動期間同步觸發 2D 畫布逐幀重繪');
+      const cardsBox = wrapEl.children[1];
+      eq(cardsBox.children.length, 2, '拆解後顯示全部 2 張 KaTeX 浮標卡');
+      ok(cardsBox.children[0].innerHTML.includes('class="katex"') && cardsBox.children[0].innerHTML.includes('<sub>1</sub>'),
+        '2D 舞台卡片同時渲染銳利 KaTeX 公式與 >=12px 安全上下標');
+
+      // 切換至窄螢幕 368px (< 540px)：自動更新 s.stage2dWide = false、觸發 onLayoutChange、繪製 12px 圓章
+      const layoutBefore = layoutChanges;
+      curWidth = 368;
+      env.setWidth(368);
+      env.win.stepFrames(1, 16);
+      eq(stage2d.isWide(), false, '368px 切換為窄版');
+      eq(s.stage2dWide, false, '窄版同步更新 s.stage2dWide = false');
+      eq(wrapEl.getAttribute('data-narrow'), '1', '窄版掛上 data-narrow="1"');
+      ok(layoutChanges > layoutBefore, '跨越寬窄斷點時呼叫 onLayoutChange 讓題目重繪滿寬 2D 畫布');
+      const narrowText = svgEl.children.find(n => n.tagName === 'TEXT' && n.textContent === '2');
+      ok(narrowText && Number(narrowText.getAttribute('font-size')) >= 12, '窄版 2D 舞台繪製 >=12px 圓章編號');
+      // 驗證窄版邏輯座標 (200, 99) -> sx = 200 * (368/460) = 160.0, sy = 99 * (368/460) + 4.2 = 79.2 + 4.2 = 83.4
+      ok(Math.abs(parseFloat(narrowText.getAttribute('x')) - 160.0) < 0.15, '窄版圓章 X 座標精確映射');
+      ok(Math.abs(parseFloat(narrowText.getAttribute('y')) - (79.2 + 4.2)) < 0.15, '窄版圓章 Y 座標精確映射');
+
+      // 三語切換同步更新 hint 與按鈕
+      env.setLang('en');
+      env.win.stepFrames(1, 16);
+      eq(hintEl.textContent, 'Click a level line to jump', '切英文更新 hint');
+      env.setLang('zh-Hans');
+      env.win.stepFrames(1, 16);
+      eq(hintEl.textContent, '点击能级线让电子跃迁', '切簡體更新 hint');
+
+      // 視區外切換拆解：必須透過 _snapToTarget 一步到位且 0 rAF，捲回視區後自動補繪
+      env.setInViewport(false);
+      eq(stage2d.isVisible(), false, '捲出視區後 stage2d.isVisible() 為 false');
+      const rOut0 = stage2d._stats().renders;
+      exp.button.click(); // 組回 (exploded -> false)
+      eq(s.exploded, false, '視區外點擊組回狀態更新');
+      eq(s.explodeK, 0, '視區外透過 _snapToTarget() 一步到位歸零');
+      eq(env.activeRafCount(), 0, '視區外點擊絕不排入 rAF');
+      eq(stage2d._stats().renders - rOut0, 0, '視區外 0 次 DOM/SVG 重繪');
+      eq(stage2d._stats().dirtyWhenHidden, true, '標記 dirtyWhenHidden = true');
+
+      env.setInViewport(true);
+      env.win.stepFrames(1, 16);
+      eq(stage2d.isVisible(), true, '捲回視區恢復可見');
+      eq(stage2d._stats().renders - rOut0, 1, '捲回視區自動補繪 1 次');
+      eq(cardsBox.children.length, 1, '補繪後已收起 onlyExploded 卡片');
+
+      // 驗證未傳 hint 時隱藏 hintEl，且 auditQuestionSource 認可 ExamExplodeKit.mount2DStage
+      const rNoHint = env.doc.createElement('div');
+      const cNoHint = env.doc.createElement('canvas');
+      rNoHint.appendChild(cNoHint);
+      const stNoHint = Kit.mount2DStage({ root: rNoHint, canvas2D: cNoHint, state: {}, window: env.win, document: env.doc });
+      eq(rNoHint.children[0].children[0].children[3].hidden, true, '未傳 hint 時自動隱藏 hintEl');
+      stNoHint.dispose();
+
+      eq(Kit.auditQuestionSource('function init(){ const exploded=false; ExamExplodeKit.mount2DStage({root,canvas2D}); }').ok, true,
+        'auditQuestionSource 認可 ExamExplodeKit.mount2DStage 為合法拆解綁定');
+
+      stage2d.dispose();
+      exp.dispose();
+    } finally {
+      global.ResizeObserver = origRO;
+    }
+  }
+
+  console.log(`✓ 學測真 3D／2D 銳利浮標舞台、視區停幀、窄版 >=12px 與拉近鏡頭套件 ${checks} 項通過`);
 }
 
 main().catch(err => { console.error(err); process.exit(1); });

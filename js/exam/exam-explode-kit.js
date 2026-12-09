@@ -11,9 +11,13 @@
  *      - 視區外與隱藏分頁自動停幀（IntersectionObserver + visibilitychange + details 收合）：提供 stage.isVisible() 與 onVisibilityChange(visible)，不可見期間標記 dirtyWhenHidden 零渲染，重回可見時自動補繪
  *      - 雙重無縫退路：?webgl=0 或無 WebGL 時退回原 2D 畫布並自動剝除按鈕 3D 字樣；?glb=0 或模型逾時時傳入 isFallback:true 走程序幾何體
  *      - 3D 座標即時投影 HTML + KaTeX 銳利浮標疊層（寬螢幕 >=540px 偏左＋右側磨砂卡與 SVG 引線；窄螢幕 <540px 直式高舞台 310px、預設鏡頭自動拉近 0.78 倍，且圓章／提示／上下標字級全面 >=12px）
- *   3. ExamExplodeKit.drawCalloutRows(g, rows, ez, opts)
- *      - 供保留 2D 量測之純函數圖表題使用；當畫布實際顯示寬度 < 500px 時自動切換「單行精簡大字模式」（邏輯字級 >=16px，390px 螢幕實高 >=12px）
- *   4. ExamExplodeKit.auditQuestionSource(codeStr)
+ *   3. ExamExplodeKit.mount2DStage(cfg)
+ *      - 專供 2D_CHART 精準量測圖表題共用 HTML + KaTeX >=12px 銳利浮標卡片與 SVG 引線（零 WebGL）
+ *      - 原地移入既有 canvas2D 100% 保留 114-scene.js 綁定之 pointer 點擊／拖曳事件與 ResizeObserver
+ *      - 自動維護 state.stage2dOverlay 與 state.stage2dWide，精準將 2D 邏輯座標映射至 SVG 像素錨點，內建視區外零 rAF 保護
+ *   4. ExamExplodeKit.drawCalloutRows(g, rows, ez, opts)
+ *      - 供舊式純畫布引線退路使用；當畫布實際顯示寬度 < 500px 時自動切換「單行精簡大字模式」（邏輯字級 >=16px，390px 螢幕實高 >=12px）
+ *   5. ExamExplodeKit.auditQuestionSource(codeStr)
  */
 (function () {
   'use strict';
@@ -170,7 +174,12 @@
       '.exam-3d-reset{position:absolute;top:8px;left:8px;z-index:4;min-width:44px;min-height:44px;padding:4px 11px;border-radius:9px;border:1px solid rgba(148,195,214,0.36);background:rgba(8,22,34,0.82);color:#e2f3f8;font:700 calc(12.5px * var(--fs,1))/1.1 system-ui,-apple-system,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}',
       '.exam-3d-reset:hover{border-color:#7ef3df;color:#7ef3df}',
       '.exam-3d-reset svg{width:14px;height:14px;flex:none}',
+      '.exam-3d-reset[hidden],.exam-3d-hint[hidden]{display:none!important}',
       '.exam-3d-hint{position:absolute;left:8px;bottom:8px;z-index:3;pointer-events:none;font:500 calc(12px * var(--fs,1))/1.28 system-ui,-apple-system,sans-serif;color:rgba(214,236,244,0.84);background:rgba(5,14,22,0.74);padding:3px 8px;border-radius:6px;border:1px solid rgba(126,243,223,0.14);max-width:calc(100% - 16px)}',
+      '.exam-2d-mode .exam-3d-stage,.exam-2d-mode .exam-3d-canvas-wrap{height:auto;min-height:316px;display:flex;align-items:center;justify-content:center}',
+      '.exam-2d-mode[data-narrow="1"] .exam-3d-stage,.exam-2d-mode[data-narrow="1"] .exam-3d-canvas-wrap{height:auto;min-height:0;display:block}',
+      '.exam-2d-mode .exam-3d-stage>canvas{grid-row:auto!important;display:block;width:100%!important;height:auto!important;aspect-ratio:460/250;border-radius:0;flex:0 0 100%;margin:0}',
+      '.exam-2d-mode[data-narrow="1"] .exam-3d-hint{position:static;display:block;max-width:none;margin:0;padding:5px 10px;border:0;border-top:1px solid rgba(126,243,223,0.14);border-radius:0;background:rgba(6,16,26,0.92)}',
       '.exam-3d-cards{position:absolute;top:8px;right:10px;bottom:8px;width:min(43%,246px);z-index:3;display:flex;flex-direction:column;justify-content:center;gap:5px;pointer-events:none;box-sizing:border-box}',
       '.exam-3d-cards[data-empty="1"]{display:none}',
       '.exam-3d-wrap[data-narrow="1"] .exam-3d-cards{position:static;width:auto;padding:8px 10px 10px;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;background:rgba(5,14,23,0.94);border-top:1px solid rgba(126,243,223,0.16);pointer-events:auto}',
@@ -409,6 +418,15 @@
         else ensureAutoLoop();
       },
       strip3DLabels: strip3DLabels,
+      restoreLabels: function () {
+        stripped2D = false;
+        offPair = Array.isArray(rawOff) ? rawOff.slice() : rawOff;
+        onPair = Array.isArray(rawOn) ? rawOn.slice() : rawOn;
+        syncButtonText();
+      },
+      _notifyRender: function () {
+        render();
+      },
       isStripped2D: function () { return stripped2D; },
       onChange: function (fn) {
         if (typeof fn === 'function') listeners.push(fn);
@@ -1537,6 +1555,774 @@
     };
   }
 
+  /**
+   * 掛載三年度學測 2D_CHART 精準量測圖表題共用「HTML+KaTeX >=12px 銳利浮標卡片 ＋ SVG 引線」舞台（零 WebGL）
+   * 原地移入既有 canvas2D 100% 保留 pointer 點擊／拖曳事件，並精準對齊 114-scene.js surface() 等比例置中座標系
+   */
+  function mount2DStage(cfg) {
+    var o = cfg || {};
+    var win = o.window || (typeof window !== 'undefined' ? window : null);
+    var doc = o.document || (typeof document !== 'undefined' ? document : null);
+    var root = o.root || null;
+    var canvas2D = o.canvas2D || null;
+    var controlsBox = o.controls || null;
+    var s = o.state || {};
+    var tr = makeTranslator(o.T, win);
+    var logicalW = o.logicalWidth > 0 ? +o.logicalWidth : CANVAS_W;
+    var logicalH = o.logicalHeight > 0 ? +o.logicalHeight : 250;
+    var hasHint = Array.isArray(o.hint) ? o.hint.length > 0 : !!o.hint;
+
+    if (typeof s.exploded !== 'boolean') s.exploded = false;
+    if (typeof s.explodeK !== 'number') s.explodeK = s.exploded ? 1 : 0;
+
+    var disposed = false;
+    var pendingRaf = 0;
+    var inRenderFrame = false;
+    var inCanvasSync = false;
+    var forceDirty = false;
+    var nextFrameRequested = false;
+    var tickPending = false;
+    var accumTickDt = 0;
+    var prevAnimTs = null;
+    var renderCount = 0;
+    var inViewport = true;
+    var dirtyWhenHidden = false;
+    var io = null;
+
+    var ownedExploder = null;
+    var extExploder = null;
+    var rawExtBtn = null;
+    var detailsEl = (root && typeof root.closest === 'function') ? root.closest('details') : null;
+
+    var reqFrame = (win && typeof win.requestAnimationFrame === 'function')
+      ? win.requestAnimationFrame.bind(win)
+      : (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null);
+    var cancelFrame = (win && typeof win.cancelAnimationFrame === 'function')
+      ? win.cancelAnimationFrame.bind(win)
+      : (typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : null);
+
+    // 綁定或重用拆解按鈕控制器（2D 題不剝除任何按鈕文字）
+    var expLabels = o.explodeLabels || {
+      off: ['拆解圖表與公式層', 'Explode chart layers', '拆解图表与公式层'],
+      on: ['組回圖表全景', 'Reassemble chart', '组回图表全景']
+    };
+    if (o.explodeBtn && typeof o.explodeBtn === 'object') {
+      if (typeof o.explodeBtn.onChange === 'function') {
+        extExploder = o.explodeBtn;
+        rawExtBtn = o.explodeBtn.button || null;
+      } else if (o.explodeBtn._exploderCtrl) {
+        extExploder = o.explodeBtn._exploderCtrl;
+        rawExtBtn = o.explodeBtn;
+      } else {
+        rawExtBtn = o.explodeBtn;
+        if (typeof rawExtBtn.addEventListener === 'function') {
+          rawExtBtn.addEventListener('click', function () { requestRender(); });
+        }
+      }
+    } else if (o.explodeBtn !== false && controlsBox && doc && typeof doc.createElement === 'function') {
+      ownedExploder = bindExploder({
+        s: s,
+        root: root,
+        id: o.id ? String(o.id) + '-explode' : '',
+        labels: expLabels,
+        T: o.T,
+        window: win,
+        document: doc,
+        btn: function (name, onClick) {
+          var b = doc.createElement('button');
+          b.type = 'button';
+          b.textContent = name;
+          b.onclick = function () {
+            onClick(b);
+            requestRender();
+          };
+          if (controlsBox.firstChild && typeof controlsBox.insertBefore === 'function') {
+            controlsBox.insertBefore(b, controlsBox.firstChild);
+          } else if (typeof controlsBox.appendChild === 'function') {
+            controlsBox.appendChild(b);
+          }
+          return b;
+        },
+        render: function () {
+          if (typeof o.onLayoutChange === 'function' && !inCanvasSync) {
+            o.onLayoutChange({ wide: isWide, width: stageW, height: stageH, state: s });
+          }
+          requestRender();
+        }
+      });
+      extExploder = ownedExploder;
+      rawExtBtn = ownedExploder.button;
+    }
+
+    // 2D 舞台在 ?webgl=0 環境下亦保留完整按鈕原名，絕不剝除文字
+    if (extExploder && typeof extExploder.restoreLabels === 'function') {
+      extExploder.restoreLabels();
+    }
+
+    if (!doc || typeof doc.createElement !== 'function' || !root || !canvas2D) {
+      s.stage2dOverlay = false;
+      s.stage2dWide = false;
+      return {
+        isWebGL: function () { return false; },
+        is2DStage: function () { return false; },
+        isWide: function () { return false; },
+        isVisible: function () { return false; },
+        isInViewport: function () { return false; },
+        ready: Promise.resolve(false),
+        requestRender: function () {},
+        syncCallouts: function () {},
+        tick: function () {},
+        dispose: function () { disposed = true; if (ownedExploder) ownedExploder.dispose(); },
+        _stats: function () { return { renders: 0, pending: false, is2DStage: false, wide: false, inViewport: false, dirtyWhenHidden: false }; }
+      };
+    }
+
+    injectStageStyles(doc);
+
+    var wrap = doc.createElement('div');
+    wrap.className = 'exam-3d-wrap exam-2d-mode';
+    if (o.id) wrap.id = String(o.id);
+    wrap.setAttribute('data-narrow', '0');
+
+    var stageBox = doc.createElement('div');
+    stageBox.className = 'exam-3d-stage exam-3d-canvas-wrap';
+    if (logicalW !== CANVAS_W || logicalH !== 250) {
+      if (canvas2D.style) canvas2D.style.aspectRatio = logicalW + ' / ' + logicalH;
+    }
+
+    var svgOverlay = typeof doc.createElementNS === 'function'
+      ? doc.createElementNS(SVG_NS, 'svg')
+      : doc.createElement('svg');
+    svgOverlay.setAttribute('class', 'exam-3d-svg');
+    svgOverlay.setAttribute('aria-hidden', 'true');
+
+    var resetBtn = doc.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'exam-3d-reset';
+    resetBtn.hidden = true;
+    resetBtn.setAttribute('aria-hidden', 'true');
+
+    var hintEl = doc.createElement('span');
+    hintEl.className = 'exam-3d-hint';
+    hintEl.setAttribute('aria-hidden', 'true');
+    hintEl.hidden = !hasHint;
+
+    var cardsBox = doc.createElement('div');
+    cardsBox.className = 'exam-3d-cards';
+    cardsBox.setAttribute('data-empty', '1');
+
+    function syncHintText() {
+      if (!hasHint) {
+        hintEl.hidden = true;
+        hintEl.textContent = '';
+        return;
+      }
+      hintEl.hidden = false;
+      hintEl.textContent = pickLabelPair(o.hint, tr, win);
+    }
+    syncHintText();
+
+    // 將 wrap 插入原 canvas2D 所在位置，再將原 canvas2D 原地移入 stageBox，100% 保留指標事件與 ResizeObserver
+    if (canvas2D.parentNode && typeof canvas2D.parentNode.insertBefore === 'function') {
+      canvas2D.parentNode.insertBefore(wrap, canvas2D);
+    } else if (typeof root.insertBefore === 'function' && root.firstChild) {
+      root.insertBefore(wrap, root.firstChild);
+    } else if (typeof root.appendChild === 'function') {
+      root.appendChild(wrap);
+    }
+
+    canvas2D.hidden = false;
+    stageBox.appendChild(canvas2D);
+    stageBox.appendChild(svgOverlay);
+    stageBox.appendChild(resetBtn);
+    stageBox.appendChild(hintEl);
+    wrap.appendChild(stageBox);
+    wrap.appendChild(cardsBox);
+
+    var cardNodes = [];
+    var cardSigs = [];
+    var stageW = 0;
+    var stageH = 0;
+    var isWide = true;
+    var lastNotifiedWide = null;
+    var lastNotifiedW = 0;
+    var lastNotifiedH = 0;
+
+    s.stage2dOverlay = true;
+
+    function measure2DStageSize() {
+      var wr = typeof wrap.getBoundingClientRect === 'function' ? wrap.getBoundingClientRect() : null;
+      var w = (wr && wr.width) || wrap.clientWidth || (root && root.clientWidth) || 600;
+      var wideNow = w >= WIDE_BREAKPOINT;
+      isWide = wideNow;
+      s.stage2dWide = wideNow;
+      wrap.setAttribute('data-narrow', wideNow ? '0' : '1');
+      if (!wideNow && stageBox.style && stageBox.style.minHeight) {
+        stageBox.style.minHeight = '';
+      }
+      var sr = typeof stageBox.getBoundingClientRect === 'function' ? stageBox.getBoundingClientRect() : null;
+      var cr = typeof canvas2D.getBoundingClientRect === 'function' ? canvas2D.getBoundingClientRect() : null;
+      var defaultH = wideNow ? Math.max(316, Math.round(w * logicalH / logicalW)) : Math.round(w * logicalH / logicalW);
+      var h = (sr && sr.height > 0) ? sr.height : (stageBox.clientHeight || ((cr && cr.height > 0) ? cr.height : defaultH));
+      stageW = Math.max(1, Math.round(w));
+      stageH = Math.max(1, Math.round(h));
+    }
+
+    measure2DStageSize();
+    lastNotifiedWide = isWide;
+    lastNotifiedW = stageW;
+    lastNotifiedH = stageH;
+
+    if (extExploder && typeof extExploder.setExternalDriver === 'function') {
+      extExploder.setExternalDriver(true);
+    }
+    if (extExploder && typeof extExploder.onChange === 'function') {
+      extExploder.onChange(function () {
+        if (!inCanvasSync) requestRender();
+      });
+    }
+
+    function renderFormulaHtml(formula, subText) {
+      var parts = [];
+      if (formula) {
+        if (win && win.katex && typeof win.katex.renderToString === 'function') {
+          try {
+            parts.push(win.katex.renderToString(String(formula), { throwOnError: false, displayMode: false }));
+          } catch (e) {
+            parts.push(sciToSafeHtml(formula));
+          }
+        } else {
+          parts.push(sciToSafeHtml(formula));
+        }
+      }
+      if (subText) {
+        parts.push(sciToSafeHtml(subText));
+      }
+      return parts.join('<span style="opacity:.6;margin:0 5px">\u00b7</span>');
+    }
+
+    function clearSvgChildren() {
+      while (svgOverlay.firstChild) svgOverlay.removeChild(svgOverlay.firstChild);
+    }
+
+    function makeSvgEl(tag, attrs) {
+      var el = typeof doc.createElementNS === 'function'
+        ? doc.createElementNS(SVG_NS, tag)
+        : doc.createElement(tag);
+      for (var k in attrs) {
+        if (Object.prototype.hasOwnProperty.call(attrs, k)) {
+          el.setAttribute(k, String(attrs[k]));
+        }
+      }
+      return el;
+    }
+
+    function notify2DCanvasRedraw() {
+      if (inCanvasSync) return;
+      inCanvasSync = true;
+      try {
+        if (extExploder && typeof extExploder._notifyRender === 'function') {
+          extExploder._notifyRender();
+        } else if (typeof o.onLayoutChange === 'function') {
+          o.onLayoutChange({ wide: isWide, width: stageW, height: stageH, state: s });
+        }
+      } finally {
+        inCanvasSync = false;
+      }
+    }
+
+    function update2DCalloutsNow() {
+      measure2DStageSize();
+      if (typeof o.getCallouts !== 'function') {
+        cardsBox.setAttribute('data-empty', '1');
+        clearSvgChildren();
+        return;
+      }
+      var ez = clamp(+s.explodeK || 0, 0, 1);
+      var rawList = o.getCallouts({ state: s, ez: ez, wide: isWide }) || [];
+      var visibleList = [];
+      for (var i = 0; i < rawList.length; i++) {
+        var it = rawList[i];
+        if (!it) continue;
+        if (it.onlyExploded && ez <= 0.04) continue;
+        visibleList.push(it);
+      }
+
+      if (!visibleList.length) {
+        cardsBox.setAttribute('data-empty', '1');
+        if (isWide && stageBox.style && stageBox.style.minHeight) stageBox.style.minHeight = '';
+        clearSvgChildren();
+        return;
+      }
+      cardsBox.setAttribute('data-empty', '0');
+
+      var fadeAlpha = 1;
+      var allOnlyExploded = true;
+      for (var j = 0; j < visibleList.length; j++) {
+        if (!visibleList[j].onlyExploded) { allOnlyExploded = false; break; }
+      }
+      if (allOnlyExploded) fadeAlpha = clamp((ez - 0.04) / 0.96, 0, 1);
+      cardsBox.style.opacity = String(+fadeAlpha.toFixed(3));
+      svgOverlay.style.opacity = String(+fadeAlpha.toFixed(3));
+
+      while (cardNodes.length > visibleList.length) {
+        var rem = cardNodes.pop();
+        cardSigs.pop();
+        if (rem && rem.parentNode) rem.parentNode.removeChild(rem);
+      }
+      while (cardNodes.length < visibleList.length) {
+        var card = doc.createElement('div');
+        card.className = 'exam-3d-card';
+        cardsBox.appendChild(card);
+        cardNodes.push(card);
+        cardSigs.push('');
+      }
+
+      for (var idx = 0; idx < visibleList.length; idx++) {
+        var item = visibleList[idx];
+        var col = item.color || '#7ef3df';
+        var hi = item.highlight ? '1' : '0';
+        var sig = [idx, isWide ? 'W' : 'N', col, hi, item.title || '', item.formula || '', item.sub || ''].join('\x1f');
+        if (cardSigs[idx] !== sig) {
+          cardSigs[idx] = sig;
+          var cNode = cardNodes[idx];
+          cNode.setAttribute('data-hi', hi);
+          if (cNode.style && typeof cNode.style.setProperty === 'function') {
+            cNode.style.setProperty('--c-col', col);
+          } else if (cNode.style) {
+            cNode.style.borderColor = col;
+          }
+          var subHtml = renderFormulaHtml(item.formula, item.sub);
+          cNode.innerHTML =
+            '<div class="exam-3d-title exam-3d-card-title">' +
+              '<span class="exam-3d-badge">' + (idx + 1) + '</span>' +
+              '<strong>' + sciToSafeHtml(item.title || '') + '</strong>' +
+            '</div>' +
+            (subHtml ? '<div class="exam-3d-sub">' + subHtml + '</div>' : '');
+        }
+      }
+
+      // 若寬版右側卡片總高超過 316px，自動撐高 stageBox 避免溢出上下邊界
+      if (isWide && stageBox.style && cardsBox.scrollHeight > 0) {
+        var neededH = cardsBox.scrollHeight + 16;
+        if (neededH > 316) {
+          stageBox.style.minHeight = neededH + 'px';
+          measure2DStageSize();
+        } else if (stageBox.style.minHeight) {
+          stageBox.style.minHeight = '';
+          measure2DStageSize();
+        }
+      }
+
+      // 依 114-scene.js surface() 等比例置中公式，將 2D 邏輯座標 (lx, ly) 零誤差映射至 SVG 像素座標 (sx, sy)
+      clearSvgChildren();
+      svgOverlay.setAttribute('viewBox', '0 0 ' + stageW + ' ' + stageH);
+
+      var stageRect = typeof stageBox.getBoundingClientRect === 'function' ? stageBox.getBoundingClientRect() : null;
+      var canvasRect = typeof canvas2D.getBoundingClientRect === 'function' ? canvas2D.getBoundingClientRect() : null;
+      var cw = (canvasRect && canvasRect.width > 0) ? canvasRect.width : stageW;
+      var ch = (canvasRect && canvasRect.height > 0) ? canvasRect.height : (cw * logicalH / logicalW);
+      var offLeft = (canvasRect && stageRect && isFinite(canvasRect.left) && isFinite(stageRect.left))
+        ? (canvasRect.left - stageRect.left)
+        : 0;
+      var offTop = (canvasRect && stageRect && isFinite(canvasRect.top) && isFinite(stageRect.top))
+        ? (canvasRect.top - stageRect.top)
+        : 0;
+      var sc = Math.min(cw / logicalW, ch / logicalH);
+      var ox = (cw - logicalW * sc) * 0.5;
+      var oy = (ch - logicalH * sc) * 0.5;
+      var minSx = offLeft + 13;
+      var maxSx = Math.max(minSx, offLeft + cw - 13);
+      var minSy = offTop + 13;
+      var maxSy = Math.max(minSy, offTop + ch - 13);
+
+      for (var k = 0; k < visibleList.length; k++) {
+        var ci = visibleList[k];
+        var p = ci.pos;
+        if (!p) continue;
+        var lx = Array.isArray(p) ? p[0] : p.x;
+        var ly = Array.isArray(p) ? p[1] : p.y;
+        if (!isFinite(lx) || !isFinite(ly)) continue;
+
+        var sx = clamp(offLeft + ox + lx * sc, minSx, maxSx);
+        var sy = clamp(offTop + oy + ly * sc, minSy, maxSy);
+        var cColor = ci.color || '#7ef3df';
+
+        if (isWide) {
+          var cardEl = cardNodes[k];
+          var cr = (cardEl && typeof cardEl.getBoundingClientRect === 'function') ? cardEl.getBoundingClientRect() : null;
+          var tx = stageW - Math.min(stageW * 0.43, 246) - 12;
+          var ty = ((k + 0.5) / visibleList.length) * stageH;
+          if (stageRect && cr && cr.width > 0 && cr.height > 0) {
+            tx = Math.max(24, cr.left - stageRect.left - 3);
+            ty = cr.top - stageRect.top + cr.height * 0.5;
+          }
+          var elbowX = Math.min(tx - 8, Math.max(sx + 10, tx - 22));
+          var pts = sx.toFixed(1) + ',' + sy.toFixed(1) + ' ' +
+                    elbowX.toFixed(1) + ',' + ty.toFixed(1) + ' ' +
+                    tx.toFixed(1) + ',' + ty.toFixed(1);
+          svgOverlay.appendChild(makeSvgEl('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: '5.2', fill: cColor, 'fill-opacity': '0.25' }));
+          svgOverlay.appendChild(makeSvgEl('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: '2.6', fill: cColor }));
+          svgOverlay.appendChild(makeSvgEl('polyline', {
+            points: pts,
+            fill: 'none',
+            stroke: cColor,
+            'stroke-width': ci.highlight ? '1.6' : '1.25',
+            'stroke-dasharray': '3.5 2.5',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          }));
+        } else {
+          svgOverlay.appendChild(makeSvgEl('circle', { cx: sx.toFixed(1), cy: sy.toFixed(1), r: '12', fill: '#06131e', 'fill-opacity': '0.92', stroke: cColor, 'stroke-width': '1.8' }));
+          var numEl = makeSvgEl('text', {
+            x: sx.toFixed(1),
+            y: (sy + 4.2).toFixed(1),
+            'text-anchor': 'middle',
+            fill: '#ffffff',
+            'font-size': '12',
+            'font-weight': '800',
+            'font-family': 'system-ui, sans-serif'
+          });
+          numEl.textContent = String(k + 1);
+          svgOverlay.appendChild(numEl);
+        }
+      }
+    }
+
+    function syncViewportRectFallback() {
+      if (!win || typeof win.innerHeight !== 'number' || win.innerHeight <= 0) return;
+      if (!wrap || wrap.hidden || typeof wrap.getBoundingClientRect !== 'function') return;
+      var r = wrap.getBoundingClientRect();
+      if (!r || (r.width <= 0 && r.height <= 0)) return;
+      var maxW = typeof win.innerWidth === 'number' && win.innerWidth > 0 ? win.innerWidth : 99999;
+      inViewport = r.bottom > 0 && r.top < win.innerHeight && r.right > 0 && r.left < maxW;
+    }
+
+    function isStageVisible() {
+      if (disposed) return false;
+      if (doc && doc.hidden) return false;
+      var det = detailsEl || (root && typeof root.closest === 'function' ? root.closest('details') : null);
+      if (det && !det.open) return false;
+      if (!inViewport) return false;
+      return true;
+    }
+
+    syncViewportRectFallback();
+    var lastVisibleState = isStageVisible();
+
+    function snapExploderIfHidden() {
+      if (extExploder && typeof extExploder._snapToTarget === 'function') {
+        extExploder._snapToTarget();
+      } else if (typeof s.exploded === 'boolean') {
+        s.explodeK = s.exploded ? 1 : 0;
+      }
+    }
+
+    function handleVisibilityTransition() {
+      if (disposed) return;
+      var nowVis = isStageVisible();
+      if (!nowVis) {
+        if (pendingRaf && cancelFrame) {
+          cancelFrame(pendingRaf);
+          pendingRaf = 0;
+          prevAnimTs = null;
+          dirtyWhenHidden = true;
+        }
+        snapExploderIfHidden();
+        if (forceDirty || tickPending) {
+          dirtyWhenHidden = true;
+          forceDirty = false;
+          tickPending = false;
+          accumTickDt = 0;
+        }
+      }
+      if (nowVis === lastVisibleState) return;
+      lastVisibleState = nowVis;
+      if (nowVis) {
+        var prevW = isWide;
+        measure2DStageSize();
+        if (prevW !== isWide && typeof o.onLayoutChange === 'function') {
+          lastNotifiedWide = isWide;
+          lastNotifiedW = stageW;
+          lastNotifiedH = stageH;
+          o.onLayoutChange({ wide: isWide, width: stageW, height: stageH, state: s });
+        }
+        if (dirtyWhenHidden) {
+          dirtyWhenHidden = false;
+          notify2DCanvasRedraw();
+          requestRender();
+        }
+      }
+      if (typeof o.onVisibilityChange === 'function') {
+        try { o.onVisibilityChange(nowVis); } catch (eVis) { /* 忽略 */ }
+      }
+    }
+
+    function scheduleFrameIfNeeded() {
+      if (disposed) return;
+      if (!isStageVisible()) {
+        snapExploderIfHidden();
+        dirtyWhenHidden = true;
+        return;
+      }
+      if (!reqFrame) {
+        renderFrame(Date.now());
+        return;
+      }
+      if (!pendingRaf) {
+        pendingRaf = reqFrame(renderFrame);
+      }
+    }
+
+    function renderFrame(now) {
+      pendingRaf = 0;
+      if (disposed || !isStageVisible()) {
+        if (!disposed) {
+          snapExploderIfHidden();
+          if (forceDirty || tickPending) dirtyWhenHidden = true;
+        }
+        prevAnimTs = null;
+        forceDirty = false;
+        tickPending = false;
+        accumTickDt = 0;
+        return;
+      }
+
+      var ts = typeof now === 'number' ? now : Date.now();
+      var wallDt = prevAnimTs === null ? (1 / 60) : Math.min(0.1, Math.max(0, (ts - prevAnimTs) / 1000));
+      prevAnimTs = ts;
+      var stepDt = tickPending && accumTickDt > 0 ? Math.min(0.1, accumTickDt) : wallDt;
+
+      var wasForceDirty = forceDirty;
+      forceDirty = false;
+      tickPending = false;
+      accumTickDt = 0;
+      nextFrameRequested = false;
+      inRenderFrame = true;
+
+      var exploderMoving = false;
+      var beforeK = +s.explodeK || 0;
+
+      try {
+        if (extExploder && typeof extExploder._stepFromStage === 'function') {
+          exploderMoving = !!extExploder._stepFromStage(stepDt);
+        }
+        var afterK = +s.explodeK || 0;
+        if (exploderMoving || Math.abs(afterK - beforeK) > 1e-6) {
+          notify2DCanvasRedraw();
+        }
+      } finally {
+        inRenderFrame = false;
+      }
+
+      if (wasForceDirty || exploderMoving || Math.abs((+s.explodeK || 0) - beforeK) > 1e-6) {
+        update2DCalloutsNow();
+        renderCount++;
+      }
+
+      if ((exploderMoving || nextFrameRequested || forceDirty || tickPending) && isStageVisible()) {
+        scheduleFrameIfNeeded();
+      } else {
+        prevAnimTs = null;
+      }
+    }
+
+    function requestRender() {
+      if (disposed) return;
+      if (inCanvasSync) return;
+      if (!isStageVisible()) {
+        snapExploderIfHidden();
+        dirtyWhenHidden = true;
+        return;
+      }
+      if (inRenderFrame) {
+        nextFrameRequested = true;
+        return;
+      }
+      forceDirty = true;
+      scheduleFrameIfNeeded();
+    }
+
+    function syncCallouts() {
+      if (disposed) return;
+      if (!isStageVisible()) {
+        dirtyWhenHidden = true;
+        return;
+      }
+      if (pendingRaf || inRenderFrame) return;
+      update2DCalloutsNow();
+      renderCount++;
+    }
+
+    function tickStage(dt) {
+      if (disposed) return;
+      if (!isStageVisible()) {
+        snapExploderIfHidden();
+        dirtyWhenHidden = true;
+        return;
+      }
+      var safeDt = isFinite(dt) && dt > 0 ? Math.min(0.1, dt) : 0;
+      if (inRenderFrame) {
+        nextFrameRequested = true;
+        return;
+      }
+      tickPending = true;
+      accumTickDt = Math.min(0.1, accumTickDt + safeDt);
+      scheduleFrameIfNeeded();
+    }
+
+    function onDetailsToggle() {
+      if (disposed) return;
+      if (!detailsEl || detailsEl.open) {
+        syncViewportRectFallback();
+        dirtyWhenHidden = true;
+      }
+      handleVisibilityTransition();
+    }
+    if (detailsEl && typeof detailsEl.addEventListener === 'function') {
+      detailsEl.addEventListener('toggle', onDetailsToggle);
+    }
+
+    var IOCtor = o.IntersectionObserver
+      || (win && win.IntersectionObserver)
+      || (typeof IntersectionObserver === 'function' ? IntersectionObserver : null);
+    if (typeof IOCtor === 'function') {
+      try {
+        io = new IOCtor(function (entries) {
+          if (disposed || !entries || !entries.length) return;
+          var entry = entries[entries.length - 1];
+          var nextIn = !!(entry && (entry.isIntersecting || entry.intersectionRatio > 0));
+          if (nextIn !== inViewport) {
+            inViewport = nextIn;
+            handleVisibilityTransition();
+          }
+        }, { threshold: 0 });
+        if (io && typeof io.observe === 'function') {
+          io.observe(wrap);
+        }
+      } catch (eIo) {
+        io = null;
+        inViewport = true;
+      }
+    }
+
+    var ro = null;
+    var onWinResize = null;
+    function handleResize() {
+      if (disposed) return;
+      measure2DStageSize();
+      var changed = (isWide !== lastNotifiedWide) || (stageW !== lastNotifiedW) || (stageH !== lastNotifiedH);
+      if (changed) {
+        lastNotifiedWide = isWide;
+        lastNotifiedW = stageW;
+        lastNotifiedH = stageH;
+        if (typeof o.onLayoutChange === 'function' && !inCanvasSync) {
+          inCanvasSync = true;
+          try {
+            o.onLayoutChange({ wide: isWide, width: stageW, height: stageH, state: s });
+          } finally {
+            inCanvasSync = false;
+          }
+        }
+      }
+      requestRender();
+    }
+
+    var ROCtor = o.ResizeObserver
+      || (win && win.ResizeObserver)
+      || (typeof ResizeObserver === 'function' ? ResizeObserver : null);
+    if (typeof ROCtor === 'function') {
+      ro = new ROCtor(handleResize);
+      ro.observe(wrap);
+    } else if (win && typeof win.addEventListener === 'function') {
+      onWinResize = handleResize;
+      win.addEventListener('resize', onWinResize);
+    }
+
+    function onLangOrSettings() {
+      if (disposed) return;
+      syncHintText();
+      cardSigs = cardSigs.map(function () { return ''; });
+      requestRender();
+    }
+
+    function onVisChange() {
+      if (disposed) return;
+      if (!(doc && doc.hidden)) {
+        dirtyWhenHidden = true;
+      }
+      handleVisibilityTransition();
+    }
+
+    function disposeStage() {
+      if (disposed) return;
+      disposed = true;
+      if (pendingRaf && cancelFrame) cancelFrame(pendingRaf);
+      pendingRaf = 0;
+      if (extExploder && !ownedExploder && typeof extExploder.setExternalDriver === 'function') {
+        extExploder.setExternalDriver(false);
+      }
+      if (ownedExploder) ownedExploder.dispose();
+      if (detailsEl && typeof detailsEl.removeEventListener === 'function') {
+        detailsEl.removeEventListener('toggle', onDetailsToggle);
+      }
+      if (io && typeof io.disconnect === 'function') {
+        io.disconnect();
+        io = null;
+      }
+      if (ro) ro.disconnect();
+      if (win && typeof win.removeEventListener === 'function') {
+        if (onWinResize) win.removeEventListener('resize', onWinResize);
+        win.removeEventListener('lab:langchange', onLangOrSettings);
+        win.removeEventListener('lab:settingschange', onLangOrSettings);
+        win.removeEventListener('pagehide', disposeStage);
+      }
+      if (doc && typeof doc.removeEventListener === 'function') {
+        doc.removeEventListener('visibilitychange', onVisChange);
+      }
+    }
+
+    if (win && typeof win.addEventListener === 'function') {
+      win.addEventListener('lab:langchange', onLangOrSettings);
+      win.addEventListener('lab:settingschange', onLangOrSettings);
+      win.addEventListener('pagehide', disposeStage);
+    }
+    if (doc && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('visibilitychange', onVisChange);
+    }
+
+    // 初次繪製浮標（若舞台當前可見則立即同步繪出首幀，否則標記待繪零 rAF）
+    if (isStageVisible()) {
+      update2DCalloutsNow();
+      renderCount++;
+    } else {
+      dirtyWhenHidden = true;
+    }
+
+    return {
+      isWebGL: function () { return false; },
+      is2DStage: function () { return true; },
+      isWide: function () { return isWide; },
+      isVisible: isStageVisible,
+      isInViewport: function () { return inViewport; },
+      ready: Promise.resolve(true),
+      requestRender: requestRender,
+      syncCallouts: syncCallouts,
+      tick: tickStage,
+      dispose: disposeStage,
+      _stats: function () {
+        return {
+          renders: renderCount,
+          pending: !!pendingRaf,
+          is2DStage: true,
+          wide: isWide,
+          inViewport: inViewport,
+          dirtyWhenHidden: dirtyWhenHidden
+        };
+      }
+    };
+  }
+
   function rrectPath(g, x, y, w, h, r) {
     if (w < 0) { x += w; w = -w; }
     if (h < 0) { y += h; h = -h; }
@@ -1820,6 +2606,7 @@
     }
     var usesExploder = src.indexOf('ExamExplodeKit.bindExploder') >= 0 ||
       src.indexOf('ExamExplodeKit.mount3DStage') >= 0 ||
+      src.indexOf('ExamExplodeKit.mount2DStage') >= 0 ||
       src.indexOf('aria-pressed') >= 0;
     if ((src.indexOf('explode') >= 0 || src.indexOf('exploded') >= 0) && !usesExploder) {
       issues.push('missing-aria-pressed: 拆解切換鈕必須透過 ExamExplodeKit 建立或明確維護 aria-pressed 雙態屬性');
@@ -1841,6 +2628,7 @@
     isReducedMotion: isReducedMotion,
     bindExploder: bindExploder,
     mount3DStage: mount3DStage,
+    mount2DStage: mount2DStage,
     drawAxisGuide: drawAxisGuide,
     drawCalloutRows: drawCalloutRows,
     auditQuestionSource: auditQuestionSource,
