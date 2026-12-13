@@ -83,6 +83,13 @@
   }
   // 能動手的圖（2D 退路，含窄螢幕單行大字分層拆解）
   const L=(zh,en)=>window.LabSettings&&LabSettings.lang==='en'?en:T(zh,en);
+  function speedScaleRatios(v){
+    const bRaw=v/1000;
+    const bStr=bRaw>=10?String(Math.round(bRaw)):String(+bRaw.toFixed(1));
+    const cRaw=3e8/Math.max(1,v);
+    const cNum=cRaw>=10000?Math.round(cRaw/100)*100:cRaw>=1000?Math.round(cRaw/10)*10:Math.max(1,Math.round(cRaw));
+    return {bStr,cStr:String(cNum)};
+  }
   function handsExploded2D(g,s,ez){
     const {distance,time,speed}=P.trip(s.lm,s.days),v=s.minutes?speed*60:speed,mag=P.magnitude(v);
     const narrow=!!s.narrow2d,scx=narrow?.80:1,cx=narrow?84:104;
@@ -119,12 +126,13 @@
     g.save();g.globalAlpha=ez;
     const bx=narrow?174:208,bw=narrow?278:244,bh=narrow?34:34,fsz=narrow?14.4:12.6;
     const tag=!s.minutes&&mag===4?L('（正解 C）',' (choice C)'):s.minutes&&mag===6?L('（錯選 D）',' (trap D)'):'';
+    const {bStr:b2,cStr:c2}=speedScaleRatios(v);
     const rows=[
       [y1,cx+72*scx,C.teal,L('1. 距離 d = '+sciText(distance)+' m','1. Dist d = '+sciText(distance)+' m')],
       [y2,cx+70*scx,s.minutes?C.red:C.teal,s.minutes?L('2. 陷阱：停在分鐘（漏 ×60）','2. Trap: min only (no ×60)'):L('2. 時間 t = '+sciText(time)+' s','2. Time t = '+sciText(time)+' s')],
       [y3,cx+66*scx,C.gold,L('3. 速率 = 路徑長 ÷ 時間','3. Speed = path ÷ time')],
       [y4,cx+68*scx,s.minutes?C.red:C.green,L('4. v ≈ '+sciText(v)+' → 10^{'+mag+'}'+tag,'4. v ≈ '+sciText(v)+' → 10^{'+mag+'}'+tag)],
-      [y5,cx+72*scx,C.faint,s.minutes?L('5. 少除 60 → 暴增 60 倍','5. Off by 60× on log scale'):L('5. 約子彈 10 倍、光速 1/30000','5. ≈10× bullet, c/30000')]
+      [y5,cx+72*scx,C.faint,s.minutes?L('5. 少除 60 → 暴增 60 倍','5. Forgot ×60 → 60× too big'):L('5. 約子彈 '+b2+' 倍、光速 1/'+c2,'5. ≈'+b2+'× bullet, c/'+c2)]
     ];
     rows.forEach(([ry,x0,col,txt],idx)=>{
       line(g,x0,ry,bx-3,ry,col,1.2,[3,2]);
@@ -435,6 +443,7 @@
       const okC=!s.minutes&&m.mag===4;
       const logV=clamp(Math.log10(Math.max(100,m.v)),2,9);
       const xCursor=-1.40+(logV-2)*0.40;
+      const {bStr,cStr}=speedScaleRatios(m.v);
       return [
         {
           onlyExploded:true,
@@ -486,8 +495,8 @@
           color:s.minutes?'#ff8a80':'#9cb6c2',
           title:trFn('宇宙速率對數尺（m/s）','Cosmic speed log scale (m/s)'),
           sub:s.minutes
-            ?trFn('假速率飆至子彈 600 倍！','False speed ≈ 600× bullet!')
-            :trFn('約子彈 10 倍快、光速 1/30000','≈ 10× bullet, 1/30000 of c')
+            ?trFn('假速率飆至子彈 '+bStr+' 倍！','Fake v ≈ '+bStr+'× bullet!')
+            :trFn('約子彈 '+bStr+' 倍快、光速 1/'+cStr,'≈ '+bStr+'× bullet, 1/'+cStr+' of c')
         }
       ];
     }
@@ -631,9 +640,10 @@
           );
         }else{
           const cTag=mag===4?L('（正解 C）',' (choice C)'):'';
+          const {bStr:br,cStr:cr}=speedScaleRatios(v);
           exp='<br>'+L(
-            '分層拆解：先由光速定出距離 d = ct ≈ '+sciHTML(distance)+' m，再將 '+s.days+' 天完整換成 t ≈ '+sciHTML(time)+' s，路徑長除以時間得平均速率 v ≈ '+sciHTML(v)+' m/s，數量級為 10<sup>'+mag+'</sup> m/s'+cTag+'（約步槍子彈的 '+Math.max(1,Math.round(v/1000))+' 倍快、光速的 1/'+Math.round(3e8/v)+'）。',
-            'Exploded chain: light sets the distance d = ct ≈ '+sciHTML(distance)+' m, and '+s.days+' days converts to t ≈ '+sciHTML(time)+' s; dividing path length by time gives v ≈ '+sciHTML(v)+' m/s, order 10<sup>'+mag+'</sup> m/s'+cTag+' (≈ '+Math.max(1,Math.round(v/1000))+'× a rifle bullet, 1/'+Math.round(3e8/v)+' of light speed).'
+            '分層拆解：先由光速定出距離 d = ct ≈ '+sciHTML(distance)+' m，再將 '+s.days+' 天完整換成 t ≈ '+sciHTML(time)+' s，路徑長除以時間得平均速率 v ≈ '+sciHTML(v)+' m/s，數量級為 10<sup>'+mag+'</sup> m/s'+cTag+'（約步槍子彈的 '+br+' 倍快、光速的 1/'+cr+'）。',
+            'Exploded chain: light sets the distance d = ct ≈ '+sciHTML(distance)+' m, and '+s.days+' days converts to t ≈ '+sciHTML(time)+' s; dividing path length by time gives v ≈ '+sciHTML(v)+' m/s, order 10<sup>'+mag+'</sup> m/s'+cTag+' (≈ '+br+'× a rifle bullet, 1/'+cr+' of light speed).'
           );
         }
       }
