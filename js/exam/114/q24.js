@@ -349,7 +349,7 @@
       if(s.last){
         const [a,b,nm]=s.last,dE=Math.abs(P.level(a)-P.level(b));
         card2={
-          pos:wide?[216,194]:[349,154],
+          pos:wide?[216,194]:[320,148],
           color:b<a?hue(nm):'#ffd97d',
           title:a+' \u2192 '+b+(b<a
             ?tr2(' 放出光子（'+s.lines.size+'/3）',' emission ('+s.lines.size+'/3)',' 放出光子（'+s.lines.size+'/3）')
@@ -358,7 +358,7 @@
         };
       }else{
         card2={
-          pos:wide?[216,194]:[349,154],
+          pos:wide?[216,194]:[320,148],
           color:s.lines.size>=3?'#6fe0a8':'#ffd97d',
           title:tr2('發射光譜紀錄（已集 '+s.lines.size+'/3 條）','Emitted lines ('+s.lines.size+'/3)','发射光谱纪录（已集 '+s.lines.size+'/3 条）'),
           formula:'\\Delta E=hc/\\lambda',
@@ -398,7 +398,7 @@
         sub:tr2('高處不勝寒','unstable top','高处不胜寒')
       },
       {
-        pos:wide?[216,194]:[349,154],
+        pos:wide?[216,194]:[320,148],
         color:s.lines.size>=3?'#6fe0a8':'#b7a6e8',
         title:tr2('發射光譜線（已集 '+s.lines.size+'/3 條）','Emitted lines ('+s.lines.size+'/3 collected)','发射光谱线（已集 '+s.lines.size+'/3 条）'),
         formula:'3\\!\\to\\!2:656\\text{nm},\\;2\\!\\to\\!1:122\\text{nm}'
